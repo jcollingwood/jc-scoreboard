@@ -29,7 +29,11 @@ export class ScoreEventsDb extends Dexie {
 
 /** Append-only repository over the score_events table. */
 export class ScoreEventsRepository {
-  constructor(private readonly db: ScoreEventsDb) {}
+  private readonly db: ScoreEventsDb;
+
+  constructor(db: ScoreEventsDb) {
+    this.db = db;
+  }
 
   /** Append one event; assigns a unique client-generated `id` and the next
    * per-game monotonic `seq` inside one transaction. */

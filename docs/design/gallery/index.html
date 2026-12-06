@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JC Scoreboard — design gallery</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 0; padding: 2rem; background: #fafafa; color: #222; }
+  @media (prefers-color-scheme: dark) { body { background: #16181d; color: #ddd; } .frame { border-color: #333; background: #000; } }
+  h1 { font-size: 1.3rem; margin: 0 0 .25rem; }
+  p.sub { margin: 0 0 2rem; opacity: .7; }
+  section { margin-bottom: 3rem; }
+  h2 { font-size: 1rem; margin: 0 0 .25rem; }
+  p.meta { margin: 0 0 1rem; opacity: .6; font-size: .85rem; }
+  .row { display: flex; flex-wrap: wrap; gap: 1.5rem; }
+  figure { margin: 0; }
+  figcaption { font-size: .8rem; margin-top: .4rem; opacity: .7; }
+  .frame {
+    width: 390px; height: 844px; border: 1px solid #ccc; border-radius: 12px;
+    background: #fff; overflow: hidden;
+  }
+  .frame iframe { width: 390px; height: 844px; border: 0; transform-origin: top left; }
+  a { color: inherit; }
+</style>
+</head>
+<body>
+<h1>JC Scoreboard — design gallery</h1>
+<p class="sub">Phone-frame previews of every prototype. Language spec: <a href="../DESIGN.md">DESIGN.md</a> (view raw).</p>
+
+<!-- To add a prototype, copy a <figure> block below and point src at the HTML file.
+     Group by topic in <section> blocks; keep newest topics on top. -->
+
+<section>
+  <h2>No prototypes yet</h2>
+  <p class="meta">Explorations land in <code>docs/design/explore/&lt;topic&gt;/</code>. Add entries here as they're created.</p>
+
+  <!-- Example entry:
+  <figure>
+    <div class="frame"><iframe src="../explore/score-buttons/02a-dark.html" title="score buttons — dark"></iframe></div>
+    <figcaption>02a — dark variant · <a href="../explore/score-buttons/notes.md">notes</a></figcaption>
+  </figure>
+  -->
+</section>
+
+</body>
+</html>
