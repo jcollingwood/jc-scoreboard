@@ -1,0 +1,247 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { navigate } from "../router";
+import { eventsRepo, gamesRepo } from "../state/repos";
+import { replay } from "../domain/replay";
+import { buildCorrectEvent, buildUndoEvent } from "../domain/events";
+import { QUICK_PICK_INCREMENT_DEFAULTS } from "../domain/quickPick";
+import type { Player } from "../db/games";
+import type { ScoreEvent } from "../domain/types";
+import type { ReplayResult } from "../domain/replay";
+import { GameHeader } from "./GameHeader";
+
+interface Props {
+  gameId: string;
+}
+
+interface RowState {
+  player: Player;
+  total: number;
+}
+
+export default function GameScreen({ gameId }: Props) {
+  const [loaded, setLoaded] = useState(false);
+  const [rows, setRows] = useState<RowState[]>([]);
+  const [lastEventByPlayer, setLastEventByPlayer] = useState<
+    Readonly<Record<string, ScoreEvent>>
+  >({});
+  const [editingPlayerId, setEditingPlayerId] = useState<string | null>(null);
+  const [clampCue, setClampCue] = useState<string | null>(null);
+  const loadSeq = useRef(0);
+  // Uncontrolled edit input; value read at submit time (same race-safe
+  // pattern as the setup screen).
+  const editInput = useRef<HTMLInputElement>(null);
+  // Rapid-tap guard (code review M1): the ref rejects re-entrant mutations
+  // even within the same tick (before React re-renders), while the state
+  // disables the mutation controls for the duration of an in-flight append.
+  // Together they guarantee every mutation reads a post-refresh snapshot.
+  const isMutating = useRef(false);
+  const [mutationPending, setMutationPending] = useState(false);
+
+  const refresh = useCallback(async () => {
+    const token = ++loadSeq.current;
+    const [players, events] = await Promise.all([
+      gamesRepo.playersForGame(gameId),
+      eventsRepo.eventsForGame(gameId),
+    ]);
+    if (token !== loadSeq.current) return; // stale snapshot
+    // Mark this game active (resume support, task 7). Fire-and-forget:
+    // never block rendering on the timestamp write.
+    void gamesRepo.touchGame(gameId);
+    const result: ReplayResult = replay(events);
+    setRows(
+      players.map((player) => ({
+        player,
+        total: result.totals[player.id] ?? 0,
+      })),
+    );
+    const lastByPlayer: Record<string, ScoreEvent> = {};
+    for (const { event } of result.timeline) {
+      lastByPlayer[event.player_id] = event; // timeline is seq-ordered
+    }
+    setLastEventByPlayer(lastByPlayer);
+    setLoaded(true);
+  }, [gameId]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  /** Serialize mutations: while one append is in flight, later calls are
+   * dropped (ref guard, same-tick safe) and the controls are disabled, so
+   * each mutation always observes a fresh post-refresh snapshot — fast
+   * double-taps can no longer double-append, push a total below 0, or
+   * compute a `correct` diff against a stale baseline. */
+  async function guard(run: () => Promise<void>): Promise<void> {
+    if (isMutating.current) return;
+    isMutating.current = true;
+    setMutationPending(true);
+    try {
+      await run();
+    } finally {
+      isMutating.current = false;
+      setMutationPending(false);
+    }
+  }
+
+  /** Append an event, then re-derive every total from the log. */
+  async function append(playerId: string, delta: number) {
+    await eventsRepo.append({ game_id: gameId, player_id: playerId, delta, kind: "add" });
+    await refresh();
+  }
+
+  async function add(player: Player, delta: number) {
+    await guard(async () => {
+      await append(player.id, delta);
+      setClampCue(null);
+    });
+  }
+
+  async function subtract(player: Player) {
+    await guard(async () => {
+      const current = rows.find((r) => r.player.id === player.id)?.total ?? 0;
+      if (current <= 0) {
+        // Clamped at 0 with a visible cue (TASKS task 4).
+        setClampCue(`${player.name} is already at 0 — scores can't go below 0.`);
+        return;
+      }
+      await append(player.id, -1);
+      setClampCue(null);
+    });
+  }
+
+  /** Free-form edit: append a `correct` event (signed diff desired−derived)
+   * via buildCorrectEvent. Never mutates stored events. */
+  async function saveEdit(player: Player) {
+    await guard(async () => {
+      const raw = editInput.current?.value.trim() ?? "";
+      if (editInput.current) editInput.current.value = "";
+      setEditingPlayerId(null);
+      const desired = Number(raw);
+      if (raw === "" || !Number.isInteger(desired)) return;
+      if (desired < 0) {
+        setClampCue(`${player.name}'s score can't be negative.`);
+        return;
+      }
+      const derivedTotal = rows.find((r) => r.player.id === player.id)?.total ?? 0;
+      if (desired === derivedTotal) return; // no-op edit
+      await eventsRepo.append(
+        buildCorrectEvent(player.id, gameId, derivedTotal, desired),
+      );
+      await refresh();
+      setClampCue(null);
+    });
+  }
+
+  /** Undo: append a compensating event for the player's latest event of any
+   * kind (undo-after-correct cancels the correction). */
+  async function undo(player: Player) {
+    await guard(async () => {
+      const latest = lastEventByPlayer[player.id];
+      if (!latest) return;
+      await eventsRepo.append(buildUndoEvent(latest));
+      await refresh();
+      setClampCue(null);
+    });
+  }
+
+  if (!loaded) return <main className="screen">Loading…</main>;
+
+  return (
+    <main className="screen" data-testid="scoring-view">
+      <GameHeader gameId={gameId} />
+      <button
+        data-testid="history-button"
+        className="back"
+        onClick={() => navigate(`/game/${gameId}/history`)}
+      >
+        History
+      </button>
+      {clampCue && (
+        <p data-testid="clamp-cue" role="status" className="clamp-cue">
+          {clampCue}
+        </p>
+      )}
+      <ul data-testid="player-rows" className="list">
+        {rows.map(({ player, total }) => (
+          <li key={player.id} data-testid={`player-row-${player.name}`} className="card">
+            <div className="player-head">
+              <span className="player-name">{player.name}</span>
+              <span data-testid={`total-${player.name}`} className="player-total">
+                {total}
+              </span>
+            </div>
+            <div className="row controls">
+              <button
+                data-testid={`sub-${player.name}`}
+                className="danger"
+                disabled={mutationPending}
+                aria-label={`Decrease ${player.name}`}
+                onClick={() => void subtract(player)}
+              >
+                −
+              </button>
+              {QUICK_PICK_INCREMENT_DEFAULTS.map((increment) => (
+                <button
+                  key={increment}
+                  data-testid={`chip-${player.name}-${increment}`}
+                  className="primary"
+                  disabled={mutationPending}
+                  aria-label={`Add ${increment} to ${player.name}`}
+                  onClick={() => void add(player, increment)}
+                >
+                  +{increment}
+                </button>
+              ))}
+            </div>
+            <div className="row controls corrections">
+              <button
+                data-testid={`undo-${player.name}`}
+                disabled={mutationPending || !lastEventByPlayer[player.id]}
+                aria-label={`Undo ${player.name}'s latest change`}
+                onClick={() => void undo(player)}
+              >
+                Undo
+              </button>
+              <button
+                data-testid={`edit-${player.name}`}
+                disabled={mutationPending}
+                aria-label={`Edit ${player.name}'s score`}
+                onClick={() =>
+                  setEditingPlayerId(
+                    editingPlayerId === player.id ? null : player.id,
+                  )
+                }
+              >
+                Edit
+              </button>
+            </div>
+            {editingPlayerId === player.id && (
+              <div className="row">
+                <input
+                  ref={editInput}
+                  data-testid={`edit-input-${player.name}`}
+                  type="number"
+                  min={0}
+                  step={1}
+                  inputMode="numeric"
+                  placeholder={`Set ${player.name}'s score`}
+                  aria-label={`New score for ${player.name}`}
+                />
+                <button
+                  data-testid={`save-edit-${player.name}`}
+                  className="primary"
+                  disabled={mutationPending}
+                  onClick={() => void saveEdit(player)}
+                >
+                  Save
+                </button>
+              </div>
+            )}
+          </li>
+        ))}
+        {rows.length === 0 && <li className="empty">No players in this game.</li>}
+      </ul>
+    </main>
+  );
+}

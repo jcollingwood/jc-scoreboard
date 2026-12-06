@@ -48,7 +48,8 @@ libraries.
 - Runtime: `react`, `react-dom`, `dexie` — nothing else without a decision.
 - Dev: `vite`, `@vitejs/plugin-react`, `typescript`, `vitest`,
   `fake-indexeddb` (Dexie repo unit tests), `@playwright/test`, `eslint`,
-  `prettier`.
+  `prettier`, `@types/react`, `@types/react-dom` (mandatory type declarations
+  for the React+TS stack chosen in D-8; not new surface area).
 - Any addition must be justified in the task that adds it and reflected here.
 
 ### Storage choice: Dexie/IndexedDB (not wa-sqlite+OPFS)

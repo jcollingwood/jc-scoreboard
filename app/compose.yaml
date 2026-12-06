@@ -1,0 +1,10 @@
+# JC Scoreboard — static PWA serving (D-9). Host port configurable via
+# HOST_PORT (default 8080); container always listens on nginx's :80.
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "${HOST_PORT:-8080}:80"
+    restart: unless-stopped

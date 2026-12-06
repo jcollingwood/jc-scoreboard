@@ -1,0 +1,251 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+/* Mobile-first (D-6): everything sized for a 390×844 portrait phone.
+   Border-box everywhere + no fixed widths so nothing scrolls horizontally. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+body {
+  padding: 0;
+}
+
+#root {
+  max-width: 100%;
+}
+
+h1 {
+  font-size: 1.5rem;
+  margin: 0.25rem 0 0.75rem;
+}
+
+h2 {
+  font-size: 1.05rem;
+  margin: 1rem 0 0.5rem;
+}
+
+.screen {
+  max-width: 100%;
+  padding: 1rem;
+}
+
+.card {
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  border-radius: 12px;
+  padding: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.row > input[type="text"],
+.row > input[type="number"] {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+/* Thumb-friendly touch targets (≥44px). */
+button,
+input {
+  font: inherit;
+  min-height: 44px;
+  border-radius: 10px;
+  padding: 0.5rem 0.9rem;
+}
+
+input {
+  border: 1px solid rgba(128, 128, 128, 0.5);
+  background: transparent;
+  color: inherit;
+}
+
+button {
+  border: 1px solid rgba(128, 128, 128, 0.5);
+  background: rgba(128, 128, 128, 0.12);
+  color: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+button.primary {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #fff;
+  font-weight: 600;
+}
+
+button.danger {
+  color: #dc2626;
+  border-color: rgba(220, 38, 38, 0.5);
+}
+
+button.block {
+  display: block;
+  width: 100%;
+  margin-top: 1rem;
+}
+
+button.back {
+  margin-bottom: 0.75rem;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.list > li {
+  min-width: 0;
+}
+
+.list-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  text-align: left;
+}
+
+.list-item-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.list-item-meta {
+  opacity: 0.7;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.muted {
+  opacity: 0.7;
+  margin-top: 0;
+}
+
+.empty {
+  opacity: 0.6;
+}
+
+/* Scoring view */
+.player-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.player-name {
+  font-weight: 600;
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+}
+
+.player-total {
+  font-size: 1.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.controls {
+  flex-wrap: nowrap;
+}
+
+.controls > button {
+  flex: 1 1 0;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.corrections {
+  margin-top: 0.5rem;
+}
+
+.row > input[type="number"] {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.clamp-cue {
+  background: rgba(220, 38, 38, 0.12);
+  border: 1px solid rgba(220, 38, 38, 0.5);
+  border-radius: 10px;
+  padding: 0.5rem 0.75rem;
+  margin: 0 0 0.75rem;
+}
+
+/* History timeline */
+.history-item {
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.history-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.history-delta {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-meta {
+  display: flex;
+  gap: 0.75rem;
+  align-items: baseline;
+  flex-wrap: wrap;
+  opacity: 0.75;
+  font-size: 0.85rem;
+}
+
+.history-kind {
+  text-transform: capitalize;
+  font-weight: 600;
+}
+
+/* Install-to-home-screen hint (dismissible; see src/InstallHint.tsx). */
+.install-hint {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0.75rem 1rem 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  border-radius: 12px;
+  font-size: 0.85rem;
+}
+
+.install-hint > span {
+  min-width: 0;
+}

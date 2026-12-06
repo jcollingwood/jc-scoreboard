@@ -1,0 +1,81 @@
+import Dexie, { type Table } from "dexie";
+
+import type { Game, NewScoreEvent, Player, ScoreEvent } from "../domain/types";
+
+// Dexie adapter for the append-only score_events log (PLAN storage choice).
+// Append-only by construction: this module exposes ONLY append + reads.
+// No update or delete code paths exist at any layer above raw IndexedDB,
+// and nothing here is exported that could mutate stored rows.
+
+export class ScoreEventsDb extends Dexie {
+  score_events!: Table<ScoreEvent, string>;
+  games!: Table<Game, string>;
+  players!: Table<Player, string>;
+
+  constructor(name: string) {
+    super(name);
+    this.version(1).stores({
+      // keyPath id (client-generated); queryable indexes for replay lookups.
+      score_events: "id, game_id, player_id, seq",
+    });
+    this.version(2).stores({
+      // Roster tables (game + players metadata). The score_events table and
+      // its append-only contract are untouched; see ./games.ts.
+      games: "id, created_at",
+      players: "id, game_id",
+    });
+  }
+}
+
+/** Append-only repository over the score_events table. */
+export class ScoreEventsRepository {
+  constructor(private readonly db: ScoreEventsDb) {}
+
+  /** Append one event; assigns a unique client-generated `id` and the next
+   * per-game monotonic `seq` inside one transaction. */
+  async append(input: NewScoreEvent): Promise<ScoreEvent> {
+    const event: ScoreEvent = {
+      id: crypto.randomUUID(),
+      game_id: input.game_id,
+      player_id: input.player_id,
+      delta: input.delta,
+      kind: input.kind,
+      seq: 0, // replaced below inside the transaction
+      ts: input.ts ?? Date.now(),
+    };
+    return this.db.transaction("rw", this.db.score_events, async () => {
+      const table = this.db.score_events;
+      const existing = await table
+        .where("game_id")
+        .equals(input.game_id)
+        .toArray();
+      let maxSeq = 0;
+      for (const e of existing) {
+        if (e.seq > maxSeq) maxSeq = e.seq;
+      }
+      const stored = { ...event, seq: maxSeq + 1 };
+      await table.add(stored);
+      return stored;
+    });
+  }
+
+  /** All events for a game, ordered by per-game seq. */
+  async eventsForGame(gameId: string): Promise<ScoreEvent[]> {
+    const events = await this.db.score_events
+      .where("game_id")
+      .equals(gameId)
+      .toArray();
+    return events.sort((a, b) => a.seq - b.seq || a.ts - b.ts);
+  }
+
+  /** Every stored event (tests / diagnostics). */
+  async allEvents(): Promise<ScoreEvent[]> {
+    return this.db.score_events.orderBy("seq").toArray();
+  }
+}
+
+export function createRepository(
+  dbName = "jc-scoreboard",
+): ScoreEventsRepository {
+  return new ScoreEventsRepository(new ScoreEventsDb(dbName));
+}

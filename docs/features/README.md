@@ -22,4 +22,4 @@
 
 ## Current index
 
-- **mvp-scorekeeping** — v1 MVP: offline-first scorekeeping PWA (players, increment/decrement, corrections, history, local sessions, Docker static serving). Plan reviewed 2026-12-06; ready for implementation.
+- **mvp-scorekeeping** — v1 MVP: offline-first scorekeeping PWA (players, increment/decrement, corrections, history, local sessions, Docker static serving). Plan reviewed 2026-12-06; implementation complete (all 10 tasks verified, final gate passed) pending review.
