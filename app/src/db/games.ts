@@ -13,7 +13,11 @@ export type { Game, Player };
 /** Mutable game/roster repository. Deliberately separate from
  * ScoreEventsRepository so no update/delete surface exists on the event log. */
 export class GamesRepository {
-  constructor(private readonly db: ScoreEventsDb) {}
+  private readonly db: ScoreEventsDb;
+
+  constructor(db: ScoreEventsDb) {
+    this.db = db;
+  }
 
   async createGame(name: string): Promise<Game> {
     const game: Game = {

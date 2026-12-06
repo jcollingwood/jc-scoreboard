@@ -1,9 +1,8 @@
-// Dependency-minimization policy (D-8): lint config uses only eslint itself
-// (@eslint/js ships as an eslint dependency). TypeScript correctness is
-// covered by `tsc --noEmit` (npm run typecheck) instead of TS-aware lint rules.
+// Dependency-minimization policy (D-8): lint config is kept minimal. ESLint 10
+// no longer ships @eslint/js or globals as its own dependencies, so both are
+// declared as explicit devDependencies. TypeScript correctness is covered by
+// `tsc --noEmit` (npm run typecheck) instead of TS-aware lint rules.
 import js from "@eslint/js";
-// `globals` ships as a transitive dependency of eslint itself; importing it
-// adds nothing to package.json (dependency-minimization policy, D-8).
 import globals from "globals";
 
 export default [
