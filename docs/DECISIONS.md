@@ -1,0 +1,15 @@
+# Decisions
+
+One line per durable decision:
+`- D-<n> <date> — <decision>. Rejected: <alt + why>. Deferred: <ids|none>.`
+
+- D-1 2025-12-05 — Initial implementation targets a web app (mobile-friendly browser UX), with architecture kept portable so a future mobile/native app remains possible. Rejected: native-first (slower to iterate/validate; user leaning web). Deferred: tech stack selection, offline support, auth.
+- D-3 2025-12-05 — Offline-first is a hard preference: the app must work fully offline (yard games, spotty connectivity) with sync/sharing layered on later. Rejected: online-only v1 (contradicts primary use case). Deferred: sync mechanism (pending research).
+- D-4 2025-12-05 — v1 scope is generic scorekeeping: configurable player names, increment/decrement scoring, free-form score edit, plus a score-change history/timeline over the game. Game templates (per-game customizable scoring modes) are a later layer built by composing these primitives. Rejected: specific-game rules in v1 (keep simple first). Deferred: template system design.
+- D-5 2025-12-05 — Persistence starts local (session persistence on-device), with eventual server-side support for shareable read-only (and possibly edit) links to a live game session. Architecture must not preclude server sync + future multi-device/mobile. Rejected: server-first (unnecessary for v1, adds hosting/auth burden). Deferred: sharing UX, auth model.
+- D-7 2025-12-05 — v1 ships with ZERO backend: fully client-side app (PWA + local storage); sync/sharing layer deferred to a later feature. Mitigation: keep the data model event-sourced (append-only score_events + derived state) so a sync engine attaches later without migration. Rejected: PowerSync-from-day-one (vendor dependency + account setup; conflicts with minimize-dependencies preference). Deferred: sync engine choice (PowerSync is leading candidate per 2025-12-05 research).
+- D-8 2025-12-05 — Stack: React + Vite + TypeScript PWA, with an explicit dependency-minimization policy: prefer platform APIs (Service Worker, OPFS/IndexedDB), no heavy UI/component libraries, hand-rolled CSS. Rejected: vanilla TS (React accepted as ecosystem center of gravity despite user's npm distaste). Deferred: styling approach details.
+- D-9 2025-12-05 — Deployment: user self-hosts, Docker Compose preferred; v1 workload is just static serving of the built PWA (no backend container). Existing user CI/CD pattern not mandatory. Rejected: managed PaaS hosting. Deferred: CI/CD pipeline specifics.
+- D-10 2025-12-05 — Scale: family/friends only; no public signup, no auth in v1. Rejected: multi-tenant public service. Deferred: auth for shared sessions (future).
+- D-6 2025-12-05 — First device target is a single phone in portrait; design mobile-first UI. Future: shared links for spectators/co-players. Rejected: desktop-first layout. Deferred: multi-device live sync.
+- D-2 2025-12-05 — Planning uses per-repo handoff docs (`docs/features/<slug>/` PLAN+TASKS, `docs/DECISIONS.md`). Rejected: issue-tracker-only planning (keeps context in-repo for agent handoffs). Deferred: none.
