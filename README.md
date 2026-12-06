@@ -16,6 +16,10 @@ See `docs/DECISIONS.md` for durable decisions and `docs/features/` for planned w
 ```
 docs/
   DECISIONS.md          # one line per durable decision (id, date, decision, rejected alts)
+  design/               # design language + HTML prototypes (design-iterate workflow)
+    DESIGN.md           # the design language spec (source of truth)
+    gallery/            # phone-frame review page for all prototypes
+    explore/            # sandbox prototypes for un-adopted ideas
   features/             # index of planned/active work; one folder per feature
     README.md           # workflow conventions for feature docs
     TEMPLATE/           # copy-to-start template (PLAN.md + TASKS.md)
