@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>01d — Crayon Box (kid-oriented, hand-drawn whimsy)</title>
+<style>
+  /* PROPOSED tokens (not yet in DESIGN.md — see notes.md) */
+  :root {
+    --color-bg: #eef6fc;
+    --color-surface: #ffffff;
+    --color-text: #2b3138;
+    --color-text-muted: #5c6672;
+    --color-accent: #1864ab;
+    --color-danger: #e03131;
+    --color-success: #2b8a3e;
+    --color-border: #2b3138; /* ink outline */
+
+    /* decorative per-player crayons — never the only signal */
+    --crayon-red: #e03131;
+    --crayon-blue: #1971c2;
+    --crayon-green: #2f7a33;
+    --crayon-purple: #9c36b5;
+
+    --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-display: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --text-xs: 11px; --text-sm: 13px; --text-md: 15px; --text-lg: 18px;
+    --text-xl: 24px; --text-2xl: 32px; --text-3xl: 42px;
+    --weight-regular: 400; --weight-bold: 700; --weight-display: 800;
+
+    --space-1: 4px; --space-2: 8px; --space-3: 12px;
+    --space-4: 16px; --space-5: 24px; --space-6: 32px;
+    /* wobbly hand-drawn corner pairs: sm / md / lg */
+    --radius-sm: 10px 14px 11px 15px / 14px 10px 15px 11px;
+    --radius-md: 16px 20px 17px 21px / 20px 16px 21px 17px;
+    --radius-lg: 20px 26px 22px 27px / 26px 20px 27px 22px;
+    --tap-target: 48px;
+
+    --shadow-1: 3px 4px 0 rgba(43, 49, 56, 0.85); /* offset sticker */
+    --motion-fast: 120ms; --motion-base: 240ms;
+    --ease-standard: cubic-bezier(0.34, 1.4, 0.64, 1); /* bouncy */
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font: var(--weight-regular) var(--text-md)/1.45 var(--font-body);
+    background: #b8d4ea; color: var(--color-text);
+    display: flex; justify-content: center;
+  }
+  .phone {
+    width: 390px; height: 844px; overflow-y: auto;
+    padding: var(--space-2) var(--space-4) 10px;
+    background:
+      /* faint notebook lines */
+      repeating-linear-gradient(
+        to bottom,
+        transparent 0 27px,
+        rgba(28, 126, 214, 0.10) 27px 28px),
+      var(--color-bg);
+  }
+
+  /* header — crayon title */
+  .top { text-align: center; margin-bottom: 4px; }
+  .title-wrap { display: inline-block; position: relative; }
+  .game-name {
+    font-family: var(--font-display); font-weight: var(--weight-display);
+    font-size: var(--text-2xl); letter-spacing: -0.01em;
+    transform: rotate(-1.5deg); display: inline-block;
+  }
+  .round { font-size: var(--text-sm); color: var(--color-text-muted); margin-top: 2px; }
+  .history-link {
+    display: inline-grid; place-items: center; min-height: 44px;
+    margin-top: 6px; padding: 0 var(--space-4);
+    font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
+    color: var(--color-accent); text-decoration: none;
+    background: var(--color-surface); border: 2.5px solid var(--color-border);
+    border-radius: var(--radius-md); box-shadow: 2px 3px 0 rgba(43, 49, 56, 0.85);
+    transform: rotate(1deg);
+  }
+
+  /* player rows — sticker cards, slight rotations, ink outlines */
+  .list { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: 12px; }
+  .card {
+    background: var(--color-surface); border: 2.5px solid var(--color-border);
+    border-radius: var(--radius-lg); box-shadow: var(--shadow-1);
+    padding: 8px var(--space-3);
+  }
+  .card:nth-child(odd) { transform: rotate(-0.6deg); }
+  .card:nth-child(even) { transform: rotate(0.5deg); }
+  .head { display: flex; align-items: center; gap: var(--space-2); margin-bottom: 4px; }
+  .avatar {
+    width: 38px; height: 38px; flex: none;
+    display: grid; place-items: center;
+    border: 2.5px solid var(--color-border);
+    border-radius: 46% 54% 52% 48% / 52% 46% 54% 48%; /* wobbly blob */
+    color: #fff; font: var(--weight-bold) var(--text-md)/1 var(--font-body);
+    transform: rotate(-4deg);
+  }
+  .c-red .avatar { background: var(--crayon-red); }
+  .c-blue .avatar { background: var(--crayon-blue); }
+  .c-green .avatar { background: var(--crayon-green); }
+  .c-purple .avatar { background: var(--crayon-purple); }
+  .name { font: var(--weight-display) var(--text-lg)/1.2 var(--font-display); flex: 1; }
+  .c-red .name { color: var(--crayon-red); }
+  .c-blue .name { color: var(--crayon-blue); }
+  .c-green .name { color: var(--crayon-green); }
+  .c-purple .name { color: var(--crayon-purple); }
+  .star { flex: none; margin-right: 2px; transform: rotate(8deg); }
+  .leader-tag {
+    font: var(--weight-bold) var(--text-xs)/1 var(--font-display);
+    color: #6f5900; background: #fff3bf;
+    border: 2px solid #e6b800; border-radius: var(--radius-sm);
+    padding: 3px 8px; transform: rotate(-3deg); margin-right: var(--space-1);
+  }
+  .total {
+    font-family: var(--font-display); font-weight: var(--weight-display);
+    font-size: var(--text-3xl); line-height: 1; font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+  .c-red .total { color: var(--crayon-red); }
+  .c-blue .total { color: var(--crayon-blue); }
+  .c-green .total { color: var(--crayon-green); }
+  .c-purple .total { color: var(--crayon-purple); }
+
+  .controls { display: flex; gap: var(--space-2); }
+  .btn {
+    flex: 1; min-height: var(--tap-target); min-width: var(--tap-target);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    background: var(--color-surface); color: var(--color-text);
+    font: var(--weight-display) var(--text-lg)/1 var(--font-display);
+    display: grid; place-items: center; padding: 0;
+    box-shadow: 2px 3px 0 rgba(43, 49, 56, 0.85);
+  }
+  .btn.add { background: var(--color-accent); color: #fff; }
+  .btn.sub { flex: 0 0 var(--tap-target); color: var(--color-danger); font-size: var(--text-xl); }
+  .fixes { display: flex; gap: var(--space-2); margin-top: 12px; }
+  .fix {
+    flex: 1; min-height: 44px; min-width: 44px; padding: 0;
+    border: 2px dashed var(--color-text-muted); border-radius: var(--radius-sm);
+    background: none; color: var(--color-text-muted);
+    font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="top">
+    <div class="title-wrap">
+      <span class="game-name">Rummy</span>
+    </div>
+    <div class="round">Round 4 · 7:42 pm</div><br>
+    <a class="history-link" href="#">History ★</a>
+  </div>
+
+  <ul class="list">
+    <li class="card c-red">
+      <div class="head">
+        <span class="avatar">P</span>
+        <span class="name">Priya</span>
+        <svg class="star" width="22" height="22" viewBox="0 0 24 24" aria-label="Leading">
+          <path d="M12 2.5 L14.6 8.6 L21.5 9.2 L16.3 13.7 L18 20.4 L12 16.8 L6 20.4 L7.7 13.7 L2.5 9.2 L9.4 8.6 Z"
+                fill="#ffd43b" stroke="#2b3138" stroke-width="1.6" stroke-linejoin="round"/>
+        </svg>
+        <span class="leader-tag">Leader!</span>
+        <span class="total">87</span>
+      </div>
+      <div class="controls">
+        <button class="btn sub" aria-label="Decrease Priya">−</button>
+        <button class="btn add" aria-label="Add 1 to Priya">+1</button>
+        <button class="btn add" aria-label="Add 5 to Priya">+5</button>
+        <button class="btn add" aria-label="Add 10 to Priya">+10</button>
+      </div>
+      <div class="fixes"><button class="fix">Undo</button><button class="fix">Edit score</button></div>
+    </li>
+
+    <li class="card c-blue">
+      <div class="head">
+        <span class="avatar">J</span>
+        <span class="name">Joel</span>
+        <span class="total">64</span>
+      </div>
+      <div class="controls">
+        <button class="btn sub" aria-label="Decrease Joel">−</button>
+        <button class="btn add" aria-label="Add 1 to Joel">+1</button>
+        <button class="btn add" aria-label="Add 5 to Joel">+5</button>
+        <button class="btn add" aria-label="Add 10 to Joel">+10</button>
+      </div>
+      <div class="fixes"><button class="fix">Undo</button><button class="fix">Edit score</button></div>
+    </li>
+
+    <li class="card c-green">
+      <div class="head">
+        <span class="avatar">S</span>
+        <span class="name">Sam</span>
+        <span class="total">52</span>
+      </div>
+      <div class="controls">
+        <button class="btn sub" aria-label="Decrease Sam">−</button>
+        <button class="btn add" aria-label="Add 1 to Sam">+1</button>
+        <button class="btn add" aria-label="Add 5 to Sam">+5</button>
+        <button class="btn add" aria-label="Add 10 to Sam">+10</button>
+      </div>
+      <div class="fixes"><button class="fix">Undo</button><button class="fix">Edit score</button></div>
+    </li>
+
+    <li class="card c-purple">
+      <div class="head">
+        <span class="avatar">D</span>
+        <span class="name">Dana</span>
+        <span class="total">39</span>
+      </div>
+      <div class="controls">
+        <button class="btn sub" aria-label="Decrease Dana">−</button>
+        <button class="btn add" aria-label="Add 1 to Dana">+1</button>
+        <button class="btn add" aria-label="Add 5 to Dana">+5</button>
+        <button class="btn add" aria-label="Add 10 to Dana">+10</button>
+      </div>
+      <div class="fixes"><button class="fix">Undo</button><button class="fix">Edit score</button></div>
+    </li>
+  </ul>
+</div>
+</body>
+</html>

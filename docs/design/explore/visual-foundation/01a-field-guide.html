@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>01a — Field Guide (practical high-contrast scoreboard)</title>
+<style>
+  /* PROPOSED tokens (not yet in DESIGN.md — see notes.md) */
+  :root {
+    --color-bg: #f6f7f9;
+    --color-surface: #ffffff;
+    --color-text: #14181d;
+    --color-text-muted: #5c6670;
+    --color-accent: #0b7a44;
+    --color-danger: #c92a2a;
+    --color-success: #0b7a44;
+    --color-border: #dfe3e8;
+
+    --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-display: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --text-xs: 11px; --text-sm: 13px; --text-md: 15px; --text-lg: 18px;
+    --text-xl: 24px; --text-2xl: 32px; --text-3xl: 44px;
+    --weight-regular: 400; --weight-bold: 700; --weight-display: 800;
+
+    --space-1: 4px; --space-2: 8px; --space-3: 12px;
+    --space-4: 16px; --space-5: 24px; --space-6: 32px;
+    --radius-sm: 6px; --radius-md: 10px; --radius-lg: 14px;
+    --tap-target: 48px;
+
+    --shadow-1: 0 1px 2px rgba(20, 24, 29, 0.08);
+    --motion-fast: 120ms; --motion-base: 200ms;
+    --ease-standard: cubic-bezier(0.2, 0, 0.2, 1);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font: var(--weight-regular) var(--text-md)/1.45 var(--font-body);
+    background: #2b2f36; color: var(--color-text);
+    display: flex; justify-content: center;
+  }
+  .phone {
+    width: 390px; height: 844px; background: var(--color-bg);
+    overflow-y: auto; padding: var(--space-3) var(--space-4) var(--space-5);
+  }
+
+  /* header */
+  .top { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: var(--space-3); }
+  .game-name { font-size: var(--text-lg); font-weight: var(--weight-bold); letter-spacing: -0.01em; }
+  .round { font-size: var(--text-sm); color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+  .history-link {
+    display: inline-flex; align-items: center; min-height: var(--tap-target);
+    padding: 0 var(--space-3); margin: calc(-1 * var(--space-2)) 0;
+    font-size: var(--text-sm); font-weight: var(--weight-bold); color: var(--color-accent);
+    text-decoration: none; border: 1px solid var(--color-border);
+    border-radius: var(--radius-md); background: var(--color-surface);
+  }
+
+  /* player rows — leaderboard style */
+  .list { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: var(--space-2); }
+  .card {
+    background: var(--color-surface); border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg); box-shadow: var(--shadow-1);
+    padding: var(--space-3);
+  }
+  .card.leader { border-left: 4px solid var(--color-accent); }
+  .head { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-2); }
+  .rank {
+    width: 28px; height: 28px; border-radius: 50%; flex: none;
+    display: grid; place-items: center;
+    font-size: var(--text-sm); font-weight: var(--weight-bold);
+    color: var(--color-text-muted); background: var(--color-bg);
+    font-variant-numeric: tabular-nums;
+  }
+  .leader .rank { color: #fff; background: var(--color-accent); }
+  .name { font-size: var(--text-lg); font-weight: var(--weight-bold); flex: 1; }
+  .total {
+    font-family: var(--font-display); font-weight: var(--weight-display);
+    font-size: var(--text-3xl); line-height: 1; font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+  .leader .total { color: var(--color-accent); }
+
+  .controls { display: flex; gap: var(--space-2); }
+  .btn {
+    flex: 1; min-height: var(--tap-target); min-width: var(--tap-target);
+    border: 1px solid var(--color-border); border-radius: var(--radius-md);
+    background: var(--color-surface); color: var(--color-text);
+    font: var(--weight-bold) var(--text-md)/1 var(--font-body);
+    display: grid; place-items: center; padding: 0;
+  }
+  .btn.add { background: var(--color-accent); border-color: var(--color-accent); color: #fff; font-size: var(--text-lg); }
+  .btn.sub { flex: 0 0 var(--tap-target); color: var(--color-danger); font-size: var(--text-xl); }
+  .fixes { display: flex; gap: var(--space-4); margin-top: var(--space-2); }
+  .fix {
+    flex: 1; min-height: 44px; min-width: 44px; padding: 0; border: 0; background: none;
+    font: var(--weight-regular) var(--text-sm)/1 var(--font-body);
+    color: var(--color-text-muted); text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="top">
+    <div>
+      <div class="game-name">Rummy</div>
+      <div class="round">Round 4 · 7:42 pm</div>
+    </div>
+    <a class="history-link" href="#">History</a>
+  </div>
+
+  <ul class="list">
+    <li class="card leader">
+      <div class="head">
+        <span class="rank">1</span>
+        <span class="name">Priya</span>
+        <span class="total">87</span>
+      </div>
+      <div class="controls">
+        <button class="btn sub" aria-label="Decrease Priya">−</button>
+        <button class="btn add" aria-label="Add 1 to Priya">+1</button>
+        <button class="btn add" aria-label="Add 5 to Priya">+5</button>
+        <button class="btn add" aria-label="Add 10 to Priya">+10</button>
+      </div>
+      <div class="fixes"><button class="fix">Undo</button><button class="fix">Edit score</button></div>
+    </li>
+
+    <li class="card">
+      <div class="head">
+        <span class="rank">2</span>
+        <span class="name">Joel</span>
+        <span class="total">64</span>
+      </div>
+      <div class="controls">
+        <button class="btn sub" aria-label="Decrease Joel">−</button>
+        <button class="btn add" aria-label="Add 1 to Joel">+1</button>
+        <button class="btn add" aria-label="Add 5 to Joel">+5</button>
+        <button class="btn add" aria-label="Add 10 to Joel">+10</button>
+      </div>
+      <div class="fixes"><button class="fix">Undo</button><button class="fix">Edit score</button></div>
+    </li>
+
+    <li class="card">
+      <div class="head">
+        <span class="rank">3</span>
+        <span class="name">Sam</span>
+        <span class="total">52</span>
+      </div>
+      <div class="controls">
+        <button class="btn sub" aria-label="Decrease Sam">−</button>
+        <button class="btn add" aria-label="Add 1 to Sam">+1</button>
+        <button class="btn add" aria-label="Add 5 to Sam">+5</button>
+        <button class="btn add" aria-label="Add 10 to Sam">+10</button>
+      </div>
+      <div class="fixes"><button class="fix">Undo</button><button class="fix">Edit score</button></div>
+    </li>
+
+    <li class="card">
+      <div class="head">
+        <span class="rank">4</span>
+        <span class="name">Dana</span>
+        <span class="total">39</span>
+      </div>
+      <div class="controls">
+        <button class="btn sub" aria-label="Decrease Dana">−</button>
+        <button class="btn add" aria-label="Add 1 to Dana">+1</button>
+        <button class="btn add" aria-label="Add 5 to Dana">+5</button>
+        <button class="btn add" aria-label="Add 10 to Dana">+10</button>
+      </div>
+      <div class="fixes"><button class="fix">Undo</button><button class="fix">Edit score</button></div>
+    </li>
+  </ul>
+</div>
+</body>
+</html>
