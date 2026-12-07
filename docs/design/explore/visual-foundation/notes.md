@@ -35,7 +35,7 @@ the app feel like a board-game-night toy rather than a tool?"*
 All variants share the same screen and data so tone/density differences, not
 content, drive the choice.
 
-### 01d — Crayon Box (added 2025-12-05)
+### 01d — Crayon Box (added 2026-12-05)
 Kid-oriented **hand-drawn whimsy**: notebook-paper background, wobbly ink
 outlines (asymmetric border-radii), offset "sticker" shadows, slight card
 rotations, per-player crayon colors, hand-drawn star for the leader, handwriting
@@ -103,7 +103,7 @@ passes ≥4.5:1 on white (AA for body text).
 - Instant feedback: totals re-derive and repaint on every tap; corrections are
   one tap away but never in the thumb path.
 
-## Self-check (2025-12-05, before handing off)
+## Self-check (2026-12-05, before handing off)
 
 Headless Playwright measurement at 390×844 (overflow / tap targets / text contrast):
 
@@ -120,7 +120,7 @@ Headless Playwright measurement at 390×844 (overflow / tap targets / text contr
 Initial round fixed: Undo/Edit/History targets raised to ≥44px everywhere;
 01a tightened to fit one screen without scrolling.
 
-**01d self-check (2025-12-05):** first pass failed AA on 4 elements and
+**01d self-check (2026-12-05):** first pass failed AA on 4 elements and
 overflowed by ~100px. Fixed: darkened muted/accent/green tokens (all text now
 passes size-adjusted AA), trimmed padding to fit 844px exactly with 4 players.
 No targets < 44px. Note: headless Chromium on Linux lacks the handwriting
@@ -130,14 +130,25 @@ fonts, so screenshots show the generic fallback — judge 01d on a real phone.
 
 <!-- YYYY-MM-DD — feedback → what changed. Log BEFORE changing anything. -->
 
-- 2025-12-05 — "another option, a bit more whimsical, closer to kid-oriented
+- 2026-12-05 — "another option, a bit more whimsical, closer to kid-oriented
   and hand-drawn" → added **01d Crayon Box**: notebook-paper bg, wobbly ink
   outlines + offset sticker shadows, slight card rotations, per-player crayon
   colors, leader star + tag, handwriting system-font display. Self-checked and
   fixed to AA contrast + one-screen fit (see above).
-- 2025-12-05 — "looks great with the skew and the number text, but don't like
+- 2026-12-05 — "looks great with the skew and the number text, but don't like
   the cursive text for legibility" → 01d display font stack changed from
   handwriting (`Chalkboard SE`/`Comic Sans MS`/cursive) back to the system
   stack at weight 800. Whimsy now comes purely from shape/color/rotation
   (wobbly borders, sticker shadows, crayon colors, star), not letterforms.
   This also retires the OS-dependent-font risk noted above.
+- 2026-12-05 — APPROVED: user picked 01d Crayon Box ("happy with the crayon box design and want to move forward"), adopted as DESIGN.md v1 / D-13.
+- 2026-12-06 — post-implementation feedback: (1) "yellow squiggle isn't quite
+  working, omit it" → squiggle removed from prototype + DESIGN.md iconography
+  (it only ever appeared in the game view); leader star stays. (2) "buttons
+  need more padding below — close to no padding with items below them" →
+  root cause: sticker shadow extends 4px past the border-box, so the 4px
+  gaps (chips→corrections, card→card) left ~0px visible space. New language
+  rule: **≥12px layout gap below any sticker-shadowed element** (≥8px visible
+  after the shadow overhang). Trade-off logged: with roomier gaps the game
+  screen now scrolls ~35px with 4 players instead of fitting 844px exactly —
+  accepted per user feedback (breathing room > exact fit).

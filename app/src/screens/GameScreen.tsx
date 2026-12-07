@@ -19,6 +19,10 @@ interface RowState {
   total: number;
 }
 
+/** Decorative per-player crayon identity, assigned by stable index cycling
+ * (DESIGN.md v1). Never the sole signal of state. */
+const CRAYON_CLASSES = ["c-red", "c-blue", "c-green", "c-purple"] as const;
+
 export default function GameScreen({ gameId }: Props) {
   const [loaded, setLoaded] = useState(false);
   const [rows, setRows] = useState<RowState[]>([]);
@@ -152,7 +156,7 @@ export default function GameScreen({ gameId }: Props) {
       <GameHeader gameId={gameId} />
       <button
         data-testid="history-button"
-        className="back"
+        className="history-link"
         onClick={() => navigate(`/game/${gameId}/history`)}
       >
         History
@@ -163,10 +167,42 @@ export default function GameScreen({ gameId }: Props) {
         </p>
       )}
       <ul data-testid="player-rows" className="list">
-        {rows.map(({ player, total }) => (
-          <li key={player.id} data-testid={`player-row-${player.name}`} className="card">
+        {rows.map(({ player, total }, index) => {
+          // Leader = top-scoring player (star + tag; ties mark all leaders).
+          const maxTotal = rows.reduce((max, row) => Math.max(max, row.total), 0);
+          const isLeader = maxTotal > 0 && total === maxTotal;
+          return (
+          <li
+            key={player.id}
+            data-testid={`player-row-${player.name}`}
+            className={`card player-card ${CRAYON_CLASSES[index % CRAYON_CLASSES.length]}`}
+          >
             <div className="player-head">
+              <span className="avatar" aria-hidden="true">
+                {player.name.trim().charAt(0).toUpperCase()}
+              </span>
               <span className="player-name">{player.name}</span>
+              {isLeader && (
+                <>
+                  <svg
+                    className="star"
+                    width="22"
+                    height="22"
+                    viewBox="0 0 24 24"
+                    role="img"
+                    aria-label="Leading"
+                  >
+                    <path
+                      d="M12 2.5 L14.6 8.6 L21.5 9.2 L16.3 13.7 L18 20.4 L12 16.8 L6 20.4 L7.7 13.7 L2.5 9.2 L9.4 8.6 Z"
+                      fill="#ffd43b"
+                      stroke="#2b3138"
+                      strokeWidth="1.6"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                  <span className="leader-tag">Leader!</span>
+                </>
+              )}
               <span data-testid={`total-${player.name}`} className="player-total">
                 {total}
               </span>
@@ -239,7 +275,8 @@ export default function GameScreen({ gameId }: Props) {
               </div>
             )}
           </li>
-        ))}
+          );
+        })}
         {rows.length === 0 && <li className="empty">No players in this game.</li>}
       </ul>
     </main>

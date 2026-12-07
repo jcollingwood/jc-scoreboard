@@ -19,7 +19,9 @@ export function GameHeader({ gameId }: Props) {
       <button data-testid="back-button" className="back" onClick={() => navigate("/")}>
         ← Games
       </button>
-      <h1>{game?.name ?? "Game"}</h1>
+      <div className="title-wrap">
+        <h1>{game?.name ?? "Game"}</h1>
+      </div>
     </>
   );
 }

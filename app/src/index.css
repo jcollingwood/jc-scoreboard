@@ -1,6 +1,60 @@
+/* "Crayon Box" design language — tokens and conventions from
+   docs/design/DESIGN.md v1. Canonical prototype:
+   docs/features/design-overhaul/design/01d-crayon-box.html.
+   Hand-rolled CSS only (D-8): system font stack, no external assets. */
+
 :root {
-  color-scheme: light dark;
-  font-family: system-ui, -apple-system, sans-serif;
+  color-scheme: light;
+
+  /* Color */
+  --color-bg: #eef6fc;
+  --color-surface: #ffffff;
+  --color-text: #2b3138;
+  --color-text-muted: #5c6672;
+  --color-accent: #1864ab;
+  --color-danger: #e03131;
+  --color-success: #2b8a3e;
+  --color-border: #2b3138; /* ink outline */
+
+  /* Decorative per-player crayons — never the only signal */
+  --crayon-red: #e03131;
+  --crayon-blue: #1971c2;
+  --crayon-green: #2f7a33;
+  --crayon-purple: #9c36b5;
+
+  /* Typography */
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --text-xs: 11px;
+  --text-sm: 13px;
+  --text-md: 15px;
+  --text-lg: 18px;
+  --text-xl: 24px;
+  --text-2xl: 32px;
+  --text-3xl: 42px;
+  --weight-regular: 400;
+  --weight-bold: 700;
+  --weight-display: 800;
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* Wobbly hand-drawn corner pairs: sm / md / lg */
+  --radius-sm: 10px 14px 11px 15px / 14px 10px 15px 11px;
+  --radius-md: 16px 20px 17px 21px / 20px 16px 21px 17px;
+  --radius-lg: 20px 26px 22px 27px / 26px 20px 27px 22px;
+  --tap-target: 48px;
+
+  /* Elevation & motion */
+  --shadow-1: 3px 4px 0 rgba(43, 49, 56, 0.85); /* offset sticker */
+  --motion-fast: 120ms;
+  --motion-base: 240ms;
+  --ease-standard: cubic-bezier(0.34, 1.4, 0.64, 1); /* bouncy */
 }
 
 /* Mobile-first (D-6): everything sized for a 390×844 portrait phone.
@@ -20,37 +74,177 @@ body {
 
 body {
   padding: 0;
+  font: var(--weight-regular) var(--text-md)/1.45 var(--font-body);
+  color: var(--color-text);
+  /* Sky paper with faint notebook lines */
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 27px,
+      rgba(28, 126, 214, 0.1) 27px 28px
+    ),
+    var(--color-bg);
 }
 
 #root {
   max-width: 100%;
 }
 
+.screen {
+  max-width: 100%;
+  padding: var(--space-3) var(--space-4) 40px;
+}
+
 h1 {
-  font-size: 1.5rem;
-  margin: 0.25rem 0 0.75rem;
+  font: var(--weight-display) var(--text-2xl)/1.2 var(--font-display);
+  letter-spacing: -0.01em;
+  margin: var(--space-2) 0 var(--space-4);
 }
 
 h2 {
-  font-size: 1.05rem;
-  margin: 1rem 0 0.5rem;
+  font: var(--weight-bold) var(--text-xl)/1.2 var(--font-display);
+  margin: var(--space-5) 0 var(--space-2);
 }
 
-.screen {
+/* ---------- Game header (title) ---------- */
+
+.title-wrap {
+  position: relative;
+  width: max-content;
   max-width: 100%;
-  padding: 1rem;
+  margin: 0 auto;
 }
+
+.title-wrap h1 {
+  transform: rotate(-1.5deg);
+  margin: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Cards (sticker cards) ---------- */
 
 .card {
-  border: 1px solid rgba(128, 128, 128, 0.35);
-  border-radius: 12px;
-  padding: 0.75rem;
-  margin-bottom: 0.75rem;
+  background: var(--color-surface);
+  border: 2.5px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+  padding: var(--space-2) var(--space-3);
+  /* Sticker-shadow clear space: ≥ 12px below shadowed elements (D-14). */
+  margin-bottom: var(--space-3);
 }
+
+/* Inside .list the 12px flex gap already provides the clear space. */
+.list > .card {
+  margin-bottom: 0;
+}
+
+/* ---------- Buttons ---------- */
+
+button {
+  font: var(--weight-bold) var(--text-lg)/1 var(--font-display);
+  min-height: var(--tap-target);
+  min-width: var(--tap-target);
+  padding: 0 var(--space-4);
+  border: 2.5px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+  box-shadow: var(--shadow-1);
+  transition: transform var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
+}
+
+button:active:not(:disabled) {
+  transform: translate(1px, 2px);
+  box-shadow: 1px 1px 0 rgba(43, 49, 56, 0.85);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  box-shadow: none;
+}
+
+button:focus-visible,
+input:focus-visible,
+a:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+button.primary {
+  background: var(--color-accent);
+  border-color: var(--color-border);
+  color: #fff;
+}
+
+button.danger {
+  background: var(--color-surface);
+  color: var(--color-danger);
+}
+
+button.block {
+  display: block;
+  width: 100%;
+  margin-top: var(--space-5);
+}
+
+/* Quiet ghost back link — not a card action, so no sticker shadow. */
+button.back {
+  min-height: 44px;
+  min-width: 0;
+  margin-bottom: var(--space-2);
+  padding: 0 var(--space-2);
+  border: none;
+  background: none;
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
+  box-shadow: none;
+}
+
+button.back:active:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+
+/* History link — ink-outlined sticker chip under the game title. */
+.history-link {
+  display: flex;
+  width: max-content;
+  max-width: 100%;
+  min-height: 44px;
+  margin: var(--space-2) auto var(--space-3);
+  padding: 0 var(--space-4);
+  align-items: center;
+  font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
+  color: var(--color-accent);
+  transform: rotate(1deg);
+}
+
+/* ---------- Inputs ---------- */
+
+input {
+  font: var(--weight-regular) var(--text-md)/1.45 var(--font-body);
+  min-height: var(--tap-target);
+  min-width: 0;
+  padding: 0.5rem 0.9rem;
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+input::placeholder {
+  color: var(--color-text-muted);
+}
+
+/* ---------- Layout helpers ---------- */
 
 .row {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--space-2);
   align-items: center;
   flex-wrap: wrap;
   min-width: 0;
@@ -62,190 +256,263 @@ h2 {
   min-width: 0;
 }
 
-/* Thumb-friendly touch targets (≥44px). */
-button,
-input {
-  font: inherit;
-  min-height: 44px;
-  border-radius: 10px;
-  padding: 0.5rem 0.9rem;
-}
-
-input {
-  border: 1px solid rgba(128, 128, 128, 0.5);
-  background: transparent;
-  color: inherit;
-}
-
-button {
-  border: 1px solid rgba(128, 128, 128, 0.5);
-  background: rgba(128, 128, 128, 0.12);
-  color: inherit;
-  cursor: pointer;
-}
-
-button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-button.primary {
-  background: #2563eb;
-  border-color: #2563eb;
-  color: #fff;
-  font-weight: 600;
-}
-
-button.danger {
-  color: #dc2626;
-  border-color: rgba(220, 38, 38, 0.5);
-}
-
-button.block {
-  display: block;
-  width: 100%;
-  margin-top: 1rem;
-}
-
-button.back {
-  margin-bottom: 0.75rem;
-}
-
 .list {
   list-style: none;
-  margin: 0;
+  margin: var(--space-2) 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  /* 12px sticker-shadow clear space between shadowed rows/cards (D-14). */
+  gap: var(--space-3);
 }
 
 .list > li {
   min-width: 0;
 }
 
+/* Full-width tappable list rows (saved games). */
 .list-item {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
   width: 100%;
   text-align: left;
 }
 
 .list-item-name {
-  font-weight: 600;
+  font-weight: var(--weight-bold);
+  color: var(--color-text);
   overflow-wrap: anywhere;
 }
 
 .list-item-meta {
-  opacity: 0.7;
-  font-size: 0.85rem;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
   white-space: nowrap;
 }
 
 .muted {
-  opacity: 0.7;
+  color: var(--color-text-muted);
   margin-top: 0;
 }
 
 .empty {
-  opacity: 0.6;
+  color: var(--color-text-muted);
 }
 
-/* Scoring view */
+/* ---------- Scoring view (game screen) ---------- */
+
+/* Sticker cards tilt alternately like a stack of stickers. */
+.player-card:nth-child(odd) {
+  transform: rotate(-0.6deg);
+}
+
+.player-card:nth-child(even) {
+  transform: rotate(0.5deg);
+}
+
+/* Decorative per-player crayon identity (assigned by index cycling). */
+.c-red .avatar,
+.c-red .player-name,
+.c-red .player-total {
+  --crayon: var(--crayon-red);
+}
+.c-blue .avatar,
+.c-blue .player-name,
+.c-blue .player-total {
+  --crayon: var(--crayon-blue);
+}
+.c-green .avatar,
+.c-green .player-name,
+.c-green .player-total {
+  --crayon: var(--crayon-green);
+}
+.c-purple .avatar,
+.c-purple .player-name,
+.c-purple .player-total {
+  --crayon: var(--crayon-purple);
+}
+
+.avatar {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 2.5px solid var(--color-border);
+  /* wobbly blob */
+  border-radius: 46% 54% 52% 48% / 52% 46% 54% 48%;
+  background: var(--crayon, var(--color-text-muted));
+  color: #fff;
+  font: var(--weight-bold) var(--text-md)/1 var(--font-body);
+  transform: rotate(-4deg);
+}
+
 .player-head {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 0.5rem;
-  margin-bottom: 0.5rem;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
 }
 
 .player-name {
-  font-weight: 600;
-  font-size: 1.1rem;
+  flex: 1;
+  min-width: 0;
+  font: var(--weight-display) var(--text-lg)/1.2 var(--font-display);
+  color: var(--crayon, var(--color-text));
   overflow-wrap: anywhere;
 }
 
 .player-total {
-  font-size: 1.6rem;
-  font-weight: 700;
+  flex: none;
+  font: var(--weight-display) var(--text-3xl)/1 var(--font-display);
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--crayon, var(--color-text));
 }
 
+.star {
+  flex: none;
+  margin-right: 2px;
+  transform: rotate(8deg);
+}
+
+.leader-tag {
+  flex: none;
+  font: var(--weight-bold) var(--text-xs)/1 var(--font-display);
+  color: #6f5900;
+  background: #fff3bf;
+  border: 2px solid #e6b800;
+  border-radius: var(--radius-sm);
+  padding: 3px 8px;
+  transform: rotate(-3deg);
+  margin-right: var(--space-1);
+}
+
+/* Score chips + ghost − in the lower half of each card. */
 .controls {
   flex-wrap: nowrap;
 }
 
 .controls > button {
   flex: 1 1 0;
-  min-width: 0;
-  font-weight: 600;
+  min-width: var(--tap-target);
+  padding: 0;
+  font: var(--weight-display) var(--text-lg)/1 var(--font-display);
 }
 
+.controls > button.danger {
+  flex: 0 0 var(--tap-target);
+  font-size: var(--text-xl);
+}
+
+/* Corrections (Undo / Edit): dashed ghost buttons, deliberately quiet,
+   never in the chip row and never in the thumb path of the chips. */
 .corrections {
-  margin-top: 0.5rem;
+  /* 12px below the shadowed chip row (sticker-shadow clear space, D-14). */
+  margin-top: var(--space-3);
 }
 
-.row > input[type="number"] {
-  flex: 1 1 8rem;
-  min-width: 0;
+.corrections > button {
+  flex: 1 1 0;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0;
+  border: 2px dashed var(--color-text-muted);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-muted);
+  font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
+  box-shadow: none;
+}
+
+.corrections > button:active:not(:disabled) {
+  transform: none;
 }
 
 .clamp-cue {
-  background: rgba(220, 38, 38, 0.12);
-  border: 1px solid rgba(220, 38, 38, 0.5);
-  border-radius: 10px;
-  padding: 0.5rem 0.75rem;
-  margin: 0 0 0.75rem;
+  background: #fff0f0;
+  border: 2px solid var(--color-danger);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  padding: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-2);
 }
 
-/* History timeline */
+/* ---------- History timeline ---------- */
+
 .history-item {
-  padding: 0.5rem 0.75rem;
-  margin-bottom: 0.5rem;
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: 0;
 }
 
 .history-head {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 0.5rem;
+  gap: var(--space-2);
+}
+
+.history-head .player-name {
+  font-size: var(--text-md);
 }
 
 .history-delta {
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   font-variant-numeric: tabular-nums;
 }
 
 .history-meta {
   display: flex;
-  gap: 0.75rem;
+  gap: var(--space-3);
   align-items: baseline;
   flex-wrap: wrap;
-  opacity: 0.75;
-  font-size: 0.85rem;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
 }
 
 .history-kind {
   text-transform: capitalize;
-  font-weight: 600;
+  font-weight: var(--weight-bold);
 }
 
-/* Install-to-home-screen hint (dismissible; see src/InstallHint.tsx). */
+/* ---------- Install-to-home-screen hint (see src/InstallHint.tsx) ---------- */
+
 .install-hint {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--space-2);
   align-items: center;
   justify-content: space-between;
-  margin: 0.75rem 1rem 0;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid rgba(128, 128, 128, 0.35);
-  border-radius: 12px;
-  font-size: 0.85rem;
+  margin: var(--space-2) var(--space-4) 0;
+  padding: var(--space-2) var(--space-3);
+  border: 2px dashed var(--color-text-muted);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
 }
 
 .install-hint > span {
   min-width: 0;
+}
+
+.install-hint button {
+  flex: none;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0;
+  border: 2px dashed var(--color-text-muted);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
 }

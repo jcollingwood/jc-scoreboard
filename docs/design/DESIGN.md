@@ -1,9 +1,11 @@
 # Design Language — JC Scoreboard
 
-**Status:** v0 skeleton. The MVP's styling is slated for overhaul; token values below
-are TBD and will be filled in by the design-overhaul feature (via the `design-iterate`
-workflow). Until then, exploratory prototypes may introduce values — adopting them
-here is what makes them canonical.
+**Status:** v1 — "Crayon Box" adopted 2026-12-05 from the approved
+`visual-foundation` exploration (canonical prototype:
+`docs/features/design-overhaul/design/01d-crayon-box.html`). Kid-oriented,
+hand-drawn whimsy expressed through shape, color, and rotation — not
+letterforms. All values below are canonical; prototypes and implementations
+conform to them.
 
 ## How to use this file
 
@@ -19,61 +21,123 @@ here is what makes them canonical.
 
 ## Principles
 
-<!-- 3–5 short sentences defining the feel, e.g. "legible at arm's length in
-sunlight", "one thumb, anywhere", "instant feedback". TBD by overhaul. -->
-
-- TBD
+- **Playful but legible.** Whimsy comes from wobbly shapes, sticker shadows,
+  crayon colors, and slight rotations — never from decorative letterforms.
+  Body and display type are both the system stack; legibility is never traded
+  for character.
+- **Legible at arm's length, in sunlight, at a glance.** High-contrast text,
+  big tabular numerals, state signaled by shape/label as well as color.
+- **One thumb, anywhere.** Every interactive target ≥ 48px; primary actions
+  (score chips) sit in the lower half of each card.
+- **Instant feedback, safe corrections.** Every tap re-derives and repaints
+  totals immediately; Undo/Edit stay one tap away but never in the thumb path
+  of the score chips.
+- **Friendly copy.** Small touches ("Leader!", a star) are welcome; the tool
+  still reads as a scoreboard first.
 
 ## Color
 
 | Token | Value | Usage |
 |---|---|---|
-| `--color-bg` | TBD | app background |
-| `--color-surface` | TBD | cards, panels |
-| `--color-text` | TBD | primary text |
-| `--color-text-muted` | TBD | secondary text |
-| `--color-accent` | TBD | primary action / active state |
-| `--color-danger` | TBD | destructive / corrections |
-| `--color-success` | TBD | confirmation |
-| `--color-border` | TBD | dividers, outlines |
+| `--color-bg` | `#eef6fc` | app background (sky paper, with faint notebook lines) |
+| `--color-surface` | `#ffffff` | cards, panels |
+| `--color-text` | `#2b3138` | primary text / ink outlines |
+| `--color-text-muted` | `#5c6672` | secondary text |
+| `--color-accent` | `#1864ab` | primary action / links (crayon blue) |
+| `--color-danger` | `#e03131` | destructive / corrections (−) |
+| `--color-success` | `#2b8a3e` | confirmation |
+| `--color-border` | `#2b3138` | ink outlines (2.5px on cards/buttons) |
 
-<!-- Add `--color-accent-subtle`, dark-mode tokens, etc. as needed. -->
+Decorative per-player crayon palette — **decorative only**: identifies a
+player's avatar/name/total; state meaning must never ride on color alone, and
+every usage passes ≥ 4.5:1 on white:
+
+| Token | Value |
+|---|---|
+| `--crayon-red` | `#e03131` |
+| `--crayon-blue` | `#1971c2` |
+| `--crayon-green` | `#2f7a33` |
+| `--crayon-purple` | `#9c36b5` |
 
 ## Typography
 
 | Token | Value | Usage |
 |---|---|---|
-| `--font-body` | TBD | UI text (system stack? webfont? — mind offline-first) |
-| `--font-display` | TBD | scores / hero numbers |
-| `--text-xs` … `--text-3xl` | TBD | type scale (define the steps + sizes) |
-| `--weight-regular` / `--weight-bold` | TBD | weights |
+| `--font-body` | `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif` | UI text (offline-first: system stack only) |
+| `--font-display` | same system stack | scores / hero numbers (character comes from weight + size, not family) |
+| `--text-xs` | 11px | tags, meta |
+| `--text-sm` | 13px | secondary labels |
+| `--text-md` | 15px | body |
+| `--text-lg` | 18px | names, buttons |
+| `--text-xl` | 24px | section headers |
+| `--text-2xl` | 32px | screen titles |
+| `--text-3xl` | 42px | player totals / hero numbers |
+| `--weight-regular` | 400 | body |
+| `--weight-bold` | 700 | labels, buttons |
+| `--weight-display` | 800 | totals, titles |
+
+Scores and totals always use `font-variant-numeric: tabular-nums`.
 
 ## Spacing & layout
 
 | Token | Value | Usage |
 |---|---|---|
-| `--space-1` … `--space-6` | TBD | spacing scale (base unit?) |
-| `--radius-sm` / `-md` / `-lg` | TBD | corners |
-| `--tap-target` | TBD | minimum touch target (≥44px? — mobile-first, D-6) |
+| `--space-1` … `--space-6` | 4 / 8 / 12 / 16 / 24 / 32px (base 4) | spacing scale |
+| `--radius-sm` | `10px 14px 11px 15px / 14px 10px 15px 11px` | small wobbly corners (tags, chips) |
+| `--radius-md` | `16px 20px 17px 21px / 20px 16px 21px 17px` | buttons |
+| `--radius-lg` | `20px 26px 22px 27px / 26px 20px 27px 22px` | cards |
+| `--tap-target` | 48px | minimum touch target (D-6) |
+
+Wobbly radii are asymmetric slash-syntax pairs — the hand-drawn corner trick.
+Use the exact pairs above; don't invent new wobble values ad hoc.
+
+**Sticker-shadow clear space:** `--shadow-1` extends 4px past the element's
+border-box, so anything stacked below a shadowed element (buttons, cards,
+list items) needs **≥ 12px layout gap** (≥ 8px visibly clear). 4–8px gaps
+read as "no padding" once the shadow overlaps them.
 
 ## Elevation & motion
 
 | Token | Value | Usage |
 |---|---|---|
-| `--shadow-1` | TBD | subtle lift |
-| `--motion-fast` / `--motion-base` | TBD | durations |
-| `--ease-standard` | TBD | easing |
+| `--shadow-1` | `3px 4px 0 rgba(43, 49, 56, 0.85)` | offset "sticker" shadow on cards & buttons (no soft/blurred shadows) |
+| `--motion-fast` / `--motion-base` | 120ms / 240ms | hover/press vs. state changes |
+| `--ease-standard` | `cubic-bezier(0.34, 1.4, 0.64, 1)` | bouncy overshoot easing |
 
 ## Component conventions
 
-<!-- Per-component rules that aren't pure tokens: score buttons, player rows,
-history timeline entries, dialogs. One short block each, added as components get
-designed. TBD. -->
+- **Background:** app canvas is `--color-bg` with faint notebook rules —
+  `repeating-linear-gradient(to bottom, transparent 0 27px, rgba(28,126,214,.10) 27px 28px)`.
+- **Player card ("sticker card"):** white surface, 2.5px ink border,
+  `--radius-lg`, `--shadow-1`, alternating rotation ±0.5–0.6°
+  (`:nth-child(odd) rotate(-0.6deg)`, even `+0.5deg`); ≥ 12px gap between
+  cards. Header row: wobbly blob
+  avatar (initial, crayon color, −4° tilt), name + total in the player's
+  crayon color. Leader card additionally gets a hand-drawn star SVG and a
+  tilted "Leader!" tag (`#6f5900` on `#fff3bf`, 2px `#e6b800` border).
+- **Score buttons:** ink-outlined wobbly pills with `--shadow-1`; `+1/+5/+10`
+  filled `--color-accent` with white text; `−` ghost with `--color-danger`
+  glyph; all ≥ `--tap-target`.
+- **Corrections (Undo / Edit):** dashed-border ghost buttons in
+  `--color-text-muted` — deliberately quiet, never in the chip row; ≥ 12px
+  below the chip row (sticker-shadow rule).
+- **Crayon color assignment:** per player, stable for the game's lifetime
+  (e.g. assigned at setup); decorative only, per the Color table.
 
 ## Iconography
 
-<!-- Icon set or hand-drawn SVG conventions, stroke width, sizing. TBD. -->
+No icon system yet (deferred, D-12). The only sanctioned pictograph is the
+hand-drawn leader star (inline SVG, `#ffd43b` fill, `1.6` stroke
+`--color-text`). Decorative squiggle underlines were removed 2026-12-06
+(D-14) — do not reintroduce without a DESIGN.md update.
 
 ## Change log
 
+- 2026-12-06 — v1.1 (D-14), post-implementation feedback: squiggle underlines
+  removed from the language (iconography now: leader star only); new
+  sticker-shadow clear-space rule (≥ 12px layout gap below shadowed elements).
+- 2026-12-05 — v1 "Crayon Box" adopted (D-13): all placeholder values filled from the
+  approved `visual-foundation` prototype; handwriting display stack dropped
+  for legibility before adoption; per-player crayon palette and wobbly-radius
+  conventions added.
 - 2026-12-05 — v0 skeleton created (design-iterate workflow formalization, D-12).

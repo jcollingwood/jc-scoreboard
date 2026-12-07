@@ -59,7 +59,7 @@
       var(--color-bg);
   }
 
-  /* header — crayon title with squiggle underline */
+  /* header — crayon title */
   .top { text-align: center; margin-bottom: 4px; }
   .title-wrap { display: inline-block; position: relative; }
   .game-name {
@@ -67,7 +67,6 @@
     font-size: var(--text-2xl); letter-spacing: -0.01em;
     transform: rotate(-1.5deg); display: inline-block;
   }
-  .squiggle { display: block; margin: -4px auto 0; width: 150px; }
   .round { font-size: var(--text-sm); color: var(--color-text-muted); margin-top: 2px; }
   .history-link {
     display: inline-grid; place-items: center; min-height: 44px;
@@ -80,7 +79,7 @@
   }
 
   /* player rows — sticker cards, slight rotations, ink outlines */
-  .list { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: 8px; }
+  .list { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: 12px; }
   .card {
     background: var(--color-surface); border: 2.5px solid var(--color-border);
     border-radius: var(--radius-lg); box-shadow: var(--shadow-1);
@@ -134,7 +133,7 @@
   }
   .btn.add { background: var(--color-accent); color: #fff; }
   .btn.sub { flex: 0 0 var(--tap-target); color: var(--color-danger); font-size: var(--text-xl); }
-  .fixes { display: flex; gap: var(--space-2); margin-top: 4px; }
+  .fixes { display: flex; gap: var(--space-2); margin-top: 12px; }
   .fix {
     flex: 1; min-height: 44px; min-width: 44px; padding: 0;
     border: 2px dashed var(--color-text-muted); border-radius: var(--radius-sm);
@@ -148,10 +147,6 @@
   <div class="top">
     <div class="title-wrap">
       <span class="game-name">Rummy</span>
-      <svg class="squiggle" viewBox="0 0 150 10" aria-hidden="true">
-        <path d="M2 6 Q 12 1, 25 5 T 50 5 T 75 6 T 100 4 T 125 6 T 148 4"
-              fill="none" stroke="#ffd43b" stroke-width="4" stroke-linecap="round"/>
-      </svg>
     </div>
     <div class="round">Round 4 · 7:42 pm</div><br>
     <a class="history-link" href="#">History ★</a>

@@ -23,8 +23,10 @@ restyle the app to match:
    hand-off task; prototype + DESIGN.md are the spec).
 
 ## Design reference
-- Pending approval — canonical prototype will land in `design/` after step 2.
-- Must conform to `docs/design/DESIGN.md` once adopted.
+- Approved: `design/01d-crayon-box.html` (canonical "Crayon Box", adopted
+  2026-12-05 — see DESIGN.md v1 and D-13).
+- All app screens must match this prototype's language and conform to
+  `docs/design/DESIGN.md`.
 
 ## Out of scope
 - Dark mode as a user-facing toggle (variant B may propose dark tokens, but
@@ -34,11 +36,11 @@ restyle the app to match:
 - Sync/sharing UI (future features).
 
 ## Acceptance criteria
-- [ ] User has explicitly approved a visual-foundation direction; feedback and
-      outcome logged in the topic's `notes.md`.
-- [ ] `docs/design/DESIGN.md` contains no TBD values; every token table filled;
-      change log updated; one-line `D-<n>` entry in `docs/DECISIONS.md`.
-- [ ] Canonical prototype lives in `docs/features/design-overhaul/design/` with
+- [x] User has explicitly approved a visual-foundation direction; feedback and
+      outcome logged in the topic's `notes.md`. (Crayon Box 01d, 2026-12-05)
+- [x] `docs/design/DESIGN.md` contains no TBD values; every token table filled;
+      change log updated; one-line `D-<n>` entry in `docs/DECISIONS.md`. (v1, D-13)
+- [x] Canonical prototype lives in `docs/features/design-overhaul/design/` with
       an `<!-- ADOPTED ... -->` status header and is linked here.
 - [ ] App screens match the approved prototype and conform to DESIGN.md;
       `cd app && npm test` passes; Playwright screenshot review shows no layout
