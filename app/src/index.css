@@ -441,6 +441,78 @@ input::placeholder {
   margin: 0 0 var(--space-2);
 }
 
+/* ---------- Game actions row (History link + Finish / Finished tag) ---------- */
+
+.game-actions {
+  justify-content: center;
+}
+
+/* Finished tag — styled like the Leader! tag (wobbly radius, muted ink). */
+.finished-tag {
+  flex: none;
+  font: var(--weight-bold) var(--text-xs)/1 var(--font-display);
+  color: var(--color-text-muted);
+  background: #f1f3f5;
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 4px 10px;
+  transform: rotate(-3deg);
+}
+
+/* Inline confirm row (finish / delete): quiet danger cue with actions. */
+.confirm-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  background: #fff0f0;
+  border: 2px solid var(--color-danger);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.confirm-row > .row {
+  flex-wrap: nowrap;
+}
+
+/* ---------- Saved-games list rows (nav + delete as siblings) ---------- */
+
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* Nav button grows to fill the row, leaving room for a sibling Delete. */
+.list-row > .list-item {
+  flex: 1 1 auto;
+  width: auto;
+}
+
+/* Inline delete confirm drops below the nav control at full width. */
+.list-row > .confirm-row {
+  flex-basis: 100%;
+  margin-bottom: 0;
+}
+
+/* ---------- Quick-picks settings card (task 6) ---------- */
+
+.qp-chips {
+  gap: var(--space-1);
+}
+
+/* Read-only chips styled like scoring chips but compact + disabled. */
+.qp-chip {
+  flex: none;
+  min-height: 40px;
+  min-width: 40px;
+  padding: 0 var(--space-2);
+  font: var(--weight-display) var(--text-md)/1 var(--font-display);
+}
+
 /* ---------- History timeline ---------- */
 
 .history-item {

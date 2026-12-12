@@ -1,6 +1,48 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import { createStartedGame } from "./helpers";
+
+/** Append a backdated score_event (old `ts`, high `seq`) straight into
+ * IndexedDB so the history view must render its date via formatEventTime.
+ * Reuses an existing event's game_id + player_id. Returns the seeded ts. */
+async function seedBackdatedEvent(page: Page): Promise<number> {
+  return page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open("jc-scoreboard");
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    const existing = await new Promise<Record<string, unknown> | undefined>(
+      (resolve, reject) => {
+        const req = db
+          .transaction("score_events", "readonly")
+          .objectStore("score_events")
+          .getAll();
+        req.onsuccess = () => resolve(req.result[0]);
+        req.onerror = () => reject(req.error);
+      },
+    );
+    if (!existing) throw new Error("no existing event to copy ids from");
+    const oldTs = Date.now() - 1000 * 60 * 60 * 24 * 3; // ~3 days ago
+    const ev = {
+      id: crypto.randomUUID(),
+      game_id: existing.game_id,
+      player_id: existing.player_id,
+      delta: 7,
+      kind: "add",
+      seq: 99, // high seq → renders last; testid is event-ts-99
+      ts: oldTs,
+    };
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction("score_events", "readwrite");
+      tx.objectStore("score_events").put(ev);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+    return oldTs;
+  });
+}
 
 test.describe("history", () => {
   test("is reachable from the game screen", async ({ page }) => {
@@ -86,5 +128,29 @@ test.describe("history", () => {
     await page.getByTestId("history-button").click();
     await expect(page.getByTestId("history-empty")).toBeVisible();
     await expect(page.getByTestId(/^event-item-/)).toHaveCount(0);
+  });
+
+  test("today's events render time-only; a backdated event renders its date", async ({
+    page,
+  }) => {
+    await createStartedGame(page, "Dated", ["Alice"]);
+    await page.getByTestId("chip-Alice-5").click(); // seq 1, today
+
+    const oldTs = await seedBackdatedEvent(page); // seq 99, ~3 days ago
+    await page.getByTestId("history-button").click();
+    await expect(page.getByTestId("history-view")).toBeVisible();
+
+    // Today's event (seq 1) is time-only: no date separator.
+    const todayText = (await page.getByTestId("event-ts-1").textContent()) ?? "";
+    expect(todayText.trim().length).toBeGreaterThan(0);
+    expect(todayText).not.toContain("/");
+
+    // Backdated event (seq 99) shows date + time, computed in-page so the
+    // locale matches the app's rendering exactly.
+    const expected = await page.evaluate((ts: number) => {
+      const d = new Date(ts);
+      return `${d.toLocaleDateString()} ${d.toLocaleTimeString()}`;
+    }, oldTs);
+    await expect(page.getByTestId("event-ts-99")).toHaveText(expected);
   });
 });

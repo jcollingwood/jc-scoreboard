@@ -131,6 +131,93 @@ describe("GamesRepository", () => {
     ).filter((k) => k !== "constructor");
     expect(methods.sort()).toEqual(["allEvents", "append", "eventsForGame"]);
   });
+
+  it("finishGame sets finished and finished_at; no-op-safe on missing rows", async () => {
+    const repo = new GamesRepository(freshDb());
+    const game = await repo.createGame("Done game");
+    await repo.setStarted(game.id, true);
+
+    await repo.finishGame(game.id);
+    const fetched = await repo.getGame(game.id);
+    expect(fetched?.finished).toBe(true);
+    expect(typeof fetched?.finished_at).toBe("number");
+    expect(fetched!.finished_at!).toBeGreaterThan(0);
+    // Other fields untouched.
+    expect(fetched).toMatchObject({ name: "Done game", started: true });
+
+    // Missing row: resolves without throwing (Dexie update affects 0 rows).
+    await expect(repo.finishGame("no-such-game")).resolves.toBeUndefined();
+  });
+
+  it("deleteGame cascades completely: game + players + score_events all gone", async () => {
+    const db = freshDb();
+    const gamesRepo = new GamesRepository(db);
+    const eventsRepo = new ScoreEventsRepository(db);
+    const game = await gamesRepo.createGame("Doomed");
+    const alice = await gamesRepo.addPlayer(game.id, "Alice");
+    const bob = await gamesRepo.addPlayer(game.id, "Bob");
+    await eventsRepo.append({ game_id: game.id, player_id: alice.id, delta: 5, kind: "add" });
+    await eventsRepo.append({ game_id: game.id, player_id: bob.id, delta: 2, kind: "add" });
+
+    // A second game's data must survive the cascade.
+    const other = await gamesRepo.createGame("Survivor");
+    const carol = await gamesRepo.addPlayer(other.id, "Carol");
+    await eventsRepo.append({ game_id: other.id, player_id: carol.id, delta: 1, kind: "add" });
+
+    // Only finished games are deletable — finish first (the real flow).
+    await gamesRepo.finishGame(game.id);
+    await gamesRepo.deleteGame(game.id);
+
+    expect(await gamesRepo.getGame(game.id)).toBeUndefined();
+    expect(await gamesRepo.playersForGame(game.id)).toEqual([]);
+    expect(await eventsRepo.eventsForGame(game.id)).toEqual([]);
+    // No orphaned rows anywhere in the three tables.
+    expect((await db.players.toArray()).map((p) => p.name)).toEqual(["Carol"]);
+    expect((await db.score_events.toArray()).map((e) => e.game_id)).toEqual([other.id]);
+
+    // The other game is fully intact.
+    expect(await gamesRepo.getGame(other.id)).toMatchObject({ name: "Survivor" });
+    expect((await eventsRepo.eventsForGame(other.id)).length).toBe(1);
+  });
+
+  it("deleteGame refuses active (un-finished) and unknown games — no-op", async () => {
+    const db = freshDb();
+    const gamesRepo = new GamesRepository(db);
+    const eventsRepo = new ScoreEventsRepository(db);
+    const game = await gamesRepo.createGame("Still live");
+    const alice = await gamesRepo.addPlayer(game.id, "Alice");
+    await eventsRepo.append({ game_id: game.id, player_id: alice.id, delta: 3, kind: "add" });
+
+    // Active game: guard makes this a no-op — nothing is deleted.
+    await gamesRepo.deleteGame(game.id);
+    expect(await gamesRepo.getGame(game.id)).toMatchObject({ name: "Still live" });
+    expect((await eventsRepo.eventsForGame(game.id)).length).toBe(1);
+
+    // Unknown id: also a no-op, resolves without throwing.
+    await expect(gamesRepo.deleteGame("no-such-game")).resolves.toBeUndefined();
+  });
+
+  it("finished games are excluded from lastStartedGame()", async () => {
+    const db = freshDb();
+    const repo = new GamesRepository(db);
+    const older = await repo.createGame("Older active");
+    const newer = await repo.createGame("Newer, will finish");
+    await db.games.update(older.id, { created_at: 1_000 });
+    await db.games.update(newer.id, { created_at: 2_000 });
+    await repo.setStarted(older.id, true);
+    await repo.setStarted(newer.id, true);
+
+    // Newer is the resume target while both are active.
+    expect((await repo.lastStartedGame())?.id).toBe(newer.id);
+
+    await repo.finishGame(newer.id);
+    const resumed = await repo.lastStartedGame();
+    expect(resumed?.id).toBe(older.id);
+
+    // Finish the last one too → no resume target at all.
+    await repo.finishGame(older.id);
+    await expect(repo.lastStartedGame()).resolves.toBeUndefined();
+  });
 });
 
 describe("createRepository (existing factory still works with v2 schema)", () => {

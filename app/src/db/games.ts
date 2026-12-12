@@ -49,10 +49,48 @@ export class GamesRepository {
     await this.db.games.update(gameId, { last_active_at: Date.now() });
   }
 
+  /** End the game: scoring becomes locked, it drops out of resume, and it
+   * becomes deletable. No-op-safe if the row is missing (Dexie update on a
+   * missing key affects zero rows). */
+  async finishGame(gameId: string): Promise<void> {
+    await this.db.games.update(gameId, { finished: true, finished_at: Date.now() });
+  }
+
+  /** Delete the game row, its players, and its score_events in ONE Dexie
+   * transaction over all three tables (all-deleted-or-nothing). Documented,
+   * deliberate exception to event immutability: whole-game disposal of a
+   * finished game at user request is data deletion, not log mutation — the
+   * per-event append-only contract on ScoreEventsRepository is unchanged.
+   * Guarded at the repo level as well: only finished games can be deleted,
+   * so a stray call with an active game's id is a no-op, not data loss. */
+  async deleteGame(gameId: string): Promise<void> {
+    const game = await this.db.games.get(gameId);
+    if (!game?.finished) return;
+    await this.db.transaction(
+      "rw",
+      this.db.games,
+      this.db.players,
+      this.db.score_events,
+      async () => {
+        const playerIds = (await this.db.players
+          .where("game_id")
+          .equals(gameId)
+          .toArray())
+          .map((p) => p.id);
+        if (playerIds.length > 0) await this.db.players.bulkDelete(playerIds);
+        await this.db.score_events.where("game_id").equals(gameId).delete();
+        await this.db.games.delete(gameId);
+      },
+    );
+  }
+
   /** Most recently active started game (resume target), by `last_active_at`
-   * falling back to `created_at`. Undefined when nothing is in progress. */
+   * falling back to `created_at`. Finished games are never resume targets.
+   * Undefined when nothing is in progress. */
   async lastStartedGame(): Promise<Game | undefined> {
-    const started = await this.db.games.filter((g) => g.started).toArray();
+    const started = await this.db.games
+      .filter((g) => g.started && !g.finished)
+      .toArray();
     const recency = (g: Game) => g.last_active_at ?? g.created_at;
     let best: Game | undefined;
     for (const game of started) {
