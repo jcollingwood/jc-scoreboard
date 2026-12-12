@@ -1,6 +1,12 @@
 import Dexie, { type Table } from "dexie";
 
-import type { Game, NewScoreEvent, Player, ScoreEvent } from "../domain/types";
+import type {
+  Game,
+  NewScoreEvent,
+  Player,
+  ScoreEvent,
+  Setting,
+} from "../domain/types";
 
 // Dexie adapter for the append-only score_events log (PLAN storage choice).
 // Append-only by construction: this module exposes ONLY append + reads.
@@ -11,6 +17,7 @@ export class ScoreEventsDb extends Dexie {
   score_events!: Table<ScoreEvent, string>;
   games!: Table<Game, string>;
   players!: Table<Player, string>;
+  settings!: Table<Setting, string>;
 
   constructor(name: string) {
     super(name);
@@ -23,6 +30,14 @@ export class ScoreEventsDb extends Dexie {
       // its append-only contract are untouched; see ./games.ts.
       games: "id, created_at",
       players: "id, game_id",
+    });
+    this.version(3).stores({
+      // Full schema repeated verbatim (defensive explicitness — Dexie
+      // preserves omitted tables anyway; see PLAN §2 / plan-review B1).
+      score_events: "id, game_id, player_id, seq",
+      games: "id, created_at",
+      players: "id, game_id",
+      settings: "key", // key-value app settings; value is JSON-serialized
     });
   }
 }

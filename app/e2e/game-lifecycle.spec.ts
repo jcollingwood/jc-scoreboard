@@ -1,0 +1,162 @@
+// Game lifecycle end: finish a game (GameScreen) and delete finished games
+// (HomeScreen). See docs/features/v1-refinements/PLAN.md §1.
+import { expect, test, type Page } from "@playwright/test";
+
+import { createStartedGame } from "./helpers";
+
+/** Read raw row counts straight from IndexedDB so the spec can prove a delete
+ * cascades across all three tables (game + players + score_events). */
+async function readTableCounts(page: Page) {
+  return page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open("jc-scoreboard");
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    async function count(store: string): Promise<number> {
+      return new Promise((resolve, reject) => {
+        const req = db.transaction(store, "readonly").objectStore(store).count();
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    const result = {
+      games: await count("games"),
+      players: await count("players"),
+      score_events: await count("score_events"),
+    };
+    db.close();
+    return result;
+  });
+}
+
+test.describe("game lifecycle — finish (GameScreen)", () => {
+  test("finish shows an inline confirm and cancel leaves the game interactive", async ({
+    page,
+  }) => {
+    await createStartedGame(page, "Finish Cancel", ["Alice"]);
+    await page.getByTestId("chip-Alice-5").click();
+    await expect(page.getByTestId("total-Alice")).toHaveText("5");
+
+    await page.getByTestId("finish-game-button").click();
+    const confirm = page.getByTestId("finish-confirm");
+    await expect(confirm).toContainText(
+      "Finish this game? Scoring will be locked.",
+    );
+
+    // Cancel: no finished tag, controls still present and usable.
+    await confirm.locator("button", { hasText: "Cancel" }).click();
+    await expect(page.getByTestId("finished-tag")).toHaveCount(0);
+    await expect(page.getByTestId("chip-Alice-5")).toBeVisible();
+    await page.getByTestId("chip-Alice-1").click();
+    await expect(page.getByTestId("total-Alice")).toHaveText("6");
+  });
+
+  test("finishing locks scoring, shows the Finished tag, and survives reload", async ({
+    page,
+  }) => {
+    await createStartedGame(page, "Finish Persist", ["Alice", "Bob"]);
+    await page.getByTestId("chip-Alice-5").click();
+    await page.getByTestId("chip-Bob-10").click();
+    await expect(page.getByTestId("total-Alice")).toHaveText("5");
+    await expect(page.getByTestId("total-Bob")).toHaveText("10");
+
+    await page.getByTestId("finish-game-button").click();
+    await page.getByTestId("confirm-finish-button").click();
+
+    // Finished mode: tag shown, every scoring control removed, totals intact.
+    await expect(page.getByTestId("finished-tag")).toBeVisible();
+    for (const name of ["Alice", "Bob"]) {
+      await expect(page.getByTestId(`chip-${name}-5`)).toHaveCount(0);
+      await expect(page.getByTestId(`sub-${name}`)).toHaveCount(0);
+      await expect(page.getByTestId(`undo-${name}`)).toHaveCount(0);
+      await expect(page.getByTestId(`edit-${name}`)).toHaveCount(0);
+    }
+    await expect(page.getByTestId("finish-game-button")).toHaveCount(0);
+    await expect(page.getByTestId("total-Alice")).toHaveText("5");
+    await expect(page.getByTestId("total-Bob")).toHaveText("10");
+
+    // Persists across a full reload (hash routing lands back on the game).
+    await page.reload();
+    await expect(page.getByTestId("scoring-view")).toBeVisible();
+    await expect(page.getByTestId("finished-tag")).toBeVisible();
+    await expect(page.getByTestId("chip-Alice-5")).toHaveCount(0);
+    await expect(page.getByTestId("total-Bob")).toHaveText("10");
+
+    // History still reachable with all events intact.
+    await page.getByTestId("history-button").click();
+    await expect(page.getByTestId("history-view")).toBeVisible();
+    await expect(page.getByTestId(/^event-item-/)).toHaveCount(2);
+  });
+});
+
+test.describe("game lifecycle — finished meta + delete (HomeScreen)", () => {
+  test("finished game shows Finished meta and is not a resume target", async ({
+    page,
+  }) => {
+    await createStartedGame(page, "Alpha", ["A1"]);
+    await page.getByTestId("back-button").click();
+    // Alpha in progress → resume card names it.
+    await expect(page.getByTestId("resume-card")).toContainText(
+      "In progress: Alpha",
+    );
+
+    // Create a second (last-started) game and finish it from its scoring view.
+    await createStartedGame(page, "Beta", ["B1"]);
+    await page.getByTestId("finish-game-button").click();
+    await page.getByTestId("confirm-finish-button").click();
+    await expect(page.getByTestId("finished-tag")).toBeVisible();
+
+    await page.getByTestId("back-button").click();
+    // Resume card now names the OTHER (still-active) game.
+    await expect(page.getByTestId("resume-card")).toContainText(
+      "In progress: Alpha",
+    );
+    // Beta's row reads Finished; Alpha's still In progress.
+    await expect(page.getByTestId("game-item-Beta")).toContainText("Finished");
+    await expect(page.getByTestId("game-item-Alpha")).toContainText("In progress");
+  });
+
+  test("confirming delete removes the finished game's row and all its data", async ({
+    page,
+  }) => {
+    await createStartedGame(page, "Doomed", ["Alice", "Bob"]);
+    await page.getByTestId("chip-Alice-5").click(); // one event
+
+    const before = await readTableCounts(page);
+    expect(before).toEqual({ games: 1, players: 2, score_events: 1 });
+
+    await page.getByTestId("finish-game-button").click();
+    await page.getByTestId("confirm-finish-button").click();
+    await expect(page.getByTestId("finished-tag")).toBeVisible();
+
+    await page.getByTestId("back-button").click();
+    await page.getByTestId("delete-Doomed").click();
+    const confirm = page.getByTestId("delete-confirm-Doomed");
+    await expect(confirm).toContainText(
+      "Delete Doomed and its history? This can't be undone.",
+    );
+    await page.getByTestId("confirm-delete-Doomed").click();
+
+    // Row gone from the list.
+    await expect(page.getByTestId("game-item-Doomed")).toHaveCount(0);
+    // All data cascaded away (this was the only game in this context).
+    const after = await readTableCounts(page);
+    expect(after).toEqual({ games: 0, players: 0, score_events: 0 });
+  });
+
+  test("in-progress and setup rows expose no delete control", async ({ page }) => {
+    // In-progress game.
+    await createStartedGame(page, "Live", ["Alice"]);
+    await page.getByTestId("back-button").click();
+    expect(await page.getByTestId("delete-Live").count()).toBe(0);
+
+    // Setup (unstarted) game: create but don't start.
+    await page.goto("/");
+    await page.getByTestId("new-game-input").fill("NotStarted");
+    await page.getByTestId("create-game-button").click();
+    await expect(page.getByTestId("setup-title")).toBeVisible();
+    await page.getByTestId("back-button").click();
+    expect(await page.getByTestId("delete-NotStarted").count()).toBe(0);
+  });
+});

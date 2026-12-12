@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { eventsRepo, gamesRepo } from "../state/repos";
 import { replay } from "../domain/replay";
+import { formatEventTime } from "../domain/timeFormat";
 import type { ReplayResult, TimelineEntry } from "../domain/replay";
 import { GameHeader } from "./GameHeader";
 
@@ -64,7 +65,7 @@ export default function HistoryScreen({ gameId }: Props) {
                 {event.kind}
               </span>
               <span data-testid={`event-ts-${event.seq}`}>
-                {new Date(event.ts).toLocaleTimeString()}
+                {formatEventTime(event.ts)}
               </span>
               <span className="list-item-meta">
                 total {totalAfter}

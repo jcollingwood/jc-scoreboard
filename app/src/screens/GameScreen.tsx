@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { navigate } from "../router";
-import { eventsRepo, gamesRepo } from "../state/repos";
+import { eventsRepo, gamesRepo, settingsRepo } from "../state/repos";
 import { replay } from "../domain/replay";
 import { buildCorrectEvent, buildUndoEvent } from "../domain/events";
 import { QUICK_PICK_INCREMENT_DEFAULTS } from "../domain/quickPick";
-import type { Player } from "../db/games";
+import type { Game, Player } from "../db/games";
 import type { ScoreEvent } from "../domain/types";
 import type { ReplayResult } from "../domain/replay";
 import { GameHeader } from "./GameHeader";
@@ -26,10 +26,17 @@ const CRAYON_CLASSES = ["c-red", "c-blue", "c-green", "c-purple"] as const;
 export default function GameScreen({ gameId }: Props) {
   const [loaded, setLoaded] = useState(false);
   const [rows, setRows] = useState<RowState[]>([]);
+  const [game, setGame] = useState<Game | undefined>();
+  // Quick-pick increments: fetched ONCE on mount (not in refresh(), which
+  // re-runs after every mutation). Defaults are the fallback until loaded.
+  const [increments, setIncrements] = useState<number[]>([
+    ...QUICK_PICK_INCREMENT_DEFAULTS,
+  ]);
   const [lastEventByPlayer, setLastEventByPlayer] = useState<
     Readonly<Record<string, ScoreEvent>>
   >({});
   const [editingPlayerId, setEditingPlayerId] = useState<string | null>(null);
+  const [finishConfirm, setFinishConfirm] = useState(false);
   const [clampCue, setClampCue] = useState<string | null>(null);
   const loadSeq = useRef(0);
   // Uncontrolled edit input; value read at submit time (same race-safe
@@ -44,11 +51,13 @@ export default function GameScreen({ gameId }: Props) {
 
   const refresh = useCallback(async () => {
     const token = ++loadSeq.current;
-    const [players, events] = await Promise.all([
+    const [players, events, row] = await Promise.all([
       gamesRepo.playersForGame(gameId),
       eventsRepo.eventsForGame(gameId),
+      gamesRepo.getGame(gameId),
     ]);
     if (token !== loadSeq.current) return; // stale snapshot
+    setGame(row);
     // Mark this game active (resume support, task 7). Fire-and-forget:
     // never block rendering on the timestamp write.
     void gamesRepo.touchGame(gameId);
@@ -71,6 +80,18 @@ export default function GameScreen({ gameId }: Props) {
     void refresh();
   }, [refresh]);
 
+  // Load the user's quick-pick increments once on mount (plan-review m1):
+  // not in refresh(), which re-runs after every mutation.
+  useEffect(() => {
+    let cancelled = false;
+    void settingsRepo.getQuickPicks().then((values) => {
+      if (!cancelled) setIncrements(values);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   /** Serialize mutations: while one append is in flight, later calls are
    * dropped (ref guard, same-tick safe) and the controls are disabled, so
    * each mutation always observes a fresh post-refresh snapshot — fast
@@ -86,6 +107,15 @@ export default function GameScreen({ gameId }: Props) {
       isMutating.current = false;
       setMutationPending(false);
     }
+  }
+
+  /** End the game: lock scoring and drop it out of resume (task 4). */
+  async function confirmFinish() {
+    await guard(async () => {
+      await gamesRepo.finishGame(gameId);
+      setFinishConfirm(false);
+      await refresh();
+    });
   }
 
   /** Append an event, then re-derive every total from the log. */
@@ -151,16 +181,48 @@ export default function GameScreen({ gameId }: Props) {
 
   if (!loaded) return <main className="screen">Loading…</main>;
 
+  const finished = !!game?.finished;
+
   return (
     <main className="screen" data-testid="scoring-view">
       <GameHeader gameId={gameId} />
-      <button
-        data-testid="history-button"
-        className="history-link"
-        onClick={() => navigate(`/game/${gameId}/history`)}
-      >
-        History
-      </button>
+      <div className="row game-actions">
+        <button
+          data-testid="history-button"
+          className="history-link"
+          onClick={() => navigate(`/game/${gameId}/history`)}
+        >
+          History
+        </button>
+        {finished ? (
+          <span data-testid="finished-tag" className="finished-tag">
+            Finished
+          </span>
+        ) : finishConfirm ? null : (
+          <button
+            data-testid="finish-game-button"
+            className="danger"
+            onClick={() => setFinishConfirm(true)}
+          >
+            Finish game
+          </button>
+        )}
+      </div>
+      {!finished && finishConfirm && (
+        <p data-testid="finish-confirm" role="alert" className="confirm-row">
+          Finish this game? Scoring will be locked.
+          <span className="row">
+            <button
+              data-testid="confirm-finish-button"
+              className="primary"
+              onClick={() => void confirmFinish()}
+            >
+              Confirm finish
+            </button>
+            <button onClick={() => setFinishConfirm(false)}>Cancel</button>
+          </span>
+        </p>
+      )}
       {clampCue && (
         <p data-testid="clamp-cue" role="status" className="clamp-cue">
           {clampCue}
@@ -207,6 +269,7 @@ export default function GameScreen({ gameId }: Props) {
                 {total}
               </span>
             </div>
+            {!finished && (
             <div className="row controls">
               <button
                 data-testid={`sub-${player.name}`}
@@ -217,7 +280,7 @@ export default function GameScreen({ gameId }: Props) {
               >
                 −
               </button>
-              {QUICK_PICK_INCREMENT_DEFAULTS.map((increment) => (
+              {increments.map((increment) => (
                 <button
                   key={increment}
                   data-testid={`chip-${player.name}-${increment}`}
@@ -229,7 +292,8 @@ export default function GameScreen({ gameId }: Props) {
                   +{increment}
                 </button>
               ))}
-            </div>
+            </div>)}
+            {!finished && (
             <div className="row controls corrections">
               <button
                 data-testid={`undo-${player.name}`}
@@ -251,8 +315,8 @@ export default function GameScreen({ gameId }: Props) {
               >
                 Edit
               </button>
-            </div>
-            {editingPlayerId === player.id && (
+            </div>)}
+            {!finished && editingPlayerId === player.id && (
               <div className="row">
                 <input
                   ref={editInput}

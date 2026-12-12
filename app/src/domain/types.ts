@@ -37,10 +37,24 @@ export interface Game {
    * in-progress game" after app close/reopen (task 7). Optional: games
    * created before this field existed simply lack it. */
   last_active_at?: number;
+  /** True once the user has ended the game; scoring is locked, the game is
+   * excluded from resume, and it becomes deletable. Optional: pre-existing
+   * rows simply lack it (same pattern as last_active_at). */
+  finished?: boolean;
+  /** Epoch ms when finishGame() was called; shown nowhere in v1 but useful
+   * for future "ended X days ago" display and debugging. */
+  finished_at?: number;
 }
 
 export interface Player {
   id: string;
   game_id: string;
   name: string;
+}
+
+/** Key-value app setting (Dexie `settings` table, v3). */
+export interface Setting {
+  key: string;
+  /** JSON-serialized value (e.g. [1,5,10] for quick_picks). */
+  value: string;
 }
