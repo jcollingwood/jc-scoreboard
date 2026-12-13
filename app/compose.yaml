@@ -1,7 +1,12 @@
-# JC Scoreboard — static PWA serving (D-9). Host port configurable via
-# HOST_PORT (default 8080); container always listens on nginx's :80.
+# JC Scoreboard — static PWA serving (D-9, D-17).
+# Image is published to GHCR on merge to main (.github/workflows/publish-image.yml);
+# deploys are manual: docker compose pull && docker compose up -d. Pin a release
+# with IMAGE_TAG=<sha> (default: latest). `build:` is kept for local dev
+# (docker compose up --build). Host port configurable via HOST_PORT (default 8080);
+# container always listens on nginx's :80.
 services:
   web:
+    image: ghcr.io/jcollingwood/jc-scoreboard:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: Dockerfile
