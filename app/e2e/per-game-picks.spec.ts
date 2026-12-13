@@ -1,0 +1,196 @@
+// Per-game quick picks with negative penalties (PLAN §2): per-game chip sets,
+// legacy fallback to the app-level setting, penalty events with signed delta,
+// and the clamp invariant for negatives. See
+// docs/features/game-setup-and-settings/PLAN.md §2.
+import { expect, test, type Page } from "@playwright/test";
+
+import { createStartedGame } from "./helpers";
+
+/** Create a started game whose pick set is [1, 5, -5]: toggle the default +10
+ * off on #/new and add "-5" via the PickSelector custom-add row. */
+async function createPenaltyGame(
+  page: Page,
+  name: string,
+  players: string[],
+): Promise<void> {
+  await page.goto("/");
+  await page.getByTestId("new-game-button").click();
+  await page.getByTestId("new-game-name-input").fill(name);
+  await page.getByTestId("pick-toggle-10").click(); // off → [1, 5]
+  await page.getByTestId("pick-add-input").fill("-5");
+  await page.getByTestId("pick-add-button").click(); // → [1, 5, -5]
+  for (const player of players) {
+    await page.getByTestId("player-name-input").fill(player);
+    await page.getByTestId("add-player-button").click();
+  }
+  await page.getByTestId("start-game-button").click();
+  await expect(page.getByTestId("scoring-view")).toBeVisible();
+}
+
+/** Read the raw score_events for one game straight from IndexedDB, sorted by
+ * seq — proves what was actually appended (delta + kind). */
+async function readEventsForGame(page: Page, gameId: string) {
+  return page.evaluate(async (gid: string) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open("jc-scoreboard");
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    const events = await new Promise<Record<string, unknown>[]>(
+      (resolve, reject) => {
+        const req = db
+          .transaction("score_events", "readonly")
+          .objectStore("score_events")
+          .getAll();
+        req.onsuccess = () => resolve(req.result as Record<string, unknown>[]);
+        req.onerror = () => reject(req.error);
+      },
+    );
+    db.close();
+    return events
+      .filter((e) => e.game_id === gid)
+      .sort((a, b) => (a.seq as number) - (b.seq as number));
+  }, gameId);
+}
+
+/** Seed a legacy started game row WITHOUT quick_picks plus one player,
+ * straight into IndexedDB. Returns the seeded game id. */
+async function seedLegacyGame(page: Page, name: string): Promise<string> {
+  return page.evaluate(async (gameName) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open("jc-scoreboard");
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    const gameId = crypto.randomUUID();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(["games", "players"], "readwrite");
+      tx.objectStore("games").add({
+        id: gameId,
+        name: gameName,
+        started: true,
+        created_at: Date.now(),
+        // no quick_picks field — legacy row.
+      });
+      tx.objectStore("players").add({
+        id: crypto.randomUUID(),
+        game_id: gameId,
+        name: "Alice",
+      });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+    return gameId;
+  }, name);
+}
+
+test.describe("per-game quick picks + penalties", () => {
+  test("a per-game set renders its own chips while a default game keeps the app set", async ({
+    page,
+  }) => {
+    // Game A: [1, 5, -5] — explicit signs on every chip.
+    await createPenaltyGame(page, "Penalty Night", ["Alice"]);
+    await expect(page.getByTestId("chip-Alice-1")).toHaveText("+1");
+    await expect(page.getByTestId("chip-Alice-5")).toHaveText("+5");
+    await expect(page.getByTestId("chip-Alice--5")).toHaveText("-5");
+    await expect(page.getByTestId("chip-Alice-10")).toHaveCount(0);
+
+    // Game B (side by side in the same DB): untouched draft = app default.
+    await page.getByTestId("back-button").click();
+    await createStartedGame(page, "Default Night", ["Bob"]);
+    await expect(page.getByTestId("chip-Bob-1")).toHaveText("+1");
+    await expect(page.getByTestId("chip-Bob-5")).toHaveText("+5");
+    await expect(page.getByTestId("chip-Bob-10")).toHaveText("+10");
+    await expect(page.getByTestId("chip-Bob--5")).toHaveCount(0);
+  });
+
+  test("a legacy row without quick_picks renders the app-level chips", async ({
+    page,
+  }) => {
+    await page.goto("/"); // IDB access requires the app origin
+    const gameId = await seedLegacyGame(page, "Legacy Picks");
+    await page.goto(`/#/game/${gameId}`);
+    await expect(page.getByTestId("scoring-view")).toBeVisible();
+
+    // App-level default [1, 5, 10] — no penalty chip.
+    await expect(page.getByTestId("chip-Alice-1")).toHaveText("+1");
+    await expect(page.getByTestId("chip-Alice-5")).toHaveText("+5");
+    await expect(page.getByTestId("chip-Alice-10")).toHaveText("+10");
+    await expect(page.getByTestId("chip-Alice--5")).toHaveCount(0);
+  });
+
+  test("penalty tap at total 8 lands on 3 with a delta:-5 kind:add event; History shows -5; Undo restores to 8", async ({
+    page,
+  }) => {
+    await createPenaltyGame(page, "Darts", ["Alice"]);
+    const gameId = new URL(page.url()).hash.slice("#/game/".length);
+
+    // +5 +1 +1 +1 → total 8.
+    await page.getByTestId("chip-Alice-5").click();
+    await page.getByTestId("chip-Alice-1").click();
+    await page.getByTestId("chip-Alice-1").click();
+    await page.getByTestId("chip-Alice-1").click();
+    await expect(page.getByTestId("total-Alice")).toHaveText("8");
+
+    // Penalty tap: 8 → 3, appended as an add event with delta -5.
+    await page.getByTestId("chip-Alice--5").click();
+    await expect(page.getByTestId("total-Alice")).toHaveText("3");
+    const events = await readEventsForGame(page, gameId);
+    expect(events).toHaveLength(5);
+    expect(events[4]).toMatchObject({ delta: -5, kind: "add" });
+
+    // History renders the signed delta.
+    await page.getByTestId("history-button").click();
+    await expect(page.getByTestId("history-view")).toBeVisible();
+    await expect(page.getByTestId("event-delta-5")).toHaveText("-5");
+    await expect(page.getByTestId("event-kind-5")).toHaveText("add");
+
+    // One tap back to scoring and undo: the +5 undo event restores 8.
+    await page.getByTestId("history-back-button").click();
+    await expect(page.getByTestId("scoring-view")).toBeVisible();
+    await page.getByTestId("undo-Alice").click();
+    await expect(page.getByTestId("total-Alice")).toHaveText("8");
+    const afterUndo = await readEventsForGame(page, gameId);
+    expect(afterUndo).toHaveLength(6);
+    expect(afterUndo[5]).toMatchObject({ delta: 5, kind: "undo" });
+  });
+
+  test("-5 at total 3 is blocked with the clamp cue and appends no event", async ({
+    page,
+  }) => {
+    await createPenaltyGame(page, "Clamped", ["Alice"]);
+    const gameId = new URL(page.url()).hash.slice("#/game/".length);
+
+    // +1 ×3 → total 3.
+    for (let i = 0; i < 3; i++) {
+      await page.getByTestId("chip-Alice-1").click();
+    }
+    await expect(page.getByTestId("total-Alice")).toHaveText("3");
+
+    // −5 would go below 0: blocked, cue shown, total unchanged.
+    await page.getByTestId("chip-Alice--5").click();
+    const cue = page.getByTestId("clamp-cue");
+    await expect(cue).toBeVisible();
+    await expect(cue).toContainText("Alice");
+    await expect(page.getByTestId("total-Alice")).toHaveText("3");
+
+    // Event count unchanged — nothing was appended.
+    const events = await readEventsForGame(page, gameId);
+    expect(events).toHaveLength(3);
+  });
+
+  test("-5 at total 5 lands exactly on 0", async ({ page }) => {
+    await createPenaltyGame(page, "Bullseye", ["Alice"]);
+    const gameId = new URL(page.url()).hash.slice("#/game/".length);
+
+    await page.getByTestId("chip-Alice-5").click();
+    await expect(page.getByTestId("total-Alice")).toHaveText("5");
+
+    await page.getByTestId("chip-Alice--5").click();
+    await expect(page.getByTestId("total-Alice")).toHaveText("0");
+    const events = await readEventsForGame(page, gameId);
+    expect(events).toHaveLength(2);
+    expect(events[1]).toMatchObject({ delta: -5, kind: "add" });
+  });
+});

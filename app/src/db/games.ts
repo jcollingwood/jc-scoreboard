@@ -19,14 +19,28 @@ export class GamesRepository {
     this.db = db;
   }
 
-  async createGame(name: string): Promise<Game> {
+  /** Create a started game + its roster in ONE Dexie transaction over
+   * games+players (all-or-nothing). The row is born started:true with its
+   * quick_picks set — there is no unstarted phase for new games. */
+  async createStartedGame(
+    name: string,
+    quickPicks: number[],
+    playerNames: string[],
+  ): Promise<Game> {
     const game: Game = {
       id: crypto.randomUUID(),
       name,
-      started: false,
+      started: true,
       created_at: Date.now(),
+      quick_picks: [...quickPicks],
     };
-    await this.db.games.add(game);
+    await this.db.transaction("rw", this.db.games, this.db.players, async () => {
+      await this.db.games.add(game);
+      for (const playerName of playerNames) {
+        const player: Player = { id: crypto.randomUUID(), game_id: game.id, name: playerName };
+        await this.db.players.add(player);
+      }
+    });
     return game;
   }
 
@@ -39,6 +53,10 @@ export class GamesRepository {
     return this.db.games.get(gameId);
   }
 
+  /** Dead-code disposition (PLAN §2): the only production caller was
+   * SetupScreen.startGame; new games are born started via createStartedGame.
+   * Kept — unit-tested and harmless — as the mutation path for legacy
+   * unstarted rows that pre-date this change. */
   async setStarted(gameId: string, started: boolean): Promise<void> {
     await this.db.games.update(gameId, { started });
   }
@@ -111,18 +129,24 @@ export class GamesRepository {
     return players.sort((a, b) => a.name.localeCompare(b.name));
   }
 
+  /** Dead-code disposition (PLAN §2): test-only surface once players live in
+   * draft state on the New Game page (no game row exists before Start); kept
+   * as the mutation path for legacy unstarted rows. */
   async addPlayer(gameId: string, name: string): Promise<Player> {
     const player: Player = { id: crypto.randomUUID(), game_id: gameId, name };
     await this.db.players.add(player);
     return player;
   }
 
+  /** Dead-code disposition (PLAN §2): test-only surface for legacy unstarted
+   * rows; new-game rosters are created atomically by createStartedGame. */
   async renamePlayer(playerId: string, name: string): Promise<void> {
     await this.db.players.update(playerId, { name });
   }
 
   /** Removal is only meaningful before scoring begins; the caller (UI)
-   * enforces the before-start rule. */
+   * enforces the before-start rule. Dead-code disposition (PLAN §2):
+   * test-only surface for legacy unstarted rows. */
   async removePlayer(playerId: string): Promise<void> {
     await this.db.players.delete(playerId);
   }

@@ -58,8 +58,9 @@ test.describe("session persistence & resume", () => {
     await expect(page.getByTestId("event-delta-2")).toHaveText("+10");
 
     // Scoring continues after reload: seq keeps growing without gaps.
-    await page.getByTestId("back-button").click(); // → home
-    await page.getByTestId("game-item-Reload Game").click(); // started → scoring
+    // History's back button returns straight to the scoring view.
+    await page.getByTestId("history-back-button").click();
+    await expect(page.getByTestId("scoring-view")).toBeVisible();
     await page.getByTestId("chip-Alice-1").click();
     await expect(page.getByTestId("total-Alice")).toHaveText("16");
     await page.getByTestId("history-button").click();

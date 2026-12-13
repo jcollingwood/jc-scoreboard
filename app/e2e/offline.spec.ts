@@ -9,13 +9,15 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { PREVIEW_BASE } from "./preview-server";
 
+/** Drive the dedicated New Game page (#/new) — the old inline Home create
+ * card no longer exists. */
 async function createStartedGameOffline(
   page: Page,
   gameName: string,
   playerName: string,
 ): Promise<void> {
-  await page.getByTestId("new-game-input").fill(gameName);
-  await page.getByTestId("create-game-button").click();
+  await page.getByTestId("new-game-button").click();
+  await page.getByTestId("new-game-name-input").fill(gameName);
   await page.getByTestId("player-name-input").fill(playerName);
   await page.getByTestId("add-player-button").click();
   await page.getByTestId("start-game-button").click();

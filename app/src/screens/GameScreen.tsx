@@ -4,7 +4,10 @@ import { navigate } from "../router";
 import { eventsRepo, gamesRepo, settingsRepo } from "../state/repos";
 import { replay } from "../domain/replay";
 import { buildCorrectEvent, buildUndoEvent } from "../domain/events";
-import { QUICK_PICK_INCREMENT_DEFAULTS } from "../domain/quickPick";
+import {
+  QUICK_PICK_INCREMENT_DEFAULTS,
+  effectiveQuickPicks,
+} from "../domain/quickPick";
 import type { Game, Player } from "../db/games";
 import type { ScoreEvent } from "../domain/types";
 import type { ReplayResult } from "../domain/replay";
@@ -27,8 +30,10 @@ export default function GameScreen({ gameId }: Props) {
   const [loaded, setLoaded] = useState(false);
   const [rows, setRows] = useState<RowState[]>([]);
   const [game, setGame] = useState<Game | undefined>();
-  // Quick-pick increments: fetched ONCE on mount (not in refresh(), which
-  // re-runs after every mutation). Defaults are the fallback until loaded.
+  // Quick-pick increments: resolved ONCE on mount (not in refresh(), which
+  // re-runs after every mutation) as effectiveQuickPicks(game, appLevel) —
+  // the game's own set when valid, else the app-level setting. Defaults are
+  // the fallback until loaded.
   const [increments, setIncrements] = useState<number[]>([
     ...QUICK_PICK_INCREMENT_DEFAULTS,
   ]);
@@ -80,17 +85,21 @@ export default function GameScreen({ gameId }: Props) {
     void refresh();
   }, [refresh]);
 
-  // Load the user's quick-pick increments once on mount (plan-review m1):
-  // not in refresh(), which re-runs after every mutation.
+  // Resolve this game's chip values once on mount (plan-review m1): a
+  // one-time fetch of BOTH the app-level setting and the game row, resolved
+  // via effectiveQuickPicks — not in refresh(), which re-runs after every
+  // mutation. Legacy rows without quick_picks fall back to the app level.
   useEffect(() => {
     let cancelled = false;
-    void settingsRepo.getQuickPicks().then((values) => {
-      if (!cancelled) setIncrements(values);
-    });
+    void Promise.all([settingsRepo.getQuickPicks(), gamesRepo.getGame(gameId)])
+      .then(([appLevel, game]) => {
+        if (!cancelled) setIncrements(effectiveQuickPicks(game, appLevel));
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [gameId]);
 
   /** Serialize mutations: while one append is in flight, later calls are
    * dropped (ref guard, same-tick safe) and the controls are disabled, so
@@ -124,22 +133,20 @@ export default function GameScreen({ gameId }: Props) {
     await refresh();
   }
 
-  async function add(player: Player, delta: number) {
-    await guard(async () => {
-      await append(player.id, delta);
-      setClampCue(null);
-    });
-  }
-
-  async function subtract(player: Player) {
+  /** Apply a signed delta (positive chip or negative penalty). Clamp
+   * invariant: block with the clamp cue when total + delta < 0 — no event is
+   * appended. The −1 button and every chip route through here, so penalties
+   * can never push a total below 0 either. */
+  async function applyDelta(player: Player, delta: number) {
     await guard(async () => {
       const current = rows.find((r) => r.player.id === player.id)?.total ?? 0;
-      if (current <= 0) {
-        // Clamped at 0 with a visible cue (TASKS task 4).
-        setClampCue(`${player.name} is already at 0 — scores can't go below 0.`);
+      if (current + delta < 0) {
+        setClampCue(
+          `${player.name} only has ${current} — scores can't go below 0.`,
+        );
         return;
       }
-      await append(player.id, -1);
+      await append(player.id, delta);
       setClampCue(null);
     });
   }
@@ -276,7 +283,7 @@ export default function GameScreen({ gameId }: Props) {
                 className="danger"
                 disabled={mutationPending}
                 aria-label={`Decrease ${player.name}`}
-                onClick={() => void subtract(player)}
+                onClick={() => void applyDelta(player, -1)}
               >
                 −
               </button>
@@ -284,12 +291,16 @@ export default function GameScreen({ gameId }: Props) {
                 <button
                   key={increment}
                   data-testid={`chip-${player.name}-${increment}`}
-                  className="primary"
+                  className={increment > 0 ? "primary" : "penalty"}
                   disabled={mutationPending}
-                  aria-label={`Add ${increment} to ${player.name}`}
-                  onClick={() => void add(player, increment)}
+                  aria-label={
+                    increment > 0
+                      ? `Add ${increment} to ${player.name}`
+                      : `Subtract ${-increment} from ${player.name}`
+                  }
+                  onClick={() => void applyDelta(player, increment)}
                 >
-                  +{increment}
+                  {`${increment > 0 ? "+" : ""}${increment}`}
                 </button>
               ))}
             </div>)}
