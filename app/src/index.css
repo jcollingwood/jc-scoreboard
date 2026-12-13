@@ -185,6 +185,14 @@ button.danger {
   color: var(--color-danger);
 }
 
+/* Penalty chip (PLAN §2): same pill shape as the accent chips, filled
+   danger with white text — penalties read as penalties at a glance. */
+button.penalty {
+  background: var(--color-danger);
+  border-color: var(--color-border);
+  color: #fff;
+}
+
 button.block {
   display: block;
   width: 100%;
@@ -498,7 +506,60 @@ input::placeholder {
   margin-bottom: 0;
 }
 
-/* ---------- Quick-picks settings card (task 6) ---------- */
+/* Full-width block button inside a card keeps the small in-card gap. */
+.card > button.block {
+  margin-top: var(--space-2);
+}
+
+/* ---------- PickSelector (shared pick-toggle grid, PLAN §4) ---------- */
+
+.pick-label {
+  font: var(--weight-bold) var(--text-md)/1.2 var(--font-display);
+  margin: 0 0 var(--space-2);
+}
+
+.pick-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+/* Unselected = quiet ghost (dashed, no sticker shadow); ≥48px tap target. */
+.pick-toggle {
+  min-height: var(--tap-target);
+  min-width: var(--tap-target);
+  padding: 0 var(--space-3);
+  border-style: dashed;
+  border-color: var(--color-text-muted);
+  background: none;
+  color: var(--color-text-muted);
+  font: var(--weight-display) var(--text-lg)/1 var(--font-display);
+  box-shadow: none;
+}
+
+.pick-toggle:active:not(:disabled) {
+  transform: none;
+}
+
+/* Selected = filled by sign (accent for +, danger for −). */
+.pick-toggle.primary,
+.pick-toggle.danger-filled {
+  border-style: solid;
+  border-color: var(--color-border);
+  color: #fff;
+  box-shadow: var(--shadow-1);
+}
+
+.pick-toggle.primary {
+  background: var(--color-accent);
+}
+
+.pick-toggle.danger-filled {
+  background: var(--color-danger);
+}
+
+/* ---------- Quick-picks summary card (PLAN §3) ---------- */
 
 .qp-chips {
   gap: var(--space-1);

@@ -7,11 +7,13 @@ import { ScoreEventsDb } from "./scoreEvents";
 
 const QUICK_PICKS_KEY = "quick_picks";
 
-function isPositiveIntList(value: unknown): value is number[] {
+/** A stored pick list is valid iff it is a non-empty array of non-zero
+ * integers — negatives are allowed (penalty picks, PLAN §2). */
+function isNonZeroIntList(value: unknown): value is number[] {
   return (
     Array.isArray(value) &&
     value.length > 0 &&
-    value.every((n) => Number.isInteger(n) && n > 0)
+    value.every((n) => Number.isInteger(n) && n !== 0)
   );
 }
 
@@ -22,14 +24,15 @@ export class SettingsRepository {
     this.db = db;
   }
 
-  /** Stored quick-pick increments, or the defaults when the setting is
-   * missing or its stored value isn't a valid positive-integer array. */
+  /** Stored quick-pick increments (may include negatives for penalties), or
+   * the defaults when the setting is missing or its stored value isn't a
+   * valid non-zero-integer array. */
   async getQuickPicks(): Promise<number[]> {
     const row = await this.db.settings.get(QUICK_PICKS_KEY);
     if (row) {
       try {
         const parsed: unknown = JSON.parse(row.value);
-        if (isPositiveIntList(parsed)) return [...parsed];
+        if (isNonZeroIntList(parsed)) return [...parsed];
       } catch {
         // Malformed JSON → fall through to defaults.
       }

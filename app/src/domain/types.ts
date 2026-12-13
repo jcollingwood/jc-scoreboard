@@ -44,6 +44,12 @@ export interface Game {
   /** Epoch ms when finishGame() was called; shown nowhere in v1 but useful
    * for future "ended X days ago" display and debugging. */
   finished_at?: number;
+  /** This game's scoring chip values, incl. negatives for penalties (e.g.
+   * [1, 5, -5]). Seeded from the app-level default at creation; optional —
+   * legacy rows lack it and fall back to the app-level setting (same pattern
+   * as finished/last_active_at). Mutable config on the games row, NOT an event:
+   * the append-only contract applies only to score_events. */
+  quick_picks?: number[];
 }
 
 export interface Player {

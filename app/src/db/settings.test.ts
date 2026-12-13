@@ -48,6 +48,10 @@ describe("SettingsRepository", () => {
     // Upsert: setting again replaces the stored value.
     await repo.setQuickPicks([10]);
     expect(await repo.getQuickPicks()).toEqual([10]);
+
+    // Negative values are allowed (penalty picks, PLAN §2) and round-trip.
+    await repo.setQuickPicks([2, -5]);
+    expect(await repo.getQuickPicks()).toEqual([2, -5]);
   });
 
   it("falls back to defaults when the stored value is invalid", async () => {
@@ -58,7 +62,10 @@ describe("SettingsRepository", () => {
     await db.settings.put({ key: "quick_picks", value: "not-json" });
     expect(await repo.getQuickPicks()).toEqual([...QUICK_PICK_INCREMENT_DEFAULTS]);
 
-    // Valid JSON, wrong shape (non-integer / non-positive entries).
+    // Valid JSON, wrong shape (non-integer / zero entries — negatives are
+    // now valid, so only the zero entry makes this list invalid).
+    await db.settings.put({ key: "quick_picks", value: JSON.stringify([0]) });
+    expect(await repo.getQuickPicks()).toEqual([...QUICK_PICK_INCREMENT_DEFAULTS]);
     await db.settings.put({ key: "quick_picks", value: JSON.stringify(["a"]) });
     expect(await repo.getQuickPicks()).toEqual([...QUICK_PICK_INCREMENT_DEFAULTS]);
     await db.settings.put({ key: "quick_picks", value: JSON.stringify([0, -1]) });

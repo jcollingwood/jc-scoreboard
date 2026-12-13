@@ -4,38 +4,45 @@
 
 export const QUICK_PICK_INCREMENT_DEFAULTS: readonly number[] = [1, 5, 10];
 
-/** Parse user input like "1, 5, 10" into validated increments.
- * Returns { ok: true, values } or { ok: false, error }. Rules:
- * - split on commas and/or whitespace; every token must be a positive integer
- *   (no zero, no negatives, no non-integers);
- * - duplicates are removed; result is sorted ascending;
- * - at least 1 and at most 4 values (4 chips is the max that fits one row
- *   in the 390px viewport). */
-export function parseQuickPicks(
-  input: string,
-): { ok: true; values: number[] } | { ok: false; error: string } {
-  const tokens = input.trim().split(/[\s,]+/).filter((t) => t.length > 0);
-
-  if (tokens.length === 0) {
-    return { ok: false, error: "Enter at least one value." };
+/** Parse one pick value: optional leading +/- , digits only, non-zero integer,
+ * |value| <= 999 (chips are one-tap; keep them small). Returns
+ * { ok: true, value } or { ok: false, error }. Rejects "0", "-0", "2.5",
+ * "1e3", "abc". */
+export function parsePickValue(input: string):
+  | { ok: true; value: number }
+  | { ok: false; error: string } {
+  const trimmed = input.trim();
+  // Digits only after an optional sign: rejects non-integers ("2.5"),
+  // exponent notation ("1e3"), and anything non-numeric ("abc").
+  if (!/^[-+]?\d+$/.test(trimmed)) {
+    return { ok: false, error: `"${input}" is not an integer.` };
   }
-  if (tokens.length > 4) {
-    return { ok: false, error: "Use at most 4 values." };
+  const value = Number(trimmed);
+  // Catches "0" and "-0".
+  if (value === 0) {
+    return { ok: false, error: `Value must be non-zero (got ${trimmed}).` };
   }
-
-  const values = new Set<number>();
-  for (const token of tokens) {
-    // Digits only: rejects negatives ("-1"), non-integers ("2.5", "1e3"),
-    // and anything non-numeric ("abc").
-    if (!/^\d+$/.test(token)) {
-      return { ok: false, error: `"${token}" is not a positive integer.` };
-    }
-    const n = Number(token);
-    if (n <= 0) {
-      return { ok: false, error: `Values must be greater than zero (got ${token}).` };
-    }
-    values.add(n);
+  if (Math.abs(value) > 999) {
+    return { ok: false, error: `Magnitude too large — use at most ±999 (got ${trimmed}).` };
   }
+  return { ok: true, value };
+}
 
-  return { ok: true, values: [...values].sort((a, b) => a - b) };
+/** A stored pick set is valid iff it is a non-empty array of non-zero ints. */
+export function isValidPickList(value: unknown): value is number[] {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every((n) => Number.isInteger(n) && n !== 0)
+  );
+}
+
+/** Per-game resolution: the game's own set when valid, else the app-level
+ * fallback (which callers pass in already-resolved). */
+export function effectiveQuickPicks(
+  game: { quick_picks?: unknown } | undefined,
+  fallback: readonly number[],
+): number[] {
+  if (game && isValidPickList(game.quick_picks)) return [...game.quick_picks];
+  return [...fallback];
 }

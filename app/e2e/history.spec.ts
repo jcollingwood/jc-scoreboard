@@ -53,6 +53,24 @@ test.describe("history", () => {
     await expect(page.getByTestId("history-view")).toBeVisible();
   });
 
+  test("back button returns to the game's scoring view with totals intact", async ({
+    page,
+  }) => {
+    await createStartedGame(page, "Back Nav", ["Alice"]);
+    await page.getByTestId("chip-Alice-5").click();
+    await expect(page.getByTestId("total-Alice")).toHaveText("5");
+
+    await page.getByTestId("history-button").click();
+    await expect(page.getByTestId("history-view")).toBeVisible();
+    const back = page.getByTestId("history-back-button");
+    await expect(back).toContainText("← Back to Back Nav");
+
+    // One tap back to scoring; totals intact.
+    await back.click();
+    await expect(page.getByTestId("scoring-view")).toBeVisible();
+    await expect(page.getByTestId("total-Alice")).toHaveText("5");
+  });
+
   test("lists events chronologically with player, delta, kind, timestamp", async ({
     page,
   }) => {

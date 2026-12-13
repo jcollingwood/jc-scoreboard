@@ -4,6 +4,34 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { createStartedGame } from "./helpers";
 
+/** Seed a pre-change (unstarted) game row directly in IndexedDB — no
+ * repo-level unstarted-creation path remains after SetupScreen removal. */
+async function seedLegacyUnstartedGame(page: Page, name: string): Promise<void> {
+  await page.evaluate(
+    (gameName) =>
+      new Promise<void>((resolve, reject) => {
+        const req = indexedDB.open("jc-scoreboard");
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction("games", "readwrite");
+          tx.objectStore("games").add({
+            id: crypto.randomUUID(),
+            name: gameName,
+            started: false,
+            created_at: Date.now(),
+          });
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+        req.onerror = () => reject(req.error);
+      }),
+    name,
+  );
+}
+
 /** Read raw row counts straight from IndexedDB so the spec can prove a delete
  * cascades across all three tables (game + players + score_events). */
 async function readTableCounts(page: Page) {
@@ -151,12 +179,14 @@ test.describe("game lifecycle — finished meta + delete (HomeScreen)", () => {
     await page.getByTestId("back-button").click();
     expect(await page.getByTestId("delete-Live").count()).toBe(0);
 
-    // Setup (unstarted) game: create but don't start.
-    await page.goto("/");
-    await page.getByTestId("new-game-input").fill("NotStarted");
-    await page.getByTestId("create-game-button").click();
-    await expect(page.getByTestId("setup-title")).toBeVisible();
-    await page.getByTestId("back-button").click();
+    // Setup (unstarted) legacy row: seeded straight into IndexedDB.
+    await seedLegacyUnstartedGame(page, "NotStarted");
+    await page.reload();
+    await expect(page.getByTestId("game-item-NotStarted")).toBeVisible();
     expect(await page.getByTestId("delete-NotStarted").count()).toBe(0);
+
+    // The row opens the scoring view directly (no dead setup route).
+    await page.getByTestId("game-item-NotStarted").click();
+    await expect(page.getByTestId("scoring-view")).toBeVisible();
   });
 });

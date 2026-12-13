@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { navigate } from "../router";
 import { eventsRepo, gamesRepo } from "../state/repos";
 import { replay } from "../domain/replay";
 import { formatEventTime } from "../domain/timeFormat";
 import type { ReplayResult, TimelineEntry } from "../domain/replay";
-import { GameHeader } from "./GameHeader";
 
 interface Props {
   gameId: string;
@@ -16,15 +16,18 @@ export default function HistoryScreen({ gameId }: Props) {
   const [loaded, setLoaded] = useState(false);
   const [entries, setEntries] = useState<readonly TimelineEntry[]>([]);
   const [namesById, setNamesById] = useState<Readonly<Record<string, string>>>({});
+  const [gameName, setGameName] = useState<string | undefined>();
   const loadSeq = useRef(0);
 
   const refresh = useCallback(async () => {
     const token = ++loadSeq.current;
-    const [players, events] = await Promise.all([
+    const [players, events, game] = await Promise.all([
       gamesRepo.playersForGame(gameId),
       eventsRepo.eventsForGame(gameId),
+      gamesRepo.getGame(gameId),
     ]);
     if (token !== loadSeq.current) return; // stale snapshot
+    setGameName(game?.name);
     const result: ReplayResult = replay(events);
     const map: Record<string, string> = {};
     for (const player of players) map[player.id] = player.name;
@@ -41,7 +44,18 @@ export default function HistoryScreen({ gameId }: Props) {
 
   return (
     <main className="screen" data-testid="history-view">
-      <GameHeader gameId={gameId} />
+      {/* Own top nav (PLAN §5): one tap back to the scoring view — no dead
+          end. GameHeader's "← Games" stays on GameScreen, where it is correct. */}
+      <button
+        data-testid="history-back-button"
+        className="back"
+        onClick={() => navigate(`/game/${gameId}`)}
+      >
+        ← Back to {gameName ?? "the game"}
+      </button>
+      <div className="title-wrap">
+        <h1>{gameName ?? "Game"}</h1>
+      </div>
       <ul data-testid="event-list" className="list">
         {entries.map(({ event, totalAfter }) => (
           <li

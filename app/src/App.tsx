@@ -1,6 +1,7 @@
 import { InstallHint } from "./InstallHint";
 import HomeScreen from "./screens/HomeScreen";
-import SetupScreen from "./screens/SetupScreen";
+import NewGameScreen from "./screens/NewGameScreen";
+import SettingsScreen from "./screens/SettingsScreen";
 import GameScreen from "./screens/GameScreen";
 import HistoryScreen from "./screens/HistoryScreen";
 import { useHashRoute } from "./router";
@@ -8,13 +9,22 @@ import { useHashRoute } from "./router";
 export default function App() {
   const route = useHashRoute();
 
-  // Routes: #/ (home) · #/game/:id/setup · #/game/:id/history · #/game/:id
-  const setupMatch = route.match(/^#\/game\/([^/]+)\/setup$/);
-  if (setupMatch)
+  // Routes: #/ (home) · #/new · #/settings · #/game/:id/history · #/game/:id
+  const newMatch = route.match(/^#\/new$/);
+  if (newMatch)
     return (
       <>
         <InstallHint />
-        <SetupScreen gameId={setupMatch[1]} />
+        <NewGameScreen />
+      </>
+    );
+
+  const settingsMatch = route.match(/^#\/settings$/);
+  if (settingsMatch)
+    return (
+      <>
+        <InstallHint />
+        <SettingsScreen />
       </>
     );
 
