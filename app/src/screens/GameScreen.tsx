@@ -26,6 +26,34 @@ interface RowState {
  * (DESIGN.md v1). Never the sole signal of state. */
 const CRAYON_CLASSES = ["c-red", "c-blue", "c-green", "c-purple"] as const;
 
+const crayonFor = (index: number): string =>
+  CRAYON_CLASSES[index % CRAYON_CLASSES.length];
+
+/** Leader mark (star + tag) shared by grid cards and the adjustment card. */
+function LeaderMark() {
+  return (
+    <>
+      <svg
+        className="star"
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        role="img"
+        aria-label="Leading"
+      >
+        <path
+          d="M12 2.5 L14.6 8.6 L21.5 9.2 L16.3 13.7 L18 20.4 L12 16.8 L6 20.4 L7.7 13.7 L2.5 9.2 L9.4 8.6 Z"
+          fill="#ffd43b"
+          stroke="#2b3138"
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <span className="leader-tag">Leader!</span>
+    </>
+  );
+}
+
 export default function GameScreen({ gameId }: Props) {
   const [loaded, setLoaded] = useState(false);
   const [rows, setRows] = useState<RowState[]>([]);
@@ -53,6 +81,14 @@ export default function GameScreen({ gameId }: Props) {
   // Together they guarantee every mutation reads a post-refresh snapshot.
   const isMutating = useRef(false);
   const [mutationPending, setMutationPending] = useState(false);
+  // Adjustment card (responsive-scoring): which player's sheet is open, and
+  // whether it has slid in yet. The sheet mounts without `.open`, then gains
+  // it on a later frame so the CSS transition actually runs.
+  const [sheetPlayerId, setSheetPlayerId] = useState<string | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const closeTimer = useRef<number | undefined>(undefined);
+  const sheetRef = useRef<HTMLElement | null>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
 
   const refresh = useCallback(async () => {
     const token = ++loadSeq.current;
@@ -100,6 +136,24 @@ export default function GameScreen({ gameId }: Props) {
       cancelled = true;
     };
   }, [gameId]);
+
+  // Slide-in: the sheet mounts with its closed transform; add `.open` two
+  // frames later so the transition has a starting style to animate from.
+  useEffect(() => {
+    if (sheetPlayerId == null) return;
+    setSheetOpen(false);
+    let inner = 0;
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => setSheetOpen(true));
+    });
+    return () => {
+      cancelAnimationFrame(outer);
+      cancelAnimationFrame(inner);
+    };
+  }, [sheetPlayerId]);
+
+  // Clear any pending close-unmount when the screen goes away.
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
 
   /** Serialize mutations: while one append is in flight, later calls are
    * dropped (ref guard, same-tick safe) and the controls are disabled, so
@@ -186,17 +240,104 @@ export default function GameScreen({ gameId }: Props) {
     });
   }
 
+  /** Open a player's adjustment card (fresh mount → slide in via effect).
+   * `opener` is the card button that opened it; focus returns there on close. */
+  function openSheet(player: Player, opener?: HTMLElement) {
+    openerRef.current = opener ?? null;
+    window.clearTimeout(closeTimer.current);
+    setEditingPlayerId(null);
+    setClampCue(null);
+    if (sheetPlayerId === player.id) {
+      // Same player re-tapped while the card is closing: slide back in.
+      setSheetOpen(true);
+      return;
+    }
+    setSheetPlayerId(player.id);
+  }
+
+  /** Close: slide out, then unmount once the transition has played. */
+  function closeSheet() {
+    setSheetOpen(false);
+    window.clearTimeout(closeTimer.current);
+    closeTimer.current = window.setTimeout(
+      () => setSheetPlayerId(null),
+      260, // just over --motion-base (240ms)
+    );
+    // Return focus to the card that opened the dialog.
+    openerRef.current?.focus();
+    openerRef.current = null;
+  }
+
+  // Move focus into the dialog when it opens (focus follows the sheet in).
+  useEffect(() => {
+    if (sheetPlayerId == null) return;
+    sheetRef.current?.focus({ preventScroll: true });
+  }, [sheetPlayerId]);
+
+  // Focus the edit input as soon as the edit row opens (keyboard-first).
+  useEffect(() => {
+    if (editingPlayerId == null) return;
+    editInput.current?.focus();
+  }, [editingPlayerId]);
+
+  // Escape closes the adjustment card; Tab is trapped inside it while open
+  // (an aria-modal dialog must not leak focus to the background).
+  useEffect(() => {
+    if (sheetPlayerId == null) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        closeSheet();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const sheet = sheetRef.current;
+      if (!sheet) return;
+      const focusables = Array.from(
+        sheet.querySelectorAll<HTMLElement>(
+          'button, input, [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter(
+        (el) => !el.hasAttribute("disabled") && el.offsetParent !== null,
+      );
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (!first || !last) return;
+      const active = document.activeElement;
+      if (!sheet.contains(active)) {
+        // Focus escaped the dialog — pull it back in.
+        event.preventDefault();
+        first.focus();
+        return;
+      }
+      if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [sheetPlayerId]);
+
   if (!loaded) return <main className="screen">Loading…</main>;
 
   const finished = !!game?.finished;
+  const maxTotal = rows.reduce((max, row) => Math.max(max, row.total), 0);
+  const sheetIndex = rows.findIndex((r) => r.player.id === sheetPlayerId);
+  const sheetRow = sheetIndex >= 0 ? rows[sheetIndex] : undefined;
+  const sheetPlayer = sheetRow?.player;
+  const sheetLeader =
+    sheetRow != null && maxTotal > 0 && sheetRow.total === maxTotal;
 
   return (
     <main className="screen" data-testid="scoring-view">
-      <GameHeader gameId={gameId} />
-      <div className="row game-actions">
+      <GameHeader gameId={gameId}>
         <button
           data-testid="history-button"
-          className="history-link"
+          className="hbtn"
           onClick={() => navigate(`/game/${gameId}/history`)}
         >
           History
@@ -208,13 +349,13 @@ export default function GameScreen({ gameId }: Props) {
         ) : finishConfirm ? null : (
           <button
             data-testid="finish-game-button"
-            className="danger"
+            className="hbtn danger"
             onClick={() => setFinishConfirm(true)}
           >
             Finish game
           </button>
         )}
-      </div>
+      </GameHeader>
       {!finished && finishConfirm && (
         <p data-testid="finish-confirm" role="alert" className="confirm-row">
           Finish this game? Scoring will be locked.
@@ -230,130 +371,174 @@ export default function GameScreen({ gameId }: Props) {
           </span>
         </p>
       )}
-      {clampCue && (
-        <p data-testid="clamp-cue" role="status" className="clamp-cue">
-          {clampCue}
-        </p>
-      )}
-      <ul data-testid="player-rows" className="list">
+      <div
+        data-testid="player-rows"
+        className="player-grid"
+        role="group"
+        aria-label="Players — tap a card to adjust their score"
+      >
         {rows.map(({ player, total }, index) => {
           // Leader = top-scoring player (star + tag; ties mark all leaders).
-          const maxTotal = rows.reduce((max, row) => Math.max(max, row.total), 0);
           const isLeader = maxTotal > 0 && total === maxTotal;
-          return (
-          <li
-            key={player.id}
-            data-testid={`player-row-${player.name}`}
-            className={`card player-card ${CRAYON_CLASSES[index % CRAYON_CLASSES.length]}`}
-          >
-            <div className="player-head">
-              <span className="avatar" aria-hidden="true">
-                {player.name.trim().charAt(0).toUpperCase()}
+          const initial = player.name.trim().charAt(0).toUpperCase();
+          const inner = (
+            <>
+              <span className="pcard-head">
+                <span className="avatar" aria-hidden="true">
+                  {initial}
+                </span>
+                <span className="pcard-name">{player.name}</span>
+                {isLeader && <LeaderMark />}
               </span>
-              <span className="player-name">{player.name}</span>
-              {isLeader && (
-                <>
-                  <svg
-                    className="star"
-                    width="22"
-                    height="22"
-                    viewBox="0 0 24 24"
-                    role="img"
-                    aria-label="Leading"
-                  >
-                    <path
-                      d="M12 2.5 L14.6 8.6 L21.5 9.2 L16.3 13.7 L18 20.4 L12 16.8 L6 20.4 L7.7 13.7 L2.5 9.2 L9.4 8.6 Z"
-                      fill="#ffd43b"
-                      stroke="#2b3138"
-                      strokeWidth="1.6"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                  <span className="leader-tag">Leader!</span>
-                </>
-              )}
-              <span data-testid={`total-${player.name}`} className="player-total">
+              <span
+                data-testid={`total-${player.name}`}
+                className="player-total"
+              >
                 {total}
               </span>
+            </>
+          );
+          return finished ? (
+            // Finished: display-only card, no sheet, no interaction.
+            <div
+              key={player.id}
+              data-testid={`player-row-${player.name}`}
+              className={`player-card ${crayonFor(index)}`}
+            >
+              {inner}
             </div>
-            {!finished && (
-            <div className="row controls">
+          ) : (
+            <button
+              key={player.id}
+              data-testid={`player-row-${player.name}`}
+              className={`player-card ${crayonFor(index)}`}
+              aria-haspopup="dialog"
+              aria-label={`${player.name}, ${total} points — adjust score`}
+              onClick={(e) => openSheet(player, e.currentTarget)}
+            >
+              {inner}
+            </button>
+          );
+        })}
+        {rows.length === 0 && (
+          <p className="empty">No players in this game.</p>
+        )}
+      </div>
+      {!finished && sheetPlayer && (
+        <>
+          <div
+            className={`scrim${sheetOpen ? " show" : ""}`}
+            data-testid="sheet-scrim"
+            aria-hidden="true"
+            onClick={closeSheet}
+          />
+          <section
+            ref={sheetRef}
+            tabIndex={-1}
+            className={`sheet ${crayonFor(sheetIndex)}${sheetOpen ? " open" : ""}`}
+            data-testid="adjust-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Adjust ${sheetPlayer.name}'s score`}
+          >
+            <div className="sheet-head">
+              <span className="avatar" aria-hidden="true">
+                {sheetPlayer.name.trim().charAt(0).toUpperCase()}
+              </span>
+              <span className="player-name sheet-name">
+                {sheetPlayer.name}
+              </span>
+              {sheetLeader && <LeaderMark />}
               <button
-                data-testid={`sub-${player.name}`}
-                className="danger"
+                data-testid="sheet-done"
+                className="sheet-done"
+                onClick={closeSheet}
+              >
+                Done
+              </button>
+            </div>
+            <div className="sheet-score">
+              {sheetRow?.total ?? 0}
+            </div>
+            <div className="sheet-chips">
+              <button
+                data-testid={`sub-${sheetPlayer.name}`}
+                className="chip-sub"
                 disabled={mutationPending}
-                aria-label={`Decrease ${player.name}`}
-                onClick={() => void applyDelta(player, -1)}
+                aria-label={`Decrease ${sheetPlayer.name}`}
+                onClick={() => void applyDelta(sheetPlayer, -1)}
               >
                 −
               </button>
               {increments.map((increment) => (
                 <button
                   key={increment}
-                  data-testid={`chip-${player.name}-${increment}`}
+                  data-testid={`chip-${sheetPlayer.name}-${increment}`}
                   className={increment > 0 ? "primary" : "penalty"}
                   disabled={mutationPending}
                   aria-label={
                     increment > 0
-                      ? `Add ${increment} to ${player.name}`
-                      : `Subtract ${-increment} from ${player.name}`
+                      ? `Add ${increment} to ${sheetPlayer.name}`
+                      : `Subtract ${-increment} from ${sheetPlayer.name}`
                   }
-                  onClick={() => void applyDelta(player, increment)}
+                  onClick={() => void applyDelta(sheetPlayer, increment)}
                 >
                   {`${increment > 0 ? "+" : ""}${increment}`}
                 </button>
               ))}
-            </div>)}
-            {!finished && (
-            <div className="row controls corrections">
+            </div>
+            <div className="row corrections">
               <button
-                data-testid={`undo-${player.name}`}
-                disabled={mutationPending || !lastEventByPlayer[player.id]}
-                aria-label={`Undo ${player.name}'s latest change`}
-                onClick={() => void undo(player)}
+                data-testid={`undo-${sheetPlayer.name}`}
+                disabled={mutationPending || !lastEventByPlayer[sheetPlayer.id]}
+                aria-label={`Undo ${sheetPlayer.name}'s latest change`}
+                onClick={() => void undo(sheetPlayer)}
               >
                 Undo
               </button>
               <button
-                data-testid={`edit-${player.name}`}
+                data-testid={`edit-${sheetPlayer.name}`}
                 disabled={mutationPending}
-                aria-label={`Edit ${player.name}'s score`}
+                aria-label={`Edit ${sheetPlayer.name}'s score`}
                 onClick={() =>
                   setEditingPlayerId(
-                    editingPlayerId === player.id ? null : player.id,
+                    editingPlayerId === sheetPlayer.id ? null : sheetPlayer.id,
                   )
                 }
               >
-                Edit
+                Edit score
               </button>
-            </div>)}
-            {!finished && editingPlayerId === player.id && (
-              <div className="row">
+            </div>
+            {editingPlayerId === sheetPlayer.id && (
+              <div className="row sheet-edit">
                 <input
                   ref={editInput}
-                  data-testid={`edit-input-${player.name}`}
+                  data-testid={`edit-input-${sheetPlayer.name}`}
                   type="number"
                   min={0}
                   step={1}
                   inputMode="numeric"
-                  placeholder={`Set ${player.name}'s score`}
-                  aria-label={`New score for ${player.name}`}
+                  placeholder={`Set ${sheetPlayer.name}'s score`}
+                  aria-label={`New score for ${sheetPlayer.name}`}
                 />
                 <button
-                  data-testid={`save-edit-${player.name}`}
+                  data-testid={`save-edit-${sheetPlayer.name}`}
                   className="primary"
                   disabled={mutationPending}
-                  onClick={() => void saveEdit(player)}
+                  onClick={() => void saveEdit(sheetPlayer)}
                 >
                   Save
                 </button>
               </div>
             )}
-          </li>
-          );
-        })}
-        {rows.length === 0 && <li className="empty">No players in this game.</li>}
-      </ul>
+            {clampCue && (
+              <p data-testid="clamp-cue" role="status" className="clamp-cue">
+                {clampCue}
+              </p>
+            )}
+          </section>
+        </>
+      )}
     </main>
   );
 }

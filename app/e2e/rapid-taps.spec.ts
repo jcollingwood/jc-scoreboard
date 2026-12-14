@@ -12,7 +12,7 @@
 // corrections.spec.ts to assert what was actually stored.
 import { expect, test, type Page } from "@playwright/test";
 
-import { createStartedGame } from "./helpers";
+import { createStartedGame, openPlayerCard } from "./helpers";
 
 /** Read raw score_events rows straight from IndexedDB (same as
  * corrections.spec.ts), sorted per-game seq order. */
@@ -58,6 +58,7 @@ test.describe("rapid-tap races (M1 regression)", () => {
     page,
   }) => {
     await createStartedGame(page, "Rapid Decrement", ["Alice"]);
+    await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-1").click();
     await expect(page.getByTestId("total-Alice")).toHaveText("1");
 
@@ -82,6 +83,7 @@ test.describe("rapid-tap races (M1 regression)", () => {
     page,
   }) => {
     await createStartedGame(page, "Rapid Undo", ["Bob"]);
+    await openPlayerCard(page, "Bob");
     await page.getByTestId("chip-Bob-5").click(); // +5
     await page.getByTestId("sub-Bob").click(); // −1 (latest = −1)
     await expect(page.getByTestId("total-Bob")).toHaveText("4");
@@ -105,6 +107,7 @@ test.describe("rapid-tap races (M1 regression)", () => {
     page,
   }) => {
     await createStartedGame(page, "Rapid Chip", ["Cara"]);
+    await openPlayerCard(page, "Cara");
 
     await doubleTap(page, "chip-Cara-5");
     await expect(page.getByTestId("total-Cara")).toHaveText("5");

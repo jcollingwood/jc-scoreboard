@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03 — Landscape split: grid + persistent adjustment dock</title>
+<style>
+  /* Tokens: DESIGN.md v1.1 "Crayon Box" (canonical values copied verbatim).
+     Static comp. Landscape = grid left + adjustment dock permanently right;
+     portrait falls back to 01's bottom sheet (noted on-canvas).
+     PROPOSED (see notes.md): --surface-selected for the selected card. */
+  :root {
+    --color-bg: #eef6fc;
+    --color-surface: #ffffff;
+    --color-text: #2b3138;
+    --color-text-muted: #5c6672;
+    --color-accent: #1864ab;
+    --color-danger: #e03131;
+    --color-success: #2b8a3e;
+    --color-border: #2b3138;
+
+    --crayon-red: #e03131;
+    --crayon-blue: #1971c2;
+    --crayon-green: #2f7a33;
+    --crayon-purple: #9c36b5;
+
+    --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-display: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --text-xs: 11px; --text-sm: 13px; --text-md: 15px; --text-lg: 18px;
+    --text-xl: 24px; --text-2xl: 32px; --text-3xl: 42px;
+    --weight-regular: 400; --weight-bold: 700; --weight-display: 800;
+
+    --space-1: 4px; --space-2: 8px; --space-3: 12px;
+    --space-4: 16px; --space-5: 24px; --space-6: 32px;
+    --radius-sm: 10px 14px 11px 15px / 14px 10px 15px 11px;
+    --radius-md: 16px 20px 17px 21px / 20px 16px 21px 17px;
+    --radius-lg: 20px 26px 22px 27px / 26px 20px 27px 22px;
+    --tap-target: 48px;
+
+    --shadow-1: 3px 4px 0 rgba(43, 49, 56, 0.85);
+    --motion-fast: 120ms; --motion-base: 240ms;
+    --ease-standard: cubic-bezier(0.34, 1.4, 0.64, 1);
+
+    /* PROPOSED — faint accent tint marking the selected card (selection is
+       also communicated by the dock showing that player's controls) */
+    --surface-selected: #f0f6fd;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font: var(--weight-regular) var(--text-md)/1.45 var(--font-body);
+    color: var(--color-text);
+    background:
+      repeating-linear-gradient(to bottom, transparent 0 27px, rgba(28,126,214,.10) 27px 28px),
+      var(--color-bg);
+    display: flex; flex-direction: column;
+  }
+
+  /* ---------- slim header bar (identical to 01) ---------- */
+  .bar {
+    display: flex; align-items: center; gap: var(--space-2);
+    padding: var(--space-1) var(--space-3);
+    min-height: 56px; flex: none;
+  }
+  .back {
+    flex: none; width: var(--tap-target); height: var(--tap-target);
+    display: grid; place-items: center;
+    font: var(--weight-bold) var(--text-lg)/1 var(--font-display);
+    color: var(--color-text); background: var(--color-surface);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1); cursor: pointer;
+  }
+  .game-name {
+    flex: 1; min-width: 0;
+    font: var(--weight-display) var(--text-md)/1.2 var(--font-display);
+    transform: rotate(-1deg);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .hbtn {
+    flex: none; min-height: var(--tap-target); padding: 0 var(--space-3);
+    display: inline-flex; align-items: center;
+    font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
+    background: var(--color-surface); border: 2px solid var(--color-border);
+    border-radius: var(--radius-md); box-shadow: 2px 3px 0 rgba(43,49,56,.85);
+    cursor: pointer; transform: rotate(.6deg);
+  }
+  .hbtn.danger { color: var(--color-danger); transform: rotate(-.8deg); }
+
+  /* ---------- stage: grid (+ dock in landscape) ---------- */
+  .stage { flex: 1; display: flex; min-height: 0; }
+  .gridwrap { flex: 1; min-width: 0; overflow-y: auto; }
+  .grid {
+    display: grid; grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-3); padding: var(--space-2) var(--space-3) var(--space-6);
+    align-content: start;
+  }
+  .pcard {
+    position: relative; text-align: left; cursor: pointer;
+    display: flex; flex-direction: column; justify-content: space-between;
+    gap: var(--space-2); min-height: 100px;
+    padding: var(--space-3);
+    background: var(--color-surface); border: 2.5px solid var(--color-border);
+    border-radius: var(--radius-lg); box-shadow: var(--shadow-1);
+    font: inherit; color: inherit;
+  }
+  .pcard:nth-child(odd) { transform: rotate(-0.6deg); }
+  .pcard:nth-child(even) { transform: rotate(0.5deg); }
+  .pcard.selected { background: var(--surface-selected); }
+  .row1 { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .avatar {
+    flex: none; width: 32px; height: 32px; display: grid; place-items: center;
+    border: 2px solid var(--color-border);
+    border-radius: 47% 53% 45% 55% / 52% 46% 54% 48%;
+    font: var(--weight-display) var(--text-sm)/1 var(--font-display);
+    transform: rotate(-4deg);
+  }
+  .c-red .avatar { background: var(--crayon-red); color: #fff; }
+  .c-blue .avatar { background: var(--crayon-blue); color: #fff; }
+  .c-green .avatar { background: var(--crayon-green); color: #fff; }
+  .c-purple .avatar { background: var(--crayon-purple); color: #fff; }
+  .pname {
+    font: var(--weight-bold) var(--text-sm)/1.2 var(--font-display);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .star { flex: none; transform: rotate(8deg); }
+  .leader-tag {
+    flex: none; font: var(--weight-bold) var(--text-xs)/1 var(--font-display);
+    color: #6f5900; background: #fff3bf; border: 2px solid #e6b800;
+    border-radius: var(--radius-sm); padding: 3px 7px; transform: rotate(-3deg);
+  }
+  .pscore {
+    font: var(--weight-display) var(--text-3xl)/1 var(--font-display);
+    font-variant-numeric: tabular-nums;
+  }
+  .c-red .pscore { color: var(--crayon-red); }
+  .c-blue .pscore { color: var(--crayon-blue); }
+  .c-green .pscore { color: var(--crayon-green); }
+  .c-purple .pscore { color: var(--crayon-purple); }
+
+  .portrait-note {
+    display: block; text-align: center; padding: 0 var(--space-4) var(--space-5);
+    font: var(--weight-bold) var(--text-sm)/1.4 var(--font-display);
+    color: var(--color-text-muted);
+  }
+
+  /* ---------- adjustment dock: landscape only, always visible ---------- */
+  .dock {
+    display: none; flex: none; width: 320px;
+    margin: var(--space-2) 10px 10px 0; padding: var(--space-4);
+    background: var(--color-surface); border: 2.5px solid var(--color-border);
+    border-radius: var(--radius-lg); box-shadow: var(--shadow-1);
+    align-content: start; overflow-y: auto;
+  }
+  .dhead { display: flex; align-items: center; gap: var(--space-2); }
+  .dhead .avatar { width: 36px; height: 36px; }
+  .dname {
+    flex: 1; min-width: 0;
+    font: var(--weight-display) var(--text-lg)/1.2 var(--font-display);
+    color: var(--crayon-red);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .dscore {
+    text-align: center; margin: var(--space-1) 0 var(--space-2);
+    font: var(--weight-display) var(--text-2xl)/1.1 var(--font-display);
+    font-variant-numeric: tabular-nums; color: var(--crayon-red);
+  }
+  .chips { display: flex; gap: var(--space-2); }
+  .chip {
+    flex: 1; min-height: var(--tap-target); cursor: pointer;
+    font: var(--weight-display) var(--text-lg)/1 var(--font-display);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1);
+  }
+  .chip.add { background: var(--color-accent); color: #fff; }
+  .chip.sub { background: var(--color-surface); color: var(--color-danger); }
+  .corrections { display: flex; gap: var(--space-2); margin-top: var(--space-3); } /* ≥12px below chips (D-14) */
+  .fix {
+    flex: 1; min-height: var(--tap-target); cursor: pointer;
+    font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
+    color: var(--color-text-muted); background: transparent;
+    border: 2px dashed var(--color-text-muted); border-radius: var(--radius-md);
+  }
+
+  /* landscape: dock appears, grid narrows to fit 2–3 columns */
+  @media (orientation: landscape) {
+    .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+    .pcard { min-height: 84px; gap: var(--space-1); }
+    .pscore { font-size: var(--text-2xl); }
+    .portrait-note { display: none; }
+    .dock { display: grid; }
+  }
+</style>
+</head>
+<body>
+  <header class="bar">
+    <button class="back" aria-label="Back to games">←</button>
+    <h1 class="game-name">Friday Card Night</h1>
+    <button class="hbtn">History</button>
+    <button class="hbtn danger">End Game</button>
+  </header>
+
+  <div class="stage">
+    <div class="gridwrap">
+      <main class="grid" aria-label="Players — tap a card to select it for scoring">
+        <button class="pcard c-red selected" aria-pressed="true">
+          <span class="row1">
+            <span class="avatar" aria-hidden="true">P</span>
+            <span class="pname">Priya</span>
+            <svg class="star" width="18" height="18" viewBox="0 0 24 24" aria-label="Leading">
+              <path d="M12 2.5 L14.6 8.6 L21.5 9.2 L16.3 13.7 L18 20.4 L12 16.8 L6 20.4 L7.7 13.7 L2.5 9.2 L9.4 8.6 Z"
+                    fill="#ffd43b" stroke="#2b3138" stroke-width="1.6" stroke-linejoin="round"/>
+            </svg>
+            <span class="leader-tag">Leader!</span>
+          </span>
+          <span class="pscore">87</span>
+        </button>
+        <button class="pcard c-blue">
+          <span class="row1"><span class="avatar" aria-hidden="true">J</span><span class="pname">Joel</span></span>
+          <span class="pscore">64</span>
+        </button>
+        <button class="pcard c-green">
+          <span class="row1"><span class="avatar" aria-hidden="true">S</span><span class="pname">Sam</span></span>
+          <span class="pscore">52</span>
+        </button>
+        <button class="pcard c-purple">
+          <span class="row1"><span class="avatar" aria-hidden="true">D</span><span class="pname">Dana</span></span>
+          <span class="pscore">39</span>
+        </button>
+      </main>
+      <span class="portrait-note">In portrait, tapping a card opens the adjustment sheet from the bottom — see 01-slim-sheet.</span>
+    </div>
+
+    <aside class="dock c-red" aria-label="Adjust selected player's score">
+      <div class="dhead">
+        <span class="avatar" aria-hidden="true">P</span>
+        <span class="dname">Priya</span>
+        <svg class="star" width="20" height="20" viewBox="0 0 24 24" aria-label="Leading">
+          <path d="M12 2.5 L14.6 8.6 L21.5 9.2 L16.3 13.7 L18 20.4 L12 16.8 L6 20.4 L7.7 13.7 L2.5 9.2 L9.4 8.6 Z"
+                fill="#ffd43b" stroke="#2b3138" stroke-width="1.6" stroke-linejoin="round"/>
+        </svg>
+        <span class="leader-tag">Leader!</span>
+      </div>
+      <div class="dscore">87</div>
+      <div class="chips">
+        <button class="chip sub" aria-label="Subtract 1 from Priya">−</button>
+        <button class="chip add" aria-label="Add 1 to Priya">+1</button>
+        <button class="chip add" aria-label="Add 5 to Priya">+5</button>
+        <button class="chip add" aria-label="Add 10 to Priya">+10</button>
+      </div>
+      <div class="corrections">
+        <button class="fix">Undo</button>
+        <button class="fix">Edit score</button>
+      </div>
+    </aside>
+  </div>
+</body>
+</html>

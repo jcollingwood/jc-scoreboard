@@ -55,6 +55,9 @@
   --motion-fast: 120ms;
   --motion-base: 240ms;
   --ease-standard: cubic-bezier(0.34, 1.4, 0.64, 1); /* bouncy */
+
+  /* Translucent ink scrim behind the adjustment card (DESIGN.md v1.2). */
+  --scrim: rgba(43, 49, 56, 0.35);
 }
 
 /* Mobile-first (D-6): everything sized for a 390×844 portrait phone.
@@ -217,20 +220,6 @@ button.back:active:not(:disabled) {
   box-shadow: none;
 }
 
-/* History link — ink-outlined sticker chip under the game title. */
-.history-link {
-  display: flex;
-  width: max-content;
-  max-width: 100%;
-  min-height: 44px;
-  margin: var(--space-2) auto var(--space-3);
-  padding: 0 var(--space-4);
-  align-items: center;
-  font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
-  color: var(--color-accent);
-  transform: rotate(1deg);
-}
-
 /* ---------- Inputs ---------- */
 
 input {
@@ -309,6 +298,61 @@ input::placeholder {
   color: var(--color-text-muted);
 }
 
+/* ---------- Slim game header bar (responsive-scoring) ---------- */
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 56px;
+  margin-bottom: var(--space-2);
+}
+
+/* Sticker-square back button (prototype .back) — not the quiet ghost link. */
+.bar-back {
+  flex: none;
+  width: var(--tap-target);
+  min-width: var(--tap-target);
+  height: var(--tap-target);
+  min-height: var(--tap-target);
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-size: var(--text-lg);
+}
+
+/* Game name inline as small text (replaces the hero title). */
+.game-name {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: var(--weight-display) var(--text-md)/1.2 var(--font-display);
+  transform: rotate(-1deg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Compact action pills (History / Finish game / Finished tag). */
+.bar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+}
+
+.hbtn {
+  flex: none;
+  min-height: var(--tap-target);
+  padding: 0 var(--space-3);
+  font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
+  transform: rotate(0.6deg);
+}
+
+.hbtn.danger {
+  transform: rotate(-0.8deg);
+}
+
 /* ---------- Scoring view (game screen) ---------- */
 
 /* Sticker cards tilt alternately like a stack of stickers. */
@@ -320,25 +364,18 @@ input::placeholder {
   transform: rotate(0.5deg);
 }
 
-/* Decorative per-player crayon identity (assigned by index cycling). */
-.c-red .avatar,
-.c-red .player-name,
-.c-red .player-total {
+/* Decorative per-player crayon identity (assigned by index cycling). The
+   card/sheet root carries the class; descendants inherit --crayon. */
+.c-red {
   --crayon: var(--crayon-red);
 }
-.c-blue .avatar,
-.c-blue .player-name,
-.c-blue .player-total {
+.c-blue {
   --crayon: var(--crayon-blue);
 }
-.c-green .avatar,
-.c-green .player-name,
-.c-green .player-total {
+.c-green {
   --crayon: var(--crayon-green);
 }
-.c-purple .avatar,
-.c-purple .player-name,
-.c-purple .player-total {
+.c-purple {
   --crayon: var(--crayon-purple);
 }
 
@@ -355,13 +392,6 @@ input::placeholder {
   color: #fff;
   font: var(--weight-bold) var(--text-md)/1 var(--font-body);
   transform: rotate(-4deg);
-}
-
-.player-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-1);
 }
 
 .player-name {
@@ -398,25 +428,8 @@ input::placeholder {
   margin-right: var(--space-1);
 }
 
-/* Score chips + ghost − in the lower half of each card. */
-.controls {
-  flex-wrap: nowrap;
-}
-
-.controls > button {
-  flex: 1 1 0;
-  min-width: var(--tap-target);
-  padding: 0;
-  font: var(--weight-display) var(--text-lg)/1 var(--font-display);
-}
-
-.controls > button.danger {
-  flex: 0 0 var(--tap-target);
-  font-size: var(--text-xl);
-}
-
 /* Corrections (Undo / Edit): dashed ghost buttons, deliberately quiet,
-   never in the chip row and never in the thumb path of the chips. */
+   below the chip row inside the adjustment card. */
 .corrections {
   /* 12px below the shadowed chip row (sticker-shadow clear space, D-14). */
   margin-top: var(--space-3);
@@ -424,8 +437,7 @@ input::placeholder {
 
 .corrections > button {
   flex: 1 1 0;
-  min-height: 44px;
-  min-width: 44px;
+  /* 48px tap target comes from the base button rule — D-6. */
   padding: 0;
   border: 2px dashed var(--color-text-muted);
   border-radius: var(--radius-sm);
@@ -449,10 +461,195 @@ input::placeholder {
   margin: 0 0 var(--space-2);
 }
 
-/* ---------- Game actions row (History link + Finish / Finished tag) ---------- */
+/* ---------- Score grid (score-only cards; whole card opens the sheet) --- */
 
-.game-actions {
-  justify-content: center;
+.player-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-3);
+  align-content: start;
+  padding: var(--space-2) 0 var(--space-6);
+}
+
+.player-grid > .empty {
+  grid-column: 1 / -1;
+}
+
+/* Standalone sticker card — works as <button> (tappable) and <div>
+   (finished, display-only) alike. */
+.player-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 100px;
+  min-width: 0;
+  padding: var(--space-3);
+  text-align: left;
+  background: var(--color-surface);
+  border: 2.5px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.pcard-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pcard-name {
+  font: var(--weight-bold) var(--text-sm)/1.2 var(--font-display);
+  color: var(--crayon, var(--color-text));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Adjustment card (bottom sheet portrait / side panel landscape) */
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: var(--scrim);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-base) ease;
+}
+
+.scrim.show {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.sheet {
+  position: fixed;
+  z-index: 2;
+  /* Portrait: sticker card rising from the bottom edge. */
+  left: var(--space-3);
+  right: var(--space-3);
+  bottom: 10px;
+  background: var(--color-surface);
+  border: 2.5px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+  padding: var(--space-4);
+  transform: translateY(calc(100% + 24px));
+  transition: transform var(--motion-base) var(--ease-standard);
+}
+
+.sheet.open {
+  transform: translateY(0);
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sheet-head .avatar {
+  width: 36px;
+  height: 36px;
+}
+
+.sheet-name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sheet-done {
+  flex: none;
+  min-height: var(--tap-target);
+  padding: 0 var(--space-4);
+  color: var(--color-accent);
+  font-size: var(--text-md);
+}
+
+.sheet-score {
+  text-align: center;
+  margin: var(--space-2) 0 var(--space-3);
+  font: var(--weight-display) var(--text-3xl)/1.1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  color: var(--crayon, var(--color-text));
+}
+
+.sheet-chips {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.sheet-chips > button {
+  flex: 1 1 0;
+  min-width: var(--tap-target);
+  min-height: 56px;
+  padding: 0;
+  font: var(--weight-display) var(--text-lg)/1 var(--font-display);
+}
+
+/* Ghost − penalty chip: quiet surface, danger ink, fixed narrow width. */
+.sheet-chips > .chip-sub {
+  flex: 0 0 var(--tap-target);
+  background: var(--color-surface);
+  color: var(--color-danger);
+  font-size: var(--text-xl);
+}
+
+.sheet-edit {
+  flex-wrap: nowrap;
+  margin-top: var(--space-3);
+}
+
+.sheet .clamp-cue {
+  margin: var(--space-3) 0 0;
+}
+
+/* Landscape: the adjustment card docks on the right; grid keeps its place. */
+@media (orientation: landscape) {
+  .player-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+
+  .player-card {
+    min-height: 84px;
+    gap: var(--space-1);
+  }
+
+  .player-card .player-total {
+    font-size: var(--text-2xl);
+  }
+
+  .sheet {
+    left: auto;
+    right: 10px;
+    /* Clear the slim header bar entirely (bar bottom ≈ 68px). */
+    top: 76px;
+    bottom: 10px;
+    width: 340px;
+    transform: translateX(calc(100% + 24px));
+  }
+
+  .sheet.open {
+    transform: translateX(0);
+  }
+
+  .sheet-score {
+    font-size: var(--text-2xl);
+    margin: var(--space-1) 0 var(--space-2);
+  }
+
+  .sheet-chips > button {
+    min-height: var(--tap-target);
+  }
 }
 
 /* Finished tag — styled like the Leader! tag (wobbly radius, muted ink). */
@@ -646,6 +843,11 @@ input::placeholder {
 
 @media (prefers-reduced-motion: reduce) {
   button {
+    transition: none;
+  }
+
+  .sheet,
+  .scrim {
     transition: none;
   }
 }

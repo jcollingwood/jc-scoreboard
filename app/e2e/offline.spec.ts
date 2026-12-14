@@ -7,6 +7,7 @@
 // IndexedDB (which is itself offline-capable).
 import { expect, test, type Page } from "@playwright/test";
 
+import { closePlayerCard, openPlayerCard } from "./helpers";
 import { PREVIEW_BASE } from "./preview-server";
 
 /** Drive the dedicated New Game page (#/new) — the old inline Home create
@@ -31,8 +32,10 @@ test("full create/score/resume flow with network blocked", async ({
   // One online load of the app; score a game so the event log exists.
   await page.goto(`${PREVIEW_BASE}/`);
   await createStartedGameOffline(page, "Offline Game", "Alice");
+  await openPlayerCard(page, "Alice");
   await page.getByTestId("chip-Alice-5").click();
   await expect(page.getByTestId("total-Alice")).toHaveText("5");
+  await closePlayerCard(page);
 
   // Wait until the service worker controls the page (registration fires on
   // load; install precaches the shell + built assets before claim()).
@@ -52,13 +55,16 @@ test("full create/score/resume flow with network blocked", async ({
   await expect(page.getByTestId("total-Alice")).toHaveText("5");
 
   // Offline scoring continues to work.
+  await openPlayerCard(page, "Alice");
   await page.getByTestId("chip-Alice-10").click();
   await expect(page.getByTestId("total-Alice")).toHaveText("15");
+  await closePlayerCard(page);
 
   // Full offline create flow: new game, players, scoring.
   await page.getByTestId("back-button").click();
   await expect(page.getByTestId("game-list")).toBeVisible();
   await createStartedGameOffline(page, "Offline Created", "Bob");
+  await openPlayerCard(page, "Bob");
   await page.getByTestId("chip-Bob-10").click();
   await expect(page.getByTestId("total-Bob")).toHaveText("10");
 

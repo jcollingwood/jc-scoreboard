@@ -2,7 +2,11 @@
 // (HomeScreen). See docs/features/v1-refinements/PLAN.md §1.
 import { expect, test, type Page } from "@playwright/test";
 
-import { createStartedGame } from "./helpers";
+import {
+  closePlayerCard,
+  createStartedGame,
+  openPlayerCard,
+} from "./helpers";
 
 /** Seed a pre-change (unstarted) game row directly in IndexedDB — no
  * repo-level unstarted-creation path remains after SetupScreen removal. */
@@ -63,8 +67,10 @@ test.describe("game lifecycle — finish (GameScreen)", () => {
     page,
   }) => {
     await createStartedGame(page, "Finish Cancel", ["Alice"]);
+    await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click();
     await expect(page.getByTestId("total-Alice")).toHaveText("5");
+    await closePlayerCard(page);
 
     await page.getByTestId("finish-game-button").click();
     const confirm = page.getByTestId("finish-confirm");
@@ -75,6 +81,7 @@ test.describe("game lifecycle — finish (GameScreen)", () => {
     // Cancel: no finished tag, controls still present and usable.
     await confirm.locator("button", { hasText: "Cancel" }).click();
     await expect(page.getByTestId("finished-tag")).toHaveCount(0);
+    await openPlayerCard(page, "Alice");
     await expect(page.getByTestId("chip-Alice-5")).toBeVisible();
     await page.getByTestId("chip-Alice-1").click();
     await expect(page.getByTestId("total-Alice")).toHaveText("6");
@@ -84,10 +91,14 @@ test.describe("game lifecycle — finish (GameScreen)", () => {
     page,
   }) => {
     await createStartedGame(page, "Finish Persist", ["Alice", "Bob"]);
+    await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click();
+    await closePlayerCard(page);
+    await openPlayerCard(page, "Bob");
     await page.getByTestId("chip-Bob-10").click();
     await expect(page.getByTestId("total-Alice")).toHaveText("5");
     await expect(page.getByTestId("total-Bob")).toHaveText("10");
+    await closePlayerCard(page);
 
     await page.getByTestId("finish-game-button").click();
     await page.getByTestId("confirm-finish-button").click();
@@ -100,6 +111,9 @@ test.describe("game lifecycle — finish (GameScreen)", () => {
       await expect(page.getByTestId(`undo-${name}`)).toHaveCount(0);
       await expect(page.getByTestId(`edit-${name}`)).toHaveCount(0);
     }
+    // Finished cards are display-only: tapping one opens no sheet.
+    await page.getByTestId("player-row-Alice").click();
+    await expect(page.getByTestId("adjust-sheet")).toHaveCount(0);
     await expect(page.getByTestId("finish-game-button")).toHaveCount(0);
     await expect(page.getByTestId("total-Alice")).toHaveText("5");
     await expect(page.getByTestId("total-Bob")).toHaveText("10");
@@ -149,7 +163,9 @@ test.describe("game lifecycle — finished meta + delete (HomeScreen)", () => {
     page,
   }) => {
     await createStartedGame(page, "Doomed", ["Alice", "Bob"]);
+    await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click(); // one event
+    await closePlayerCard(page);
 
     const before = await readTableCounts(page);
     expect(before).toEqual({ games: 1, players: 2, score_events: 1 });

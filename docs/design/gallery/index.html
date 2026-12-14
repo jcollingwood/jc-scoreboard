@@ -21,6 +21,8 @@
     background: #fff; overflow: hidden;
   }
   .frame iframe { width: 390px; height: 844px; border: 0; transform-origin: top left; }
+  .frame.land { width: 844px; height: 390px; }
+  .frame.land iframe { width: 844px; height: 390px; }
   a { color: inherit; }
 </style>
 </head>
@@ -30,6 +32,33 @@
 
 <!-- To add a prototype, copy a <figure> block below and point src at the HTML file.
      Group by topic in <section> blocks; keep newest topics on top. -->
+
+<section>
+  <h2>responsive-scoring — tighter header + landscape-friendly scoring</h2>
+  <p class="meta">Slim header (inline game name) + score-only card grid; three directions for where the scoring controls go. Open on a phone and rotate to feel the landscape behavior. <a href="../explore/responsive-scoring/notes.md">notes</a></p>
+  <div class="row">
+    <figure>
+      <div class="frame"><iframe src="../explore/responsive-scoring/01-slim-sheet.html#open" title="01 — Slim header + grid + bottom sheet / side panel"></iframe></div>
+      <figcaption>01 portrait · sheet from bottom — user's proposal: grid of scores, tap → adjustment sticker-card, live updates</figcaption>
+    </figure>
+    <figure>
+      <div class="frame land"><iframe src="../explore/responsive-scoring/01-slim-sheet.html#open" title="01 — side panel in landscape"></iframe></div>
+      <figcaption>01 landscape · same card docks on the side, grid keeps its place</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/responsive-scoring/02-inline-expand.html" title="02 — in-place expansion"></iframe></div>
+      <figcaption>02 · in-place expansion instead of a sheet — is it less jarring, or cramped?</figcaption>
+    </figure>
+    <figure>
+      <div class="frame land"><iframe src="../explore/responsive-scoring/03-landscape-split.html" title="03 — persistent landscape dock"></iframe></div>
+      <figcaption>03 landscape · controls permanently docked right, tap card to switch player — zero-tap scoring</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/responsive-scoring/03-landscape-split.html" title="03 — portrait fallback"></iframe></div>
+      <figcaption>03 portrait · falls back to 01's bottom sheet</figcaption>
+    </figure>
+  </div>
+</section>
 
 <section>
   <h2>visual-foundation — what is the app's visual language?</h2>

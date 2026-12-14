@@ -45,7 +45,8 @@ export default function HistoryScreen({ gameId }: Props) {
   return (
     <main className="screen" data-testid="history-view">
       {/* Own top nav (PLAN §5): one tap back to the scoring view — no dead
-          end. GameHeader's "← Games" stays on GameScreen, where it is correct. */}
+          end. GameHeader's "←" back button stays on GameScreen, where it is
+          correct. */}
       <button
         data-testid="history-back-button"
         className="back"
