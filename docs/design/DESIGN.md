@@ -47,6 +47,7 @@ conform to them.
 | `--color-danger` | `#e03131` | destructive / corrections (−) |
 | `--color-success` | `#2b8a3e` | confirmation |
 | `--color-border` | `#2b3138` | ink outlines (2.5px on cards/buttons) |
+| `--scrim` | `rgba(43, 49, 56, 0.35)` | translucent ink behind modal panels (adjustment sheet) |
 
 Decorative per-player crayon palette — **decorative only**: identifies a
 player's avatar/name/total; state meaning must never ride on color alone, and
@@ -118,6 +119,19 @@ read as "no padding" once the shadow overlaps them.
 - **Score buttons:** ink-outlined wobbly pills with `--shadow-1`; `+1/+5/+10`
   filled `--color-accent` with white text; `−` ghost with `--color-danger`
   glyph; all ≥ `--tap-target`.
+- **Slim in-game header (D-18):** ~56px bar — back button (≥ `--tap-target`)
+  · game name inline at `--text-md` weight 800 (slight −1° tilt, ellipsis when
+  long) · right-aligned compact action pills (`History`, `End Game`). No hero
+  title on in-game screens; the finished tag replaces the End Game pill when
+  the game is finished.
+- **Score grid + adjustment card (D-18):** the game screen shows score-only
+  sticker cards in a 2-column grid (landscape: auto-fill, min 140px); the
+  whole card is the tap target. Tapping opens the adjustment card — a full
+  `--radius-lg` sticker card floating 10px above the bottom edge (portrait)
+  or docked 10px off the right edge under the header (landscape) — over
+  `--scrim`, entering via translateY/translateX with `--motion-base` +
+  `--ease-standard`. Chip rows stay pure scoring; corrections sit ≥ 12px
+  below them (D-14).
 - **Corrections (Undo / Edit):** dashed-border ghost buttons in
   `--color-text-muted` — deliberately quiet, never in the chip row; ≥ 12px
   below the chip row (sticker-shadow rule).
@@ -133,6 +147,9 @@ hand-drawn leader star (inline SVG, `#ffd43b` fill, `1.6` stroke
 
 ## Change log
 
+- 2026-12-13 — v1.2 (D-18): `responsive-scoring` game-screen design adopted —
+  slim in-game header, score grid + adjustment card conventions, `--scrim`
+  token.
 - 2026-12-06 — v1.1 (D-14), post-implementation feedback: squiggle underlines
   removed from the language (iconography now: leader star only); new
   sticker-shadow clear-space rule (≥ 12px layout gap below shadowed elements).
