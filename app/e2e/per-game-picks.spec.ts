@@ -4,7 +4,11 @@
 // docs/features/game-setup-and-settings/PLAN.md §2.
 import { expect, test, type Page } from "@playwright/test";
 
-import { createStartedGame } from "./helpers";
+import {
+  closePlayerCard,
+  createStartedGame,
+  openPlayerCard,
+} from "./helpers";
 
 /** Create a started game whose pick set is [1, 5, -5]: toggle the default +10
  * off on #/new and add "-5" via the PickSelector custom-add row. */
@@ -89,20 +93,24 @@ test.describe("per-game quick picks + penalties", () => {
   test("a per-game set renders its own chips while a default game keeps the app set", async ({
     page,
   }) => {
-    // Game A: [1, 5, -5] — explicit signs on every chip.
+    // Game A: [1, 5, -5] — explicit signs on every chip (in Alice's card).
     await createPenaltyGame(page, "Penalty Night", ["Alice"]);
+    await openPlayerCard(page, "Alice");
     await expect(page.getByTestId("chip-Alice-1")).toHaveText("+1");
     await expect(page.getByTestId("chip-Alice-5")).toHaveText("+5");
     await expect(page.getByTestId("chip-Alice--5")).toHaveText("-5");
     await expect(page.getByTestId("chip-Alice-10")).toHaveCount(0);
+    await closePlayerCard(page);
 
     // Game B (side by side in the same DB): untouched draft = app default.
     await page.getByTestId("back-button").click();
     await createStartedGame(page, "Default Night", ["Bob"]);
+    await openPlayerCard(page, "Bob");
     await expect(page.getByTestId("chip-Bob-1")).toHaveText("+1");
     await expect(page.getByTestId("chip-Bob-5")).toHaveText("+5");
     await expect(page.getByTestId("chip-Bob-10")).toHaveText("+10");
     await expect(page.getByTestId("chip-Bob--5")).toHaveCount(0);
+    await closePlayerCard(page);
   });
 
   test("a legacy row without quick_picks renders the app-level chips", async ({
@@ -113,7 +121,8 @@ test.describe("per-game quick picks + penalties", () => {
     await page.goto(`/#/game/${gameId}`);
     await expect(page.getByTestId("scoring-view")).toBeVisible();
 
-    // App-level default [1, 5, 10] — no penalty chip.
+    // App-level default [1, 5, 10] — no penalty chip (in Alice's card).
+    await openPlayerCard(page, "Alice");
     await expect(page.getByTestId("chip-Alice-1")).toHaveText("+1");
     await expect(page.getByTestId("chip-Alice-5")).toHaveText("+5");
     await expect(page.getByTestId("chip-Alice-10")).toHaveText("+10");
@@ -126,6 +135,7 @@ test.describe("per-game quick picks + penalties", () => {
     await createPenaltyGame(page, "Darts", ["Alice"]);
     const gameId = new URL(page.url()).hash.slice("#/game/".length);
 
+    await openPlayerCard(page, "Alice");
     // +5 +1 +1 +1 → total 8.
     await page.getByTestId("chip-Alice-5").click();
     await page.getByTestId("chip-Alice-1").click();
@@ -141,6 +151,7 @@ test.describe("per-game quick picks + penalties", () => {
     expect(events[4]).toMatchObject({ delta: -5, kind: "add" });
 
     // History renders the signed delta.
+    await closePlayerCard(page);
     await page.getByTestId("history-button").click();
     await expect(page.getByTestId("history-view")).toBeVisible();
     await expect(page.getByTestId("event-delta-5")).toHaveText("-5");
@@ -149,6 +160,7 @@ test.describe("per-game quick picks + penalties", () => {
     // One tap back to scoring and undo: the +5 undo event restores 8.
     await page.getByTestId("history-back-button").click();
     await expect(page.getByTestId("scoring-view")).toBeVisible();
+    await openPlayerCard(page, "Alice");
     await page.getByTestId("undo-Alice").click();
     await expect(page.getByTestId("total-Alice")).toHaveText("8");
     const afterUndo = await readEventsForGame(page, gameId);
@@ -162,13 +174,14 @@ test.describe("per-game quick picks + penalties", () => {
     await createPenaltyGame(page, "Clamped", ["Alice"]);
     const gameId = new URL(page.url()).hash.slice("#/game/".length);
 
+    await openPlayerCard(page, "Alice");
     // +1 ×3 → total 3.
     for (let i = 0; i < 3; i++) {
       await page.getByTestId("chip-Alice-1").click();
     }
     await expect(page.getByTestId("total-Alice")).toHaveText("3");
 
-    // −5 would go below 0: blocked, cue shown, total unchanged.
+    // −5 would go below 0: blocked, cue shown (inside the card), total unchanged.
     await page.getByTestId("chip-Alice--5").click();
     const cue = page.getByTestId("clamp-cue");
     await expect(cue).toBeVisible();
@@ -184,6 +197,7 @@ test.describe("per-game quick picks + penalties", () => {
     await createPenaltyGame(page, "Bullseye", ["Alice"]);
     const gameId = new URL(page.url()).hash.slice("#/game/".length);
 
+    await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click();
     await expect(page.getByTestId("total-Alice")).toHaveText("5");
 

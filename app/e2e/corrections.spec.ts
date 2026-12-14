@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { createStartedGame } from "./helpers";
+import { closePlayerCard, createStartedGame, openPlayerCard } from "./helpers";
 
 /** Read the raw score_events rows straight from IndexedDB so the spec can
  * prove the log is append-only (nothing deleted or mutated). */
@@ -32,6 +32,7 @@ test.describe("corrections", () => {
     page,
   }) => {
     await createStartedGame(page, "Corrections", ["Alice"]);
+    await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click();
     await page.getByTestId("chip-Alice-1").click();
     await page.getByTestId("chip-Alice-1").click();
@@ -62,14 +63,19 @@ test.describe("corrections", () => {
   }) => {
     await createStartedGame(page, "Undo Game", ["Bob", "Cara"]);
 
+    await openPlayerCard(page, "Bob");
     await page.getByTestId("chip-Bob-5").click(); // Bob +5
-    await page.getByTestId("chip-Cara-10").click(); // Cara +10
     await page.getByTestId("sub-Bob").click(); // Bob −1 (latest = −1)
+    await closePlayerCard(page);
+    await openPlayerCard(page, "Cara");
+    await page.getByTestId("chip-Cara-10").click(); // Cara +10
+    await closePlayerCard(page);
 
     const before = await readRawEvents(page);
     expect(before).toHaveLength(3);
 
     // Undo Bob's latest event (the −1) → compensating +1, Bob back to 5.
+    await openPlayerCard(page, "Bob");
     await page.getByTestId("undo-Bob").click();
     await expect(page.getByTestId("total-Bob")).toHaveText("5");
 
@@ -79,13 +85,15 @@ test.describe("corrections", () => {
     const undo = after[3];
     expect(undo.kind).toBe("undo");
     expect(undo.delta).toBe(1); // negation of the undone event (−(−1))
-    expect(undo.player_id).toBe(before[2].player_id);
+    // Bob's latest event (the −1) is the second append in the log.
+    expect(undo.player_id).toBe(before[1].player_id);
     // Cara unaffected.
     await expect(page.getByTestId("total-Cara")).toHaveText("10");
   });
 
   test("undo after a correction cancels the correction", async ({ page }) => {
     await createStartedGame(page, "Undo After Correct", ["Dave"]);
+    await openPlayerCard(page, "Dave");
     await page.getByTestId("chip-Dave-5").click();
     await expect(page.getByTestId("total-Dave")).toHaveText("5");
 

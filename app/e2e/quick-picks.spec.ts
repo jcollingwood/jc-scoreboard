@@ -2,7 +2,7 @@
 // row + GameScreen consumption. See docs/features/game-setup-and-settings/PLAN.md §3.
 import { expect, test, type Page } from "@playwright/test";
 
-import { createStartedGame } from "./helpers";
+import { createStartedGame, openPlayerCard } from "./helpers";
 
 /** Read the raw stored quick_picks setting straight from IndexedDB (null when
  * no row exists). */
@@ -78,8 +78,9 @@ test.describe("quick picks", () => {
     await expect(page.getByTestId("qp-chip--5")).toHaveText("-5");
     await expect(page.getByTestId("qp-chip-10")).toHaveCount(0);
 
-    // A new game seeds those chips.
+    // A new game seeds those chips (rendered in Alice's adjustment card).
     await createStartedGame(page, "Custom", ["Alice"]);
+    await openPlayerCard(page, "Alice");
     await expect(page.getByTestId("chip-Alice-1")).toBeVisible();
     await expect(page.getByTestId("chip-Alice-5")).toBeVisible();
     await expect(page.getByTestId("chip-Alice--5")).toBeVisible();
@@ -88,6 +89,7 @@ test.describe("quick picks", () => {
     // Persists across a full reload (scoring view + Home summary).
     await page.reload();
     await expect(page.getByTestId("scoring-view")).toBeVisible();
+    await openPlayerCard(page, "Alice");
     await expect(page.getByTestId("chip-Alice--5")).toBeVisible();
     await page.goto("/");
     await expect(page.getByTestId("qp-chip-1")).toHaveText("+1");

@@ -1,6 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { createStartedGame } from "./helpers";
+import {
+  closePlayerCard,
+  createStartedGame,
+  openPlayerCard,
+} from "./helpers";
 
 /** Append a backdated score_event (old `ts`, high `seq`) straight into
  * IndexedDB so the history view must render its date via formatEventTime.
@@ -57,8 +61,10 @@ test.describe("history", () => {
     page,
   }) => {
     await createStartedGame(page, "Back Nav", ["Alice"]);
+    await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click();
     await expect(page.getByTestId("total-Alice")).toHaveText("5");
+    await closePlayerCard(page);
 
     await page.getByTestId("history-button").click();
     await expect(page.getByTestId("history-view")).toBeVisible();
@@ -76,15 +82,27 @@ test.describe("history", () => {
   }) => {
     await createStartedGame(page, "Timeline", ["Alice", "Bob"]);
 
+    // Interleave players (A, B, A, B) so a timeline that grouped events by
+    // player instead of by append order could not pass the assertions below.
+    await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click(); // +5 add (Alice)
-    await page.getByTestId("chip-Bob-10").click(); // +10 add (Bob)
-    await page.getByTestId("sub-Alice").click(); // −1 add (Alice)
+    await closePlayerCard(page);
 
+    await openPlayerCard(page, "Bob");
+    await page.getByTestId("chip-Bob-10").click(); // +10 add (Bob)
+    await closePlayerCard(page);
+
+    await openPlayerCard(page, "Alice");
+    await page.getByTestId("sub-Alice").click(); // −1 add (Alice)
+    await closePlayerCard(page);
+
+    await openPlayerCard(page, "Bob");
     // Edit Bob to 12 → correct event (+2).
     await page.getByTestId("edit-Bob").click();
     await page.getByTestId("edit-input-Bob").fill("12");
     await page.getByTestId("save-edit-Bob").click();
     await expect(page.getByTestId("total-Bob")).toHaveText("12");
+    await closePlayerCard(page);
 
     await page.getByTestId("history-button").click();
     await expect(page.getByTestId("history-view")).toBeVisible();
@@ -105,15 +123,18 @@ test.describe("history", () => {
     await expect(page.getByTestId("event-kind-1")).toHaveText("add");
     await expect(items.nth(0)).toContainText("Alice");
 
-    // Second event: Bob +10 (add).
+    // Second event: Bob +10 (add) — interleaved, not grouped by player.
     await expect(page.getByTestId("event-delta-2")).toHaveText("+10");
     await expect(page.getByTestId("event-kind-2")).toHaveText("add");
     await expect(items.nth(1)).toContainText("Bob");
 
-    // Third: Alice −1; fourth: Bob correct +2.
+    // Third: Alice −1 (add); fourth: Bob correct +2.
     await expect(page.getByTestId("event-delta-3")).toHaveText("-1");
-    await expect(page.getByTestId("event-kind-4")).toHaveText("correct");
+    await expect(page.getByTestId("event-kind-3")).toHaveText("add");
+    await expect(items.nth(2)).toContainText("Alice");
     await expect(page.getByTestId("event-delta-4")).toHaveText("+2");
+    await expect(page.getByTestId("event-kind-4")).toHaveText("correct");
+    await expect(items.nth(3)).toContainText("Bob");
 
     // Every entry shows a non-empty timestamp and its running total.
     for (let i = 1; i <= 4; i++) {
@@ -124,8 +145,10 @@ test.describe("history", () => {
 
   test("undo events appear in the timeline with kind undo", async ({ page }) => {
     await createStartedGame(page, "Undo Timeline", ["Cara"]);
+    await openPlayerCard(page, "Cara");
     await page.getByTestId("chip-Cara-5").click();
     await page.getByTestId("undo-Cara").click();
+    await closePlayerCard(page);
 
     await page.getByTestId("history-button").click();
     await expect(page.getByTestId("history-view")).toBeVisible();
@@ -152,7 +175,9 @@ test.describe("history", () => {
     page,
   }) => {
     await createStartedGame(page, "Dated", ["Alice"]);
+    await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click(); // seq 1, today
+    await closePlayerCard(page);
 
     const oldTs = await seedBackdatedEvent(page); // seq 99, ~3 days ago
     await page.getByTestId("history-button").click();
