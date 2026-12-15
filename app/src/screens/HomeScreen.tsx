@@ -56,54 +56,66 @@ export default function HomeScreen() {
   return (
     <main className="screen">
       <h1>JC Scoreboard</h1>
-      <section className="card" aria-label="Create a game">
-        <button
-          data-testid="new-game-button"
-          className="primary block"
-          onClick={() => navigate("/new")}
-        >
-          New Game
-        </button>
-      </section>
-      <section className="card quick-picks-card" aria-label="Quick picks">
-        <div className="row">
-          <span className="list-item-name">Quick picks</span>
-          <span className="row qp-chips">
-            {quickPicks.map((value) => (
-              <button
-                key={value}
-                data-testid={`qp-chip-${value}`}
-                className="primary qp-chip"
-                disabled
-                aria-label={`Quick pick ${value}`}
-              >
-                {value > 0 ? `+${value}` : value}
-              </button>
-            ))}
-          </span>
-          <button data-testid="settings-link" onClick={() => navigate("/settings")}>
-            Change
-          </button>
-        </div>
-      </section>
-      {resumable && (
+      {/* Top menu: stacked cards in portrait; a side-by-side grid in landscape
+       * (the wrapper is a plain block outside the landscape media query). */}
+      <div className="home-menu">
         <section
-          className="card resume-card"
-          data-testid="resume-card"
-          aria-label="Resume last in-progress game"
+          className="card"
+          aria-label="Create a game"
+          data-testid="new-game-card"
+        >
+          <button
+            data-testid="new-game-button"
+            className="primary block"
+            onClick={() => navigate("/new")}
+          >
+            New Game
+          </button>
+        </section>
+        <section
+          className="card quick-picks-card"
+          aria-label="Quick picks"
+          data-testid="quick-picks-card"
         >
           <div className="row">
-            <span className="list-item-name">In progress: {resumable.name}</span>
-            <button
-              data-testid="resume-game-button"
-              className="primary"
-              onClick={() => navigate(`/game/${resumable.id}`)}
-            >
-              Resume
+            <span className="list-item-name">Quick picks</span>
+            <span className="row qp-chips">
+              {quickPicks.map((value) => (
+                <button
+                  key={value}
+                  data-testid={`qp-chip-${value}`}
+                  className="primary qp-chip"
+                  disabled
+                  aria-label={`Quick pick ${value}`}
+                >
+                  {value > 0 ? `+${value}` : value}
+                </button>
+              ))}
+            </span>
+            <button data-testid="settings-link" onClick={() => navigate("/settings")}>
+              Change
             </button>
           </div>
         </section>
-      )}
+        {resumable && (
+          <section
+            className="card resume-card"
+            data-testid="resume-card"
+            aria-label="Resume last in-progress game"
+          >
+            <div className="row">
+              <span className="list-item-name">In progress: {resumable.name}</span>
+              <button
+                data-testid="resume-game-button"
+                className="primary"
+                onClick={() => navigate(`/game/${resumable.id}`)}
+              >
+                Resume
+              </button>
+            </div>
+          </section>
+        )}
+      </div>
       <h2>Saved games</h2>
       <ul data-testid="game-list" className="list">
         {(games ?? []).map((game) => (
