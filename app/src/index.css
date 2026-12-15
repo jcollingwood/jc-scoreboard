@@ -686,6 +686,21 @@ input::placeholder {
   .sheet-chips > button {
     min-height: var(--tap-target);
   }
+
+  /* Home top menu: New Game / quick-picks / resume cards side by side
+     instead of stacked — reclaims ~180px of the 390px-tall landscape
+     viewport. auto-fit collapses to two columns when there is no resume
+     card. The wrapper is a plain block in portrait, so portrait is
+     unchanged. 12px gap keeps the sticker-shadow clear space (D-14). */
+  .home-menu {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--space-3);
+  }
+
+  .home-menu > .card {
+    margin-bottom: 0;
+  }
 }
 
 /* Finished tag — styled like the Leader! tag (wobbly radius, muted ink). */

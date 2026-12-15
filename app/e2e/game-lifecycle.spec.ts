@@ -205,4 +205,40 @@ test.describe("game lifecycle — finished meta + delete (HomeScreen)", () => {
     await page.getByTestId("game-item-NotStarted").click();
     await expect(page.getByTestId("scoring-view")).toBeVisible();
   });
+
+  test("home top menu cards sit side by side in landscape", async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    // A started game gives Home its third (resume) card. Wait for the
+    // post-creation navigation so the game row is committed before Home
+    // reloads (a bare goto races the IndexedDB write → "No games yet.").
+    await createStartedGame(page, "Grid Game", ["Alice"]);
+    await expect(page.getByTestId("scoring-view")).toBeVisible();
+    await page.goto("/");
+    // Dismiss the first-run install hint so it can't skew measurements.
+    await expect(page.getByTestId("install-hint")).toBeVisible();
+    await page.getByTestId("dismiss-install-hint").click();
+    await expect(page.getByTestId("install-hint")).toHaveCount(0);
+
+    const ids = ["new-game-card", "quick-picks-card", "resume-card"];
+    const boxes: Array<{ x: number; y: number; width: number }> = [];
+    for (const id of ids) {
+      const card = page.getByTestId(id);
+      await expect(card).toBeVisible();
+      const box = await card.boundingBox();
+      if (!box) throw new Error(`${id} has no bounding box`);
+      boxes.push(box);
+    }
+    // One row, left to right, fully inside the viewport.
+    const [first, second, third] = boxes;
+    expect(Math.abs(first.y - second.y)).toBeLessThanOrEqual(2);
+    expect(Math.abs(first.y - third.y)).toBeLessThanOrEqual(2);
+    expect(first.x).toBeLessThan(second.x);
+    expect(second.x).toBeLessThan(third.x);
+    expect(third.x + third.width).toBeLessThanOrEqual(844);
+    // The grid must not introduce horizontal overflow.
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
 });
