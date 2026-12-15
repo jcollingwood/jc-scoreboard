@@ -40,12 +40,19 @@ test("non-ok network response is neither cached nor served when a good cached sh
 
   // The 500 must not have been stored either: the cached shell is still
   // the original 200 response. (Pre-fix, putClean overwrote it with 500.)
-  const cachedStatus = await page.evaluate(async () => {
-    const cache = await caches.open("jc-scoreboard-shell-v1");
+  // Cache names are build-versioned (see public/sw.js), so discover the
+  // current shell cache rather than hardcoding a version; a fresh profile
+  // should have exactly one generation (activate prunes older ones).
+  const cached = await page.evaluate(async () => {
+    const shellCaches = (await caches.keys()).filter((k) =>
+      k.startsWith("jc-scoreboard-shell-"),
+    );
+    const cache = await caches.open(shellCaches[0]);
     const res = await cache.match(`${location.origin}/index.html`);
-    return res ? res.status : null;
+    return { generations: shellCaches.length, status: res ? res.status : null };
   });
-  expect(cachedStatus).toBe(200);
+  expect(cached.generations).toBe(1);
+  expect(cached.status).toBe(200);
 
   // Sanity: the interception actually reached the SW's fetch; without this
   // the assertions above could pass vacuously.

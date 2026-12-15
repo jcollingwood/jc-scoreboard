@@ -14,9 +14,19 @@
 // Cache writes go through putClean(), which strips response headers (notably
 // `Vary: Origin`, which some static servers send and which would make later
 // Cache.match() lookups with an Origin header miss).
+//
+// Cache versioning (D-20): BUILD_VERSION is stamped into this file at build
+// time by the `version-service-worker` Vite plugin (see vite.config.ts) — the
+// git sha in CI, else a build timestamp. Every cache name carries it, so each
+// deploy yields a NEW generation: the changed sw.js bytes make browsers
+// reinstall the SW, install() precaches the fresh shell, and activate()
+// deletes the previous generation's caches. That pruning is what un-pins
+// unhashed files (icons/manifest — stable URLs) that cache-first would
+// otherwise serve stale forever, and it bounds cache growth (closes D-11 m3/m4).
 
-const SHELL_CACHE = "jc-scoreboard-shell-v1";
-const RUNTIME_CACHE = "jc-scoreboard-runtime-v1";
+const BUILD_VERSION = "__BUILD_VERSION__";
+const SHELL_CACHE = `jc-scoreboard-shell-${BUILD_VERSION}`;
+const RUNTIME_CACHE = `jc-scoreboard-runtime-${BUILD_VERSION}`;
 const SHELL_URLS = [
   "/",
   "/index.html",
@@ -30,6 +40,8 @@ self.addEventListener("install", (event) => {
   event.waitUntil(precacheShell().then(() => self.skipWaiting()));
 });
 
+// Per-deploy cache pruning: with versioned names, everything not in the
+// current generation is from an older deploy and is safe to delete.
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
@@ -57,6 +69,24 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(cacheFirst(request));
   }
 });
+
+/**
+ * Match a request against the CURRENT generation's caches only.
+ *
+ * `caches.match(request)` searches every cache in `caches.keys()` order and
+ * returns the first hit — so an older deploy's cache that lingers (the old
+ * worker can repopulate its caches during the skipWaiting handoff) can shadow
+ * fresh bytes for a cache-first read. Scoping the lookup to this build's
+ * caches makes stale reads impossible regardless of pruning timing; the
+ * activate prune then just reclaims storage.
+ */
+async function matchCurrent(request) {
+  const shell = await caches.open(SHELL_CACHE);
+  const hit = await shell.match(request);
+  if (hit) return hit;
+  const runtime = await caches.open(RUNTIME_CACHE);
+  return runtime.match(request);
+}
 
 /** Store a response without server headers (see header note above). */
 async function putClean(cache, request, response) {
@@ -103,19 +133,19 @@ async function networkFirst(request) {
     // Non-ok network response (e.g. a transient 5xx): never cache it —
     // fall back to the cached shell when one exists, else surface the error.
     const cached =
-      (await caches.match(request)) || (await caches.match("/index.html"));
+      (await matchCurrent(request)) || (await matchCurrent("/index.html"));
     if (cached) return cached;
     return response;
   } catch (err) {
     const cached =
-      (await caches.match(request)) || (await caches.match("/index.html"));
+      (await matchCurrent(request)) || (await matchCurrent("/index.html"));
     if (cached) return cached;
     throw err;
   }
 }
 
 async function cacheFirst(request) {
-  const cached = await caches.match(request);
+  const cached = await matchCurrent(request);
   if (cached) return cached;
   const response = await fetch(request);
   if (response.ok) {

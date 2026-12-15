@@ -43,6 +43,10 @@ jobs:
           context: ./app
           file: ./app/Dockerfile
           push: true
+          # SW cache generation == image sha (see app/vite.config.ts): a stale
+          # device's cache name maps back to the exact deployed image.
+          build-args: |
+            BUILD_VERSION=${{ github.sha }}
           # :<sha> is the immutable pin for deploys; :latest is the rolling tag.
           tags: ghcr.io/${{ github.repository }}:${{ github.sha }},ghcr.io/${{ github.repository }}:latest
           cache-from: type=gha
