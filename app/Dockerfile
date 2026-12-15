@@ -11,6 +11,10 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY . .
+# Stamped into the service worker's cache names (vite.config.ts + public/sw.js);
+# CI passes the git sha so a device's cache generation maps to the exact image.
+# Unset (local builds) → the plugin falls back to a build timestamp.
+ARG BUILD_VERSION
 # `npm run build` = tsc --noEmit + vite build → dist/
 RUN npm run build
 
