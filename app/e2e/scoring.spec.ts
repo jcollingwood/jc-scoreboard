@@ -109,4 +109,94 @@ test.describe("scoring", () => {
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("adjust-sheet")).toHaveCount(0);
   });
+
+  test("with 4 players the card grid fills the viewport height", async ({
+    page,
+  }) => {
+    await createStartedGame(page, "Fill Game", [
+      "Priya",
+      "Alexander",
+      "Jo",
+      "Dana",
+    ]);
+    // Dismiss the first-run install hint so the screen owns the full
+    // viewport (it otherwise sits above the 100dvh scoring screen).
+    await expect(page.getByTestId("install-hint")).toBeVisible();
+    await page.getByTestId("dismiss-install-hint").click();
+    await expect(page.getByTestId("install-hint")).toHaveCount(0);
+    await expect(page.getByTestId("scoring-view")).toBeVisible();
+
+    // Default viewport is 390×844 (playwright.config).
+    const gridBox = await page.getByTestId("player-rows").boundingBox();
+    expect(gridBox).not.toBeNull();
+    if (!gridBox) return;
+
+    // The grid box reaches (near) the viewport bottom...
+    expect(gridBox.y + gridBox.height).toBeGreaterThanOrEqual(844 - 48);
+
+    // ...and the rows actually fill it: the lowest card's bottom sits within
+    // the grid's bottom padding of the viewport edge (not content-height).
+    // Roster order isn't insertion order, so scan every card.
+    const lowestCardBottom = await page.evaluate(() => {
+      const cards = document.querySelectorAll('[data-testid^="player-row-"]');
+      let bottom = 0;
+      cards.forEach((el) => {
+        bottom = Math.max(bottom, el.getBoundingClientRect().bottom);
+      });
+      return bottom;
+    });
+    expect(lowestCardBottom).toBeGreaterThanOrEqual(844 - 96);
+  });
+
+  test("exactly one star badge sits on the leader's card", async ({
+    page,
+  }) => {
+    await createStartedGame(page, "Badge Game", ["Alice", "Bob"]);
+    await expect(page.getByTestId("scoring-view")).toBeVisible();
+
+    // No leader mark at 0–0 (a 0-point game has no leader).
+    await expect(page.getByTestId("star-badge")).toHaveCount(0);
+
+    // Alice takes the lead.
+    await openPlayerCard(page, "Alice");
+    await page.getByTestId("chip-Alice-5").click();
+    await closePlayerCard(page);
+
+    const badge = page.getByTestId("star-badge");
+    await expect(badge).toHaveCount(1);
+    await expect(badge).toBeVisible();
+    // The badge sits on the leader's card — and nowhere else.
+    await expect(
+      page.getByTestId("player-row-Alice").getByTestId("star-badge"),
+    ).toHaveCount(1);
+    await expect(
+      page.getByTestId("player-row-Bob").getByTestId("star-badge"),
+    ).toHaveCount(0);
+  });
+
+  test("cards carry no Leader! text; the sheet header keeps it", async ({
+    page,
+  }) => {
+    await createStartedGame(page, "Tagless Cards", ["Alice", "Bob"]);
+    await expect(page.getByTestId("scoring-view")).toBeVisible();
+
+    // Establish a leader so the mark logic is live.
+    await openPlayerCard(page, "Alice");
+    await page.getByTestId("chip-Alice-5").click();
+    await closePlayerCard(page);
+
+    // No card contains "Leader!" — the star badge is the only card mark.
+    await expect(page.getByTestId("player-rows")).not.toContainText(
+      "Leader!",
+    );
+
+    // The adjustment-card header still shows the tag — for the leader only.
+    await openPlayerCard(page, "Alice");
+    await expect(page.getByTestId("adjust-sheet")).toContainText("Leader!");
+    await closePlayerCard(page);
+    await openPlayerCard(page, "Bob");
+    await expect(page.getByTestId("adjust-sheet")).not.toContainText(
+      "Leader!",
+    );
+  });
 });

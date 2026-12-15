@@ -48,6 +48,7 @@ conform to them.
 | `--color-success` | `#2b8a3e` | confirmation |
 | `--color-border` | `#2b3138` | ink outlines (2.5px on cards/buttons) |
 | `--scrim` | `rgba(43, 49, 56, 0.35)` | translucent ink behind modal panels (adjustment sheet) |
+| `--star` | `#ffd43b` | leader star fill (avatar-corner sticker badge, D-19) |
 
 Decorative per-player crayon palette — **decorative only**: identifies a
 player's avatar/name/total; state meaning must never ride on color alone, and
@@ -112,10 +113,14 @@ read as "no padding" once the shadow overlaps them.
 - **Player card ("sticker card"):** white surface, 2.5px ink border,
   `--radius-lg`, `--shadow-1`, alternating rotation ±0.5–0.6°
   (`:nth-child(odd) rotate(-0.6deg)`, even `+0.5deg`); ≥ 12px gap between
-  cards. Header row: wobbly blob
-  avatar (initial, crayon color, −4° tilt), name + total in the player's
-  crayon color. Leader card additionally gets a hand-drawn star SVG and a
-  tilted "Leader!" tag (`#6f5900` on `#fff3bf`, 2px `#e6b800` border).
+  cards. Card layout (D-19): one row — wobbly
+  blob avatar (initial, crayon color, −4° tilt, 44px) · name in ink at
+  `--text-xl` (ellipsis) · total right-aligned in the player's crayon color.
+  Leader mark (D-19): a 20px hand-drawn star sticker badge
+  (`--star` fill, 1.6 stroke `--color-text`) pinned to the avatar's top-right
+  corner, rotated 12° with a soft drop shadow. The tilted "Leader!" tag
+  (`#6f5900` on `#fff3bf`, 2px `#e6b800` border) survives only in the
+  adjustment-card header — cards carry no leader text.
 - **Score buttons:** ink-outlined wobbly pills with `--shadow-1`; `+1/+5/+10`
   filled `--color-accent` with white text; `−` ghost with `--color-danger`
   glyph; all ≥ `--tap-target`.
@@ -124,9 +129,14 @@ read as "no padding" once the shadow overlaps them.
   long) · right-aligned compact action pills (`History`, `End Game`). No hero
   title on in-game screens; the finished tag replaces the End Game pill when
   the game is finished.
-- **Score grid + adjustment card (D-18):** the game screen shows score-only
-  sticker cards in a 2-column grid (landscape: auto-fill, min 140px); the
-  whole card is the tap target. Tapping opens the adjustment card — a full
+- **Score grid + adjustment card (D-18, grid updated by D-19):** the game
+  screen shows score-only sticker cards — portrait: one full-width row per
+  player; landscape: 2-column grid. Rows grow to fill the available height,
+  capped: `grid-auto-rows: minmax(96px, 250px)`, leftover space top-aligned;
+  the grid scrolls when content exceeds it. Card internals (D-19): 44px
+  avatar · name at `--text-xl` (ellipsis) · score right-aligned at
+  `--text-3xl` (`--text-2xl` in landscape). The whole card is the tap target.
+  Tapping opens the adjustment card — a full
   `--radius-lg` sticker card floating 10px above the bottom edge (portrait)
   or docked 10px off the right edge under the header (landscape) — over
   `--scrim`, entering via translateY/translateX with `--motion-base` +
@@ -141,12 +151,17 @@ read as "no padding" once the shadow overlaps them.
 ## Iconography
 
 No icon system yet (deferred, D-12). The only sanctioned pictograph is the
-hand-drawn leader star (inline SVG, `#ffd43b` fill, `1.6` stroke
+hand-drawn leader star (inline SVG, `--star` fill, `1.6` stroke
 `--color-text`). Decorative squiggle underlines were removed 2026-12-06
 (D-14) — do not reintroduce without a DESIGN.md update.
 
 ## Change log
 
+- 2026-12-14 — v1.3 (D-19): `card-fill` exploration adopted — player rows
+  fill the viewport (capped at 250px), card internals reduced to avatar ·
+  name · score, leader star becomes an avatar-corner sticker badge
+  (`--star` token), "Leader!" tag moves to the sheet header; landscape
+  settles on a 2×2 grid.
 - 2026-12-13 — v1.2 (D-18): `responsive-scoring` game-screen design adopted —
   slim in-game header, score grid + adjustment card conventions, `--scrim`
   token.
