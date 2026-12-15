@@ -29,7 +29,8 @@ const CRAYON_CLASSES = ["c-red", "c-blue", "c-green", "c-purple"] as const;
 const crayonFor = (index: number): string =>
   CRAYON_CLASSES[index % CRAYON_CLASSES.length];
 
-/** Leader mark (star + tag) shared by grid cards and the adjustment card. */
+/** Leader mark (star + tag) for the adjustment-card header. Grid cards use
+ * the avatar-corner StarBadge instead — cards carry no leader text (D-19). */
 function LeaderMark() {
   return (
     <>
@@ -43,7 +44,6 @@ function LeaderMark() {
       >
         <path
           d="M12 2.5 L14.6 8.6 L21.5 9.2 L16.3 13.7 L18 20.4 L12 16.8 L6 20.4 L7.7 13.7 L2.5 9.2 L9.4 8.6 Z"
-          fill="#ffd43b"
           stroke="#2b3138"
           strokeWidth="1.6"
           strokeLinejoin="round"
@@ -51,6 +51,30 @@ function LeaderMark() {
       </svg>
       <span className="leader-tag">Leader!</span>
     </>
+  );
+}
+
+/** Leader star sticker badge (D-19): 20px, rotated 12°, soft drop shadow,
+ * --star fill via CSS — pinned to the leader card's avatar corner. Cards
+ * carry no leader text; the tag survives only in the sheet header. */
+function StarBadge() {
+  return (
+    <svg
+      className="star-badge"
+      data-testid="star-badge"
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      role="img"
+      aria-label="Leading"
+    >
+      <path
+        d="M12 2.5 L14.6 8.6 L21.5 9.2 L16.3 13.7 L18 20.4 L12 16.8 L6 20.4 L7.7 13.7 L2.5 9.2 L9.4 8.6 Z"
+        stroke="#2b3138"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 
@@ -333,7 +357,7 @@ export default function GameScreen({ gameId }: Props) {
     sheetRow != null && maxTotal > 0 && sheetRow.total === maxTotal;
 
   return (
-    <main className="screen" data-testid="scoring-view">
+    <main className="screen scoring-screen" data-testid="scoring-view">
       <GameHeader gameId={gameId}>
         <button
           data-testid="history-button"
@@ -378,18 +402,19 @@ export default function GameScreen({ gameId }: Props) {
         aria-label="Players — tap a card to adjust their score"
       >
         {rows.map(({ player, total }, index) => {
-          // Leader = top-scoring player (star + tag; ties mark all leaders).
+          // Leader = top-scoring player (avatar-corner star badge; ties mark
+          // all leaders). Cards carry no leader text (D-19).
           const isLeader = maxTotal > 0 && total === maxTotal;
           const initial = player.name.trim().charAt(0).toUpperCase();
           const inner = (
             <>
-              <span className="pcard-head">
+              <span className="avatar-wrap">
                 <span className="avatar" aria-hidden="true">
                   {initial}
                 </span>
-                <span className="pcard-name">{player.name}</span>
-                {isLeader && <LeaderMark />}
+                {isLeader && <StarBadge />}
               </span>
+              <span className="pcard-name">{player.name}</span>
               <span
                 data-testid={`total-${player.name}`}
                 className="player-total"
@@ -413,7 +438,7 @@ export default function GameScreen({ gameId }: Props) {
               data-testid={`player-row-${player.name}`}
               className={`player-card ${crayonFor(index)}`}
               aria-haspopup="dialog"
-              aria-label={`${player.name}, ${total} points — adjust score`}
+              aria-label={`${player.name}, ${total} points${isLeader ? " — leading" : ""} — adjust score`}
               onClick={(e) => openSheet(player, e.currentTarget)}
             >
               {inner}
