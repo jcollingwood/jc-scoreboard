@@ -34,6 +34,33 @@
      Group by topic in <section> blocks; keep newest topics on top. -->
 
 <section>
+  <h2>game-config — refining the New Game page (crayon colors at naming, leader rule, add-player flow)</h2>
+  <p class="meta">Three directions for the New Game config refinements: pick a player's crayon color, a highest/lowest/off leader rule (today the leader is hard-coded to highest), and a better add-player flow. <strong>Nothing adopted yet</strong> — 03 previews the future game-template layer (D-4). The page scrolls past 844px with the 4-player roster (like the real screen); each frame shows the top. <a href="../explore/game-config/notes.md">notes</a></p>
+  <div class="row">
+    <figure>
+      <div class="frame"><iframe src="../explore/game-config/01-inline-composer.html" title="01 — inline composer, base"></iframe></div>
+      <figcaption>01 · inline composer (base) — one-page flow: dashed "+" expands in place to swatches + name input; Leader segmented control moves the star badge</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/game-config/02-sheet-composer.html" title="02 — sheet composer, base"></iframe></div>
+      <figcaption>02 · sheet composer (base) — modal flow: dashed "+" button leads the players section</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/game-config/02-sheet-composer.html#open" title="02 — sheet composer, open"></iframe></div>
+      <figcaption>02 · sheet open (#open) — sticker sheet over the scrim: crayon swatch picker (default first-unused) + name input + Add / Cancel</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/game-config/03-template-ready.html#penalty" title="03 — template-ready, penalty"></iframe></div>
+      <figcaption>03 · template-ready — Penalty selected: Scoring summary "+1 −5 · Leader: highest" (templates drive the options; IA sketch, not built)</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/game-config/03-template-ready.html#custom" title="03 — template-ready, custom"></iframe></div>
+      <figcaption>03 · template-ready — Custom selected: manual quick-picks chips + Leader segmented control revealed inline</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section>
   <h2>card-fill — player cards that use the space (and stop eating names)</h2>
   <p class="meta">Follow-up to responsive-scoring: full-width rows that grow to fill the viewport, and three directions for the star/leader marks. <strong>01 selected + adopted (2026-12-14, D-19)</strong> — row cap 250px (option 2 below), no "Leader!" text on cards, 2×2 landscape. "Alexander" is the name-truncation stress test — fully visible in all of them. <a href="../explore/card-fill/notes.md">notes</a></p>
   <div class="row">
