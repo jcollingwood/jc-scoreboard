@@ -28,6 +28,8 @@ context except where a variant makes them live.
 
 ## Variants
 
+**01–03 are frozen exploration references; 04 is the current candidate.**
+
 ### 01 — inline composer (`01-inline-composer.html`) — *one-page flow*
 The add-player card is a dashed-border **"+"** that **expands in place** into a
 composer (crayon swatches + name input + Add / Done) — no modal, no scroll jump.
@@ -53,7 +55,25 @@ quick-picks chips + the Leader segmented control). Players use the 01-style
 inline composer. **Question:** should templates subsume quick picks + the leader
 rule, leaving "Custom" as the escape hatch? Hooks: `#penalty`, `#custom`.
 
-## Shared baseline (all variants)
+### 04 — consolidated (`04-consolidated.html`) — *refined candidate*
+The **current candidate** (01–03 stay frozen as references). Fuses the two
+things the 2026-12-15 feedback liked: **02's sheet add-player flow** — with the
+"+" trigger moved to the **END of the player roster** (last element before
+Start game, ≥12px clear space above it) — and **03's template card with
+Classic + Custom only** (Penalty dropped). All config on ONE page: Name →
+Game type (segmented Classic/Custom pills) → Scoring → Players roster → "+"
+card → Start game. The Scoring card has two states: **Classic** (default) =
+read-only summary copied from 03 (mini-chips +1 +5 +10 · "Leader: highest
+score" + star glyph); **Custom** = manual controls (toggleable quick-pick
+chips + Highest/Lowest/Off segmented control + hint). Under Classic the star
+sits on Alice regardless of the (unseen) leader control; in Custom the leader
+rule drives the star as usual. Sheet mechanics are 02's unchanged (swatch
+defaults to first unused color, reverse-motion close, added players append
+above the "+" with score 0). **Question:** does this consolidated page read as
+the finished New Game config, or does the template card still feel like
+scaffolding? Hooks: `#custom`, `#open`.
+
+## Shared baseline (01–03; 04 deviates — see its entry)
 
 - Back "← Games" → h1 "New game" → **Name card** (label ABOVE input, gap
   increased — see proposals) → **Quick picks** (chips +1 +5 +10 selected +
@@ -87,16 +107,20 @@ rule, leaving "Custom" as the escape hatch? Hooks: `#penalty`, `#custom`.
 | `01…#compose` | composer expanded on load |
 | `02…#open` | bottom sheet open on load |
 | `03…#penalty` / `#custom` | template preselected |
+| `04…#custom` / `#open` | Custom template preselected / bottom sheet open on load |
 
 ## Verification
 
 `check-layout.mjs` (resolves playwright from `app/node_modules`; run
-`node docs/design/explore/game-config/check-layout.mjs`): **57/57 PASS** across
-all 7 states — no horizontal overflow, every interactive target ≥48px, no
-clipped text, WCAG contrast passes on meaningful text, star fill == `--star`,
-and the behaviors (composer expand/collapse/add, sheet open/close/add, leader
-toggle moving the star, template chips switching the summary, hash states).
-A pixel-coverage pass confirmed the expected colors render in each PNG.
+`node docs/design/explore/game-config/check-layout.mjs`): **92/92 PASS** across
+all 10 states (01–03 as before + 04 base/`#custom`/`#open`) — no horizontal
+overflow, every interactive target ≥48px, no clipped text, WCAG contrast
+passes on meaningful text, star fill == `--star`, and the behaviors (composer
+expand/collapse/add, sheet open/close/add, leader toggle moving the star,
+template chips switching the summary, hash states, plus 04's "+"-card-after-
+roster DOM order + ≥12px gap, template switch, chip toggles, and sheet add).
+A pixel-coverage pass confirmed the expected colors render in each PNG
+(incl. 04: template-pill fills + the scrim blend sampled in the shots).
 **Visual/aesthetic self-review not possible this session (model has no image
 viewing)** — layout/behavior are machine-verified; aesthetics are reviewed via
 the gallery renders.
@@ -129,6 +153,11 @@ the gallery renders.
   the expanded composer sits in the same dashed card) to preserve the "same
   card" feel; 02's is a dashed button that opens a separate solid sheet.
 - **Added players get score 0** in the mock (a fresh player has no score yet).
+- **04's Custom state omits the custom-value add-row** ("e.g. -5 or 20") — the
+  brief enumerates chips + Leader control + hint; the quick-pick chips are
+  **live-toggleable** (visual state only). The "+" card keeps **16px** clear
+  space above it (spec: ≥12px), and an empty roster shows just the "+" card
+  (no placeholder line).
 
 ## Iteration log
 
@@ -142,3 +171,10 @@ the gallery renders.
   dropped for now). → Refined candidate `04-consolidated.html` being built:
   02's sheet flow (+ at list end) + 03's Game type card (Classic/Custom);
   01–03 stay frozen as exploration references. Nothing adopted yet.
+- 2026-12-15 — **04-consolidated.html built** (the refined candidate): 02's
+  sheet flow with "+" moved to the END of the roster + 03's template card
+  (Classic/Custom only, Penalty dropped); Scoring card fuses 03's read-only
+  summary (Classic) with 02's leader control (inside Custom); quick-pick chips
+  made toggleable; empty roster shows just the "+" card. check-layout.mjs
+  extended to **92/92 PASS**; shots 04-base/04-custom/04-open captured +
+  pixel-sampled; gallery updated. 01–03 HTML untouched. Nothing adopted yet.

@@ -11,7 +11,9 @@
 //   4. WCAG contrast on meaningful text (>=4.5 normal, >=3.0 large)
 //   5. leader star fill == --star (#ffd43b)
 //   6. behavior: composer expand/collapse + add (01), sheet open/close + add (02),
-//      leader toggle moves the star (01/02/03), template chips switch the summary (03)
+//      leader toggle moves the star (01/02/03), template chips switch the summary (03),
+//      04 consolidated: Classic/Custom templates + leader toggle + "+" card AFTER
+//      the roster + sheet mechanics (02's flow fused with 03's template card)
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -55,6 +57,9 @@ const CASES = [
   { file: "03-template-ready.html", hash: "", label: "03 classic" },
   { file: "03-template-ready.html", hash: "#penalty", label: "03 penalty" },
   { file: "03-template-ready.html", hash: "#custom", label: "03 custom" },
+  { file: "04-consolidated.html", hash: "", label: "04 base" },
+  { file: "04-consolidated.html", hash: "#custom", label: "04 custom" },
+  { file: "04-consolidated.html", hash: "#open", label: "04 open" },
 ];
 
 for (const c of CASES) {
@@ -256,6 +261,112 @@ const starOwner = (page) => page.evaluate(() => {
     check(`03 ${hash}: selects ${tpl} on load`, sel === tpl, String(sel));
     await page.close();
   }
+}
+
+// 04: consolidated — Classic default, Custom manual controls, "+" card at the
+// END of the roster, leader toggle inside Custom, sheet mechanics (02's flow).
+{
+  const page = await newPage("04-consolidated.html");
+  let s = await page.evaluate(() => ({
+    tplSel: document.querySelector(".tpl.sel")?.dataset.tpl,
+    summaryVisible: !document.getElementById("scoring-summary").hidden,
+    manualHidden: document.getElementById("scoring-manual").hidden,
+    chips: [...document.querySelectorAll("#sum-chips .mini-chip")].map((c) => c.textContent),
+  }));
+  check("04 base: Classic selected by default", s.tplSel === "classic", String(s.tplSel));
+  check("04 base: summary visible, manual controls hidden", s.summaryVisible && s.manualHidden);
+  check("04 base: summary chips = +1 +5 +10", s.chips.join(" ") === "+1 +5 +10", s.chips.join(" "));
+  check("04 base: star on Alice under Classic", (await starOwner(page)) === "Alice");
+
+  const order = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll(".prow")];
+    const add = document.getElementById("add-card");
+    const start = document.getElementById("start");
+    const last = rows[rows.length - 1];
+    return {
+      rowsBeforeAdd: rows.filter((r) => r.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).length,
+      startAfterAdd: !!(add.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING),
+      gap: Math.round(add.getBoundingClientRect().top - last.getBoundingClientRect().bottom),
+    };
+  });
+  check("04 base: '+' card positioned AFTER the last roster row", order.rowsBeforeAdd === 4, `roster rows before '+': ${order.rowsBeforeAdd}`);
+  check("04 base: '+' card before Start game", order.startAfterAdd);
+  check("04 base: ≥12px clear space above '+' card", order.gap >= 12, `gap ${order.gap}px`);
+
+  await page.click('.tpl[data-tpl="custom"]');
+  s = await page.evaluate(() => ({
+    summaryHidden: document.getElementById("scoring-summary").hidden,
+    manualVisible: !document.getElementById("scoring-manual").hidden,
+    segBtns: document.querySelectorAll("#leader-seg .seg-btn").length,
+    chips: document.querySelectorAll("#scoring-manual .chip").length,
+    hint: !!document.getElementById("leader-hint"),
+  }));
+  check("04 custom: manual controls revealed", s.summaryHidden && s.manualVisible && s.segBtns === 3 && s.chips === 3 && s.hint);
+  check("04 custom: star still on Alice (Highest)", (await starOwner(page)) === "Alice");
+  await page.click('.seg-btn[data-rule="low"]');
+  check("04 custom: 'Lowest' moves star to Dev", (await starOwner(page)) === "Dev");
+  await page.click('.seg-btn[data-rule="off"]');
+  check("04 custom: 'Off' removes star", (await starOwner(page)) === null);
+  await page.click('.seg-btn[data-rule="high"]');
+  check("04 custom: 'Highest' back to Alice", (await starOwner(page)) === "Alice");
+
+  const toggled = await page.evaluate(() => {
+    const chip = document.querySelector("#scoring-manual .chip");
+    const before = chip.classList.contains("sel");
+    chip.click();
+    const after = chip.classList.contains("sel");
+    chip.click();
+    return { before, after, restored: chip.classList.contains("sel") };
+  });
+  check("04 custom: quick-pick chips toggle", toggled.before && !toggled.after && toggled.restored);
+
+  await page.click('.tpl[data-tpl="classic"]');
+  s = await page.evaluate(() => ({
+    summaryVisible: !document.getElementById("scoring-summary").hidden,
+    manualHidden: document.getElementById("scoring-manual").hidden,
+  }));
+  check("04: switching back to Classic restores summary", s.summaryVisible && s.manualHidden);
+  await page.close();
+}
+
+// 04: #custom hash preselects Custom on load.
+{
+  const page = await newPage("04-consolidated.html", "#custom");
+  const sel = await page.evaluate(() => document.querySelector(".tpl.sel")?.dataset.tpl);
+  check("04 #custom: selects Custom on load", sel === "custom", String(sel));
+  const manualVisible = await page.evaluate(() => !document.getElementById("scoring-manual").hidden);
+  check("04 #custom: manual controls visible on load", manualVisible);
+  await page.close();
+}
+
+// 04: #open renders the sheet open over the scrim; add appends above the '+' card.
+{
+  const page = await newPage("04-consolidated.html", "#open");
+  const open = await page.evaluate(() => ({
+    open: document.getElementById("sheet").classList.contains("open"),
+    scrim: document.getElementById("scrim").classList.contains("show"),
+    selColor: document.querySelector(".swatch.sel")?.dataset.color,
+  }));
+  check("04 #open: sheet + scrim visible", open.open && open.scrim);
+  check("04 #open: default swatch = red (all 4 used)", open.selColor === "red", String(open.selColor));
+  await page.fill("#player-name", "Eli");
+  await page.click("#sheet-add");
+  await page.waitForTimeout(60);
+  const after = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll(".prow")];
+    const add = document.getElementById("add-card");
+    const last = rows[rows.length - 1];
+    return {
+      count: rows.length,
+      last: last.querySelector(".pname").textContent,
+      score: last.querySelector(".pscore").textContent,
+      sheetOpen: document.getElementById("sheet").classList.contains("open"),
+      addedBeforePlus: !!(last.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING),
+    };
+  });
+  check("04: Add appends player (score 0) + closes sheet", after.count === 5 && after.last === "Eli" && after.score === "0" && !after.sheetOpen, JSON.stringify(after));
+  check("04: new player still lands ABOVE the '+' card", after.addedBeforePlus);
+  await page.close();
 }
 
 await browser.close();
