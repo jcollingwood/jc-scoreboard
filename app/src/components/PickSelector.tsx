@@ -13,8 +13,6 @@ export interface PickSelectorProps {
   /** Candidate toggle buttons offered. Default [1,5,10]. Rendered set =
    * sorted union(candidates, value) — a selected value ALWAYS has a button. */
   candidates?: readonly number[];
-  /** Max selectable values. Default 4 (one row at the 390px viewport). */
-  maxValues?: number;
 }
 
 const DEFAULT_CANDIDATES: readonly number[] = [1, 5, 10];
@@ -28,7 +26,6 @@ export function PickSelector({
   value,
   onChange,
   candidates = DEFAULT_CANDIDATES,
-  maxValues = 4,
 }: PickSelectorProps) {
   const [addInput, setAddInput] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +35,6 @@ export function PickSelector({
     (a, b) => a - b,
   );
   const selectedSet = new Set(value);
-  const atCap = value.length >= maxValues;
 
   function toggle(candidate: number): void {
     if (selectedSet.has(candidate)) {
@@ -46,7 +42,6 @@ export function PickSelector({
       if (value.length <= 1) return;
       onChange(value.filter((v) => v !== candidate));
     } else {
-      if (atCap) return;
       onChange([...value, candidate]);
     }
     setError(null);
@@ -61,7 +56,6 @@ export function PickSelector({
     }
     setAddInput("");
     if (selectedSet.has(parsed.value)) return; // valid duplicate → silent no-op
-    if (atCap) return; // Add is disabled at the cap; guard the Enter-key path
     onChange([...value, parsed.value]);
     setError(null);
   }
@@ -72,10 +66,10 @@ export function PickSelector({
       <div className="pick-grid">
         {rendered.map((candidate) => {
           const selected = selectedSet.has(candidate);
-          // Invariants enforced by disabling: the last remaining selection is
-          // untoggleable; unselected buttons are disabled at the cap.
-          const disabled =
-            (selected && value.length <= 1) || (!selected && atCap);
+          // Invariant enforced by disabling: the last remaining selection is
+          // untoggleable (never-empty). There is no selection cap — the
+          // approved game-config design (04) lets chips wrap freely.
+          const disabled = selected && value.length <= 1;
           return (
             <button
               key={candidate}
@@ -111,7 +105,6 @@ export function PickSelector({
         <button
           data-testid="pick-add-button"
           className="primary"
-          disabled={atCap}
           onClick={addCustom}
         >
           Add

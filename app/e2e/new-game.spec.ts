@@ -2,6 +2,8 @@
 // legacy unstarted rows. See docs/features/game-setup-and-settings/PLAN.md §1.
 import { expect, test, type Page } from "@playwright/test";
 
+import { addPlayerViaSheet } from "./helpers";
+
 /** Read the raw games + players rows straight from IndexedDB so the spec can
  * prove atomic creation (one started row with quick_picks + full roster). */
 async function readRawGamesAndPlayers(page: Page) {
@@ -51,25 +53,33 @@ async function seedLegacyUnstartedGame(page: Page, name: string): Promise<void> 
 }
 
 test.describe("new game", () => {
-  test("form shows Name → Quick picks → Players → Start and the route survives reload", async ({
+  test("form shows Name → Game type → Scoring → Players → Start and the route survives reload", async ({
     page,
   }) => {
     await page.goto("/");
     await page.getByTestId("new-game-button").click();
     expect(page.url()).toContain("#/new");
 
-    // Sections in order top-to-bottom.
+    // One player first so the roster has a measurable box (the empty roster
+    // is just the "+" card — no placeholder, game-config).
+    await addPlayerViaSheet(page, "Alice");
+
+    // Sections in order top-to-bottom (game-config layout).
     const y = async (testid: string) => {
       const box = (await page.getByTestId(testid).boundingBox())!;
       return box.y;
     };
     const nameY = await y("new-game-name-input");
+    const typeY = await y("game-type-card");
     const picksY = await y("new-game-picks-card");
     const playersY = await y("player-list");
+    const addY = await y("add-player-card");
     const startY = await y("start-game-button");
-    expect(nameY).toBeLessThan(picksY);
+    expect(nameY).toBeLessThan(typeY);
+    expect(typeY).toBeLessThan(picksY);
     expect(picksY).toBeLessThan(playersY);
-    expect(playersY).toBeLessThan(startY);
+    expect(playersY).toBeLessThan(addY);
+    expect(addY).toBeLessThan(startY);
 
     // Hash route survives reload (drafts are ephemeral — the form is blank again).
     await page.reload();
@@ -89,9 +99,8 @@ test.describe("new game", () => {
     await page.getByTestId("new-game-name-input").fill("Darts Night");
     await expect(start).toBeDisabled();
 
-    // A player completes the guard.
-    await page.getByTestId("player-name-input").fill("Alice");
-    await page.getByTestId("add-player-button").click();
+    // A player completes the guard (added through the sheet).
+    await addPlayerViaSheet(page, "Alice");
     await expect(page.getByTestId("player-item-Alice")).toBeVisible();
     await expect(start).toBeEnabled();
   });
@@ -102,8 +111,7 @@ test.describe("new game", () => {
     await page.goto("/#/new");
     await page.getByTestId("new-game-name-input").fill("Atomic Start");
     for (const name of ["Alice", "Bob"]) {
-      await page.getByTestId("player-name-input").fill(name);
-      await page.getByTestId("add-player-button").click();
+      await addPlayerViaSheet(page, name);
     }
     await page.getByTestId("start-game-button").click();
 
@@ -116,8 +124,9 @@ test.describe("new game", () => {
     expect(games.filter((g) => g.name === "Atomic Start")).toHaveLength(1);
     const row = games.find((g) => g.id === gameId)!;
     expect(row.started).toBe(true);
-    // Untouched draft = app-level default.
+    // Untouched draft = app-level default; Classic stores leader_rule "high".
     expect(row.quick_picks).toEqual([1, 5, 10]);
+    expect(row.leader_rule).toBe("high");
     // Sorted: the players table is keyed by random UUID, so raw getAll()
     // order is non-deterministic.
     expect(

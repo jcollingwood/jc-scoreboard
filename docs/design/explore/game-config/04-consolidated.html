@@ -1,0 +1,569 @@
+<!-- game-config exploration — variant 04 "consolidated": fuses 02's sheet
+     add-player flow (with the "+" trigger moved to the END of the player
+     roster) with 03's template card (Classic + Custom only) per the
+     2026-12-15 feedback in notes.md. All config on ONE page: Name → Game type
+     (segmented Classic/Custom pills) → Scoring (Classic = read-only summary;
+     Custom = manual quick-picks (+ custom-value add-row) + Leader control) → Players roster → "+" card
+     → Start game. 01–03 are frozen references; 04 is the current candidate.
+     Review hooks: #open renders the sheet open on load; #custom preselects
+     Custom (screenshot hooks). -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 — Consolidated: sheet flow + template card</title>
+<style>
+  /* Tokens: DESIGN.md v1.3 "Crayon Box" (canonical values copied verbatim).
+     PROPOSED (see notes.md): label→input gap 12px; dashed "+" card; segmented
+     control; swatch size / selected state (ink ring + check); template pills
+     + read-only scoring summary (from 03). */
+  :root {
+    --color-bg: #eef6fc;
+    --color-surface: #ffffff;
+    --color-text: #2b3138;
+    --color-text-muted: #5c6672;
+    --color-accent: #1864ab;
+    --color-danger: #e03131;
+    --color-success: #2b8a3e;
+    --color-border: #2b3138;
+    --star: #ffd43b;
+
+    --crayon-red: #e03131;
+    --crayon-blue: #1971c2;
+    --crayon-green: #2f7a33;
+    --crayon-purple: #9c36b5;
+
+    --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-display: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --text-xs: 11px; --text-sm: 13px; --text-md: 15px; --text-lg: 18px;
+    --text-xl: 24px; --text-2xl: 32px; --text-3xl: 42px;
+    --weight-regular: 400; --weight-bold: 700; --weight-display: 800;
+
+    --space-1: 4px; --space-2: 8px; --space-3: 12px;
+    --space-4: 16px; --space-5: 24px; --space-6: 32px;
+    --radius-sm: 10px 14px 11px 15px / 14px 10px 15px 11px;
+    --radius-md: 16px 20px 17px 21px / 20px 16px 21px 17px;
+    --radius-lg: 20px 26px 22px 27px / 26px 20px 27px 22px;
+    --tap-target: 48px;
+
+    --shadow-1: 3px 4px 0 rgba(43, 49, 56, 0.85);
+    --motion-fast: 120ms; --motion-base: 240ms;
+    --ease-standard: cubic-bezier(0.34, 1.4, 0.64, 1);
+    --scrim: rgba(43, 49, 56, 0.35);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; max-width: 100%; overflow-x: hidden; }
+  body {
+    min-height: 100vh;
+    font: var(--weight-regular) var(--text-md)/1.45 var(--font-body);
+    color: var(--color-text);
+    background:
+      repeating-linear-gradient(to bottom, transparent 0 27px, rgba(28,126,214,.10) 27px 28px),
+      var(--color-bg);
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+
+  .screen { padding: var(--space-3) var(--space-4) var(--space-5); }
+
+  .back {
+    min-height: var(--tap-target); padding: 0 var(--space-2); margin-bottom: var(--space-1);
+    border: none; background: none; box-shadow: none;
+    color: var(--color-text-muted); font-size: var(--text-md); font-weight: var(--weight-bold);
+  }
+  h1 {
+    font: var(--weight-display) var(--text-2xl)/1.15 var(--font-display);
+    letter-spacing: -0.01em; margin: var(--space-1) 0 var(--space-3);
+  }
+  h2 {
+    font: var(--weight-bold) var(--text-xl)/1.2 var(--font-display);
+    margin: var(--space-4) 0 var(--space-2);
+  }
+
+  .card {
+    position: relative;
+    background: var(--color-surface);
+    border: 2.5px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-1);
+    padding: var(--space-3);
+    margin-bottom: var(--space-3);
+  }
+  section.card:nth-of-type(odd)  { transform: rotate(-0.5deg); }
+  section.card:nth-of-type(even) { transform: rotate(0.5deg); }
+
+  .field-label {
+    display: block;
+    font: var(--weight-bold) var(--text-md)/1.2 var(--font-display);
+    margin: 0 0 var(--space-3);
+  }
+  .sublabel {
+    display: block;
+    font: var(--weight-bold) var(--text-sm)/1.2 var(--font-display);
+    color: var(--color-text-muted);
+    margin: var(--space-3) 0 var(--space-2);
+  }
+  .input {
+    display: block; width: 100%;
+    min-height: var(--tap-target); padding: 0 var(--space-3);
+    font: var(--weight-regular) var(--text-md)/1.45 var(--font-body);
+    color: var(--color-text); background: var(--color-surface);
+    border: 2px solid var(--color-border); border-radius: var(--radius-sm);
+  }
+  .input::placeholder { color: var(--color-text-muted); }
+
+  .btn {
+    min-height: var(--tap-target); min-width: var(--tap-target);
+    padding: 0 var(--space-4);
+    font: var(--weight-bold) var(--text-md)/1 var(--font-display);
+    background: var(--color-surface); color: var(--color-text);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1);
+    transition: transform var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
+  }
+  .btn:active { transform: translate(1px, 2px); box-shadow: 1px 1px 0 rgba(43,49,56,.85); }
+  .btn.primary { background: var(--color-accent); color: #fff; }
+  .btn.ghost {
+    background: none; box-shadow: none; border-style: dashed;
+    border-color: var(--color-text-muted); color: var(--color-text-muted);
+  }
+  .btn.ghost:active { transform: none; }
+  .btn.block { display: block; width: 100%; margin-top: var(--space-4); }
+
+  .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  .chip {
+    min-height: var(--tap-target); min-width: var(--tap-target); padding: 0 var(--space-3);
+    font: var(--weight-display) var(--text-lg)/1 var(--font-display);
+    border: 2.5px dashed var(--color-text-muted); border-radius: var(--radius-md);
+    background: none; color: var(--color-text-muted); box-shadow: none;
+  }
+  .chip.sel {
+    border-style: solid; border-color: var(--color-border);
+    background: var(--color-accent); color: #fff; box-shadow: var(--shadow-1);
+  }
+  /* Negative quick-picks (e.g. -5): danger fill — danger already reads as
+     decrement in DESIGN.md's color table (game-setup-and-settings PLAN §2). */
+  .chip.neg { border-color: var(--color-danger); color: var(--color-danger); }
+  .chip.neg.sel { background: var(--color-danger); border-color: var(--color-danger); color: #fff; }
+
+  .addrow { display: flex; gap: var(--space-2); margin-top: var(--space-3); }
+  .addrow .input { flex: 1 1 auto; }
+  .pick-cue { margin: var(--space-2) 0 0; font: var(--weight-bold) var(--text-sm)/1.3 var(--font-body); color: var(--color-danger); }
+
+  .seg { display: flex; gap: var(--space-2); }
+  .seg-btn {
+    flex: 1; min-height: var(--tap-target); padding: 0 var(--space-2);
+    font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
+    background: var(--color-surface); color: var(--color-text);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+  }
+  .seg-btn.sel { background: var(--color-accent); color: #fff; }
+  .hint { margin: var(--space-2) 0 0; font-size: var(--text-sm); color: var(--color-text-muted); }
+
+  /* PROPOSED (from 03) — template pills (Game type) + read-only summary. */
+  .tpl-row { display: flex; gap: var(--space-2); }
+  .tpl {
+    flex: 1; min-height: var(--tap-target); padding: 0 var(--space-2);
+    font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
+    background: var(--color-surface); color: var(--color-text);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+  }
+  .tpl.sel { background: var(--color-accent); color: #fff; }
+  .sumrow {
+    display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+    min-height: 40px;
+  }
+  .sumrow + .sumrow { border-top: 2px dashed rgba(92,102,114,.35); }
+  .sum-k { font: var(--weight-bold) var(--text-sm)/1 var(--font-display); color: var(--color-text-muted); }
+  .sum-v { display: inline-flex; align-items: center; gap: var(--space-1); font: var(--weight-bold) var(--text-md)/1 var(--font-display); }
+  .mini-chip {
+    display: inline-grid; place-items: center; min-width: 40px; min-height: 32px; padding: 0 var(--space-2);
+    font: var(--weight-display) var(--text-sm)/1 var(--font-display);
+    border: 2px solid var(--color-border); border-radius: var(--radius-sm);
+  }
+  .mini-chip.pos { background: var(--color-accent); color: #fff; }
+  .sum-star { flex: none; }
+  .sum-star path { fill: var(--star); }
+
+  /* PROPOSED — dashed "+" button card (opens the sheet). In 04 it sits at the
+     END of the roster, so it keeps ≥12px clear space above it. */
+  .addcard {
+    padding: 0; background: none; box-shadow: none;
+    border: 2.5px dashed var(--color-text-muted);
+    margin-top: var(--space-4);
+  }
+  .add-prompt {
+    display: flex; align-items: center; justify-content: center; gap: var(--space-2);
+    width: 100%; min-height: 56px; padding: var(--space-2);
+    background: none; border: none; box-shadow: none;
+    font: var(--weight-bold) var(--text-md)/1 var(--font-display);
+    color: var(--color-text-muted);
+  }
+  .plus {
+    display: grid; place-items: center; width: 28px; height: 28px;
+    font: var(--weight-display) var(--text-xl)/1 var(--font-display);
+    color: var(--color-accent);
+  }
+
+  /* ---------- Bottom sheet (adjustment-card mechanics, D-18) ---------- */
+  .scrim {
+    position: fixed; inset: 0; z-index: 1; background: var(--scrim);
+    opacity: 0; pointer-events: none; transition: opacity var(--motion-base) ease;
+  }
+  .scrim.show { opacity: 1; pointer-events: auto; }
+  .sheet {
+    position: fixed; z-index: 2;
+    left: var(--space-3); right: var(--space-3); bottom: 10px;
+    background: var(--color-surface); border: 2.5px solid var(--color-border);
+    border-radius: var(--radius-lg); box-shadow: var(--shadow-1);
+    padding: var(--space-4);
+    transform: translateY(calc(100% + 24px));
+    transition: transform var(--motion-base) var(--ease-standard);
+  }
+  .sheet.open { transform: translateY(0); }
+  .sheet-title {
+    font: var(--weight-display) var(--text-xl)/1.2 var(--font-display);
+    margin: 0 0 var(--space-3);
+  }
+  .swatches { display: flex; gap: var(--space-3); margin-bottom: var(--space-3); }
+  .swatch {
+    position: relative; width: var(--tap-target); height: var(--tap-target); flex: none;
+    display: grid; place-items: center; padding: 0;
+    border: 2.5px solid var(--color-border);
+    border-radius: 47% 53% 45% 55% / 52% 46% 54% 48%;
+    box-shadow: 2px 3px 0 rgba(43,49,56,.5);
+  }
+  .swatch .check { display: none; color: #fff; font-size: var(--text-lg); font-weight: var(--weight-display); }
+  .swatch.sel { outline: 2.5px solid var(--color-border); outline-offset: 2.5px; }
+  .swatch.sel .check { display: block; }
+  .swatch.c-red { background: var(--crayon-red); }
+  .swatch.c-blue { background: var(--crayon-blue); }
+  .swatch.c-green { background: var(--crayon-green); }
+  .swatch.c-purple { background: var(--crayon-purple); }
+  .sheet-actions { display: flex; gap: var(--space-2); margin-top: var(--space-3); }
+  .sheet-actions .btn { flex: 1; }
+
+  .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+  .prow {
+    display: flex; align-items: center; gap: var(--space-2);
+    min-height: 56px; padding: var(--space-1) var(--space-2);
+    background: var(--color-surface);
+    border: 2px solid var(--color-border); border-radius: var(--radius-md);
+  }
+  .avatar-wrap { position: relative; flex: none; }
+  .avatar {
+    width: 44px; height: 44px; display: grid; place-items: center;
+    border: 2px solid var(--color-border);
+    border-radius: 47% 53% 45% 55% / 52% 46% 54% 48%;
+    font: var(--weight-display) var(--text-md)/1 var(--font-display); color: #fff;
+    transform: rotate(-4deg);
+  }
+  .c-red .avatar { background: var(--crayon-red); }
+  .c-blue .avatar { background: var(--crayon-blue); }
+  .c-green .avatar { background: var(--crayon-green); }
+  .c-purple .avatar { background: var(--crayon-purple); }
+  .star-badge {
+    position: absolute; top: -8px; right: -8px; transform: rotate(12deg);
+    filter: drop-shadow(1px 1.5px 0 rgba(43,49,56,.35));
+  }
+  .star-badge path { fill: var(--star); }
+  .pname {
+    flex: 1; min-width: 0;
+    font: var(--weight-bold) var(--text-lg)/1.2 var(--font-display);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .pscore {
+    flex: none; font: var(--weight-display) var(--text-lg)/1 var(--font-display);
+    font-variant-numeric: tabular-nums; color: var(--color-text-muted);
+  }
+  .pact { display: flex; gap: var(--space-1); flex: none; }
+  .qbtn {
+    min-height: var(--tap-target); padding: 0 var(--space-2);
+    font: var(--weight-bold) var(--text-xs)/1 var(--font-display);
+    background: none; border: 2px solid var(--color-text-muted);
+    border-radius: var(--radius-sm); color: var(--color-text-muted);
+  }
+  .qbtn:active { transform: translate(1px,1px); }
+</style>
+</head>
+<body>
+<main class="screen">
+  <button class="back" aria-label="Back to games">← Games</button>
+  <h1>New game</h1>
+
+  <section class="card" aria-label="Game name">
+    <label class="field-label" for="game-name">Name</label>
+    <input class="input" id="game-name" type="text" placeholder="Game name" value="Game Night">
+  </section>
+
+  <section class="card" aria-label="Game type">
+    <span class="field-label">Game type</span>
+    <div class="tpl-row" role="group" aria-label="Game type" id="tpl-row">
+      <button class="tpl sel" data-tpl="classic" aria-pressed="true">Classic</button>
+      <button class="tpl" data-tpl="custom" aria-pressed="false">Custom</button>
+    </div>
+  </section>
+
+  <section class="card" aria-label="Scoring">
+    <span class="field-label">Scoring</span>
+
+    <div id="scoring-summary">
+      <div class="sumrow">
+        <span class="sum-k">Chips</span>
+        <span class="sum-v" id="sum-chips">
+          <span class="mini-chip pos">+1</span>
+          <span class="mini-chip pos">+5</span>
+          <span class="mini-chip pos">+10</span>
+        </span>
+      </div>
+      <div class="sumrow">
+        <span class="sum-k">Leader</span>
+        <span class="sum-v">Highest score
+          <svg class="sum-star" width="18" height="18" viewBox="0 0 24 24" role="img" aria-label="Leader star">
+            <path d="M12 2.5 L14.6 8.6 L21.5 9.2 L16.3 13.7 L18 20.4 L12 16.8 L6 20.4 L7.7 13.7 L2.5 9.2 L9.4 8.6 Z"
+                  stroke="#2b3138" stroke-width="1.6" stroke-linejoin="round"/>
+          </svg>
+        </span>
+      </div>
+    </div>
+
+    <div id="scoring-manual" hidden>
+      <span class="sublabel" style="margin-top:0">Quick picks</span>
+      <div class="chips" id="pick-chips" role="group" aria-label="Quick picks">
+        <button class="chip sel" data-value="1" aria-pressed="true">+1</button>
+        <button class="chip sel" data-value="5" aria-pressed="true">+5</button>
+        <button class="chip sel" data-value="10" aria-pressed="true">+10</button>
+      </div>
+      <div class="addrow">
+        <input class="input" id="pick-input" type="text" placeholder="e.g. -5 or 20" aria-label="Custom quick pick" autocomplete="off">
+        <button class="btn primary" id="pick-add">Add</button>
+      </div>
+      <p class="pick-cue" id="pick-cue" role="alert" hidden></p>
+      <span class="sublabel">Leader</span>
+      <div class="seg" role="group" aria-label="Leader rule" id="leader-seg">
+        <button class="seg-btn sel" data-rule="high" aria-pressed="true">Highest</button>
+        <button class="seg-btn" data-rule="low" aria-pressed="false">Lowest</button>
+        <button class="seg-btn" data-rule="off" aria-pressed="false">Off</button>
+      </div>
+      <p class="hint" id="leader-hint">Star badge marks the top scorer.</p>
+    </div>
+  </section>
+
+  <h2>Players</h2>
+  <ul class="list" id="player-list" aria-label="Players"></ul>
+
+  <section class="card addcard" id="add-card" aria-label="Add a player">
+    <button class="add-prompt" id="add-prompt" aria-haspopup="dialog">
+      <span class="plus" aria-hidden="true">+</span> Add player
+    </button>
+  </section>
+
+  <button class="btn primary block" id="start">Start game</button>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Add player">
+  <h2 class="sheet-title">Add player</h2>
+  <span class="field-label">Pick a crayon</span>
+  <div class="swatches" id="swatches" role="group" aria-label="Crayon color"></div>
+  <input class="input" id="player-name" type="text" placeholder="Player name" aria-label="Player name">
+  <div class="sheet-actions">
+    <button class="btn primary" id="sheet-add">Add</button>
+    <button class="btn ghost" id="sheet-cancel">Cancel</button>
+  </div>
+</section>
+
+<script>
+  const CRAYONS = ["red", "blue", "green", "purple"];
+  const HINTS = {
+    high: "Star badge marks the top scorer.",
+    low: "Star badge marks the bottom scorer.",
+    off: "No leader mark shown.",
+  };
+  const PLAYERS = [
+    { name: "Alice", score: 51, color: "red" },
+    { name: "Bob", score: 37, color: "blue" },
+    { name: "Cara", score: 42, color: "green" },
+    { name: "Dev", score: 18, color: "purple" },
+  ];
+  let template = "classic"; // classic | custom
+  let leaderRule = "high";  // only drives the star while template === custom
+  let selectedColor = null;
+
+  const listEl = document.getElementById("player-list");
+  const hintEl = document.getElementById("leader-hint");
+  const segEl = document.getElementById("leader-seg");
+  const tplRow = document.getElementById("tpl-row");
+  const summary = document.getElementById("scoring-summary");
+  const manual = document.getElementById("scoring-manual");
+  const sheet = document.getElementById("sheet");
+  const scrim = document.getElementById("scrim");
+  const swatchesEl = document.getElementById("swatches");
+  const nameInput = document.getElementById("player-name");
+
+  const effectiveRule = () => (template === "custom" ? leaderRule : "high");
+
+  function leaderIndex() {
+    const rule = effectiveRule();
+    if (rule === "off" || PLAYERS.length === 0) return -1;
+    let best = 0;
+    PLAYERS.forEach((p, i) => {
+      if (rule === "high" && p.score > PLAYERS[best].score) best = i;
+      if (rule === "low" && p.score < PLAYERS[best].score) best = i;
+    });
+    return best;
+  }
+
+  const STAR =
+    '<svg class="star-badge" width="20" height="20" viewBox="0 0 24 24" role="img" aria-label="Leading">' +
+    '<path d="M12 2.5 L14.6 8.6 L21.5 9.2 L16.3 13.7 L18 20.4 L12 16.8 L6 20.4 L7.7 13.7 L2.5 9.2 L9.4 8.6 Z" ' +
+    'stroke="#2b3138" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+
+  function renderPlayers() {
+    const lead = leaderIndex();
+    listEl.innerHTML = "";
+    // Empty roster: no placeholder — just the "+" card at the end of the list.
+    PLAYERS.forEach((p, i) => {
+      const li = document.createElement("li");
+      li.className = "prow c-" + p.color;
+      li.innerHTML =
+        '<span class="avatar-wrap">' +
+          '<span class="avatar" aria-hidden="true">' + p.name[0] + "</span>" +
+          (i === lead ? STAR : "") +
+        "</span>" +
+        '<span class="pname">' + p.name + "</span>" +
+        '<span class="pscore">' + p.score + "</span>" +
+        '<span class="pact">' +
+          '<button class="qbtn" aria-label="Rename ' + p.name + '">Rename</button>' +
+          '<button class="qbtn" aria-label="Remove ' + p.name + '">Remove</button>' +
+        "</span>";
+      listEl.appendChild(li);
+    });
+  }
+
+  function firstUnused() {
+    const used = new Set(PLAYERS.map((p) => p.color));
+    return CRAYONS.find((c) => !used.has(c)) || CRAYONS[0];
+  }
+
+  function renderSwatches() {
+    swatchesEl.innerHTML = "";
+    CRAYONS.forEach((c) => {
+      const b = document.createElement("button");
+      b.className = "swatch c-" + c + (c === selectedColor ? " sel" : "");
+      b.dataset.color = c;
+      b.setAttribute("aria-label", c);
+      b.setAttribute("aria-pressed", c === selectedColor ? "true" : "false");
+      b.innerHTML = '<span class="check" aria-hidden="true">✓</span>';
+      b.addEventListener("click", () => { selectedColor = c; renderSwatches(); });
+      swatchesEl.appendChild(b);
+    });
+  }
+
+  function openSheet() {
+    selectedColor = firstUnused();
+    renderSwatches();
+    nameInput.value = "";
+    sheet.classList.add("open");
+    scrim.classList.add("show");
+    setTimeout(() => nameInput.focus(), 60);
+  }
+  function closeSheet() {
+    sheet.classList.remove("open");
+    scrim.classList.remove("show");
+  }
+
+  document.getElementById("add-prompt").addEventListener("click", openSheet);
+  document.getElementById("sheet-cancel").addEventListener("click", closeSheet);
+  scrim.addEventListener("click", closeSheet);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
+  document.getElementById("sheet-add").addEventListener("click", () => {
+    const name = nameInput.value.trim();
+    if (!name) { nameInput.focus(); return; }
+    PLAYERS.push({ name, score: 0, color: selectedColor || firstUnused() });
+    renderPlayers();
+    closeSheet();
+  });
+
+  segEl.addEventListener("click", (e) => {
+    const btn = e.target.closest(".seg-btn");
+    if (!btn) return;
+    leaderRule = btn.dataset.rule;
+    segEl.querySelectorAll(".seg-btn").forEach((b) => {
+      const on = b === btn;
+      b.classList.toggle("sel", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    hintEl.textContent = HINTS[leaderRule];
+    renderPlayers();
+  });
+
+  function renderScoring() {
+    tplRow.querySelectorAll(".tpl").forEach((b) => {
+      const on = b.dataset.tpl === template;
+      b.classList.toggle("sel", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    summary.hidden = template === "custom";
+    manual.hidden = template !== "custom";
+    renderPlayers();
+  }
+
+  tplRow.addEventListener("click", (e) => {
+    const btn = e.target.closest(".tpl");
+    if (!btn) return;
+    template = btn.dataset.tpl;
+    renderScoring();
+  });
+
+  // Custom-state quick-pick chips are toggleable (visual state only);
+  // delegated so dynamically added chips toggle too.
+  const pickChips = document.getElementById("pick-chips");
+  pickChips.addEventListener("click", (e) => {
+    const chip = e.target.closest(".chip");
+    if (!chip) return;
+    const on = chip.classList.toggle("sel");
+    chip.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+
+  // Add-row: one custom value, per the app's parsePickValue contract —
+  // optional +/-, digits only, non-zero integer, |value| <= 999.
+  const pickInput = document.getElementById("pick-input");
+  const pickCue = document.getElementById("pick-cue");
+  function parsePickValue(raw) {
+    const t = raw.trim();
+    if (!/^[+-]?\d+$/.test(t)) return null;
+    const v = parseInt(t, 10);
+    return v === 0 || Math.abs(v) > 999 ? null : v;
+  }
+  function addPick() {
+    const v = parsePickValue(pickInput.value);
+    if (v === null) {
+      pickCue.textContent = "Use a non-zero whole number like -5 or 20 (max 999).";
+      pickCue.hidden = false;
+      return;
+    }
+    pickCue.hidden = true;
+    const dup = [...pickChips.querySelectorAll(".chip")].some((c) => Number(c.dataset.value) === v);
+    if (!dup) {
+      const chip = document.createElement("button");
+      chip.className = "chip sel" + (v < 0 ? " neg" : "");
+      chip.dataset.value = String(v);
+      chip.setAttribute("aria-pressed", "true");
+      chip.textContent = (v > 0 ? "+" : "") + v;
+      pickChips.appendChild(chip);
+    }
+    pickInput.value = "";
+  }
+  document.getElementById("pick-add").addEventListener("click", addPick);
+  pickInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addPick(); } });
+  pickInput.addEventListener("input", () => { pickCue.hidden = true; });
+
+  const hash = location.hash.slice(1);
+  if (hash === "custom") template = "custom";
+  renderScoring();
+  if (hash === "open") openSheet(); // screenshot hook
+</script>
+</body>
+</html>
