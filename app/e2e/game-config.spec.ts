@@ -286,6 +286,51 @@ test.describe("game-config: quick-pick add-row on #/new", () => {
     await expect(neg).toHaveAttribute("aria-pressed", "true");
     await expect(neg).toHaveClass(/danger-filled/);
   });
+
+  test("re-adding an unchecked option keeps the Add button enabled (no cap)", async ({
+    page,
+  }) => {
+    await page.goto("/#/new");
+    await page.getByTestId("game-type-custom").click();
+
+    const input = page.getByTestId("pick-add-input");
+    const add = page.getByTestId("pick-add-button");
+
+    // Defaults [1, 5, 10] are selected; add a 4th value.
+    await input.fill("20");
+    await add.click();
+    await expect(page.getByTestId("pick-toggle-20")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    // Uncheck +5 → 3 picks.
+    await page.getByTestId("pick-toggle-5").click();
+    await expect(page.getByTestId("pick-toggle-5")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+
+    // Re-add 5 through the free-form input: it re-selects, and the Add
+    // button stays enabled (regression: the old 4-pick cap silently
+    // disabled Add after re-adding — the approved 04 design has no cap).
+    await input.fill("5");
+    await add.click();
+    await expect(page.getByTestId("pick-toggle-5")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(add).toBeEnabled();
+
+    // No cap: a 5th pick works too.
+    await input.fill("30");
+    await add.click();
+    await expect(page.getByTestId("pick-toggle-30")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(add).toBeEnabled();
+  });
 });
 
 test.describe("game-config: add-player sheet", () => {
