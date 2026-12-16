@@ -65,7 +65,9 @@ Game type (segmented Classic/Custom pills) → Scoring → Players roster → "+
 card → Start game. The Scoring card has two states: **Classic** (default) =
 read-only summary copied from 03 (mini-chips +1 +5 +10 · "Leader: highest
 score" + star glyph); **Custom** = manual controls (toggleable quick-pick
-chips + Highest/Lowest/Off segmented control + hint). Under Classic the star
+chips + a custom-value **add-row** ("e.g. -5 or 20"; validated per the app's
+`parsePickValue` contract, negative chips danger-filled) + Highest/Lowest/Off
+segmented control + hint). Under Classic the star
 sits on Alice regardless of the (unseen) leader control; in Custom the leader
 rule drives the star as usual. Sheet mechanics are 02's unchanged (swatch
 defaults to first unused color, reverse-motion close, added players append
@@ -90,7 +92,10 @@ scaffolding? Hooks: `#custom`, `#open`.
 - All interactive targets ≥48px; ≥12px gap below shadowed elements; alternating
   ±0.5° card rotations where cards stack.
 
-## Proposed values (NOT yet in DESIGN.md — proposals only)
+## Proposed values (ADOPTED — now in DESIGN.md v1.4 / D-21)
+
+_Kept as the historical proposal record; all five rows landed in DESIGN.md
+v1.4 component conventions on 2026-12-16._
 
 | Proposal | Value | Current state | Used by |
 |---|---|---|---|
@@ -112,13 +117,16 @@ scaffolding? Hooks: `#custom`, `#open`.
 ## Verification
 
 `check-layout.mjs` (resolves playwright from `app/node_modules`; run
-`node docs/design/explore/game-config/check-layout.mjs`): **92/92 PASS** across
+`node docs/design/explore/game-config/check-layout.mjs`): **99/99 PASS** across
 all 10 states (01–03 as before + 04 base/`#custom`/`#open`) — no horizontal
 overflow, every interactive target ≥48px, no clipped text, WCAG contrast
 passes on meaningful text, star fill == `--star`, and the behaviors (composer
 expand/collapse/add, sheet open/close/add, leader toggle moving the star,
 template chips switching the summary, hash states, plus 04's "+"-card-after-
-roster DOM order + ≥12px gap, template switch, chip toggles, and sheet add).
+roster DOM order + ≥12px gap, template switch, chip toggles, sheet add, and
+04's custom-value add-row: ≥48px targets, invalid/"0" → cue + no chip,
+"-5" → selected danger chip, duplicate → silent no-op, "20" → accent chip,
+added chip toggles).
 A pixel-coverage pass confirmed the expected colors render in each PNG
 (incl. 04: template-pill fills + the scrim blend sampled in the shots).
 **Visual/aesthetic self-review not possible this session (model has no image
@@ -178,3 +186,17 @@ the gallery renders.
   made toggleable; empty roster shows just the "+" card. check-layout.mjs
   extended to **92/92 PASS**; shots 04-base/04-custom/04-open captured +
   pixel-sampled; gallery updated. 01–03 HTML untouched. Nothing adopted yet.
+- 2026-12-15 — feedback: 04 "looks good"; one fix requested — **restore the
+  custom-value add-row** ("e.g. -5 or 20") in Custom mode, so Custom can add
+  chip values like −5 or 20, not just toggle +1/+5/+10. (Accepted as-is:
+  the leader toggle stays Custom-only.) → Added the add-row to 04's Custom
+  state: validated per the app's `parsePickValue` contract (optional +/-,
+  digits only, non-zero, |v| ≤ 999), inline danger cue on invalid input,
+  negative chips render danger-filled (per the scoring contract in
+  game-setup-and-settings PLAN §2). check-layout.mjs extended accordingly.
+- 2026-12-16 — **04 approved and ADOPTED** (D-21): DESIGN.md updated to v1.4
+  (all five proposed values became component conventions); feature folder
+  created at `docs/features/game-config/` with the canonical prototype
+  (`design/04-consolidated.html` + ADOPTED header), PLAN.md, TASKS.md.
+  01–03 stay frozen here as exploration references; this folder is the
+  exploration record. Implementation is a separate feature-workflow task.

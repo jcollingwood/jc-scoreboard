@@ -147,6 +147,31 @@ read as "no padding" once the shadow overlaps them.
   below the chip row (sticker-shadow rule).
 - **Crayon color assignment:** per player, stable for the game's lifetime
   (e.g. assigned at setup); decorative only, per the Color table.
+- **Card label → input gap:** field labels sit ABOVE their input with a
+  ≥ 12px (`--space-3`) gap — never flush against the field (D-21).
+- **Dashed add card:** the "add to list" affordance is a full-width dashed
+  card — 2.5px dashed `--color-text-muted` border, no fill, no shadow,
+  ≥ 56px, muted label + accent plus glyph — and it sits at the END of the
+  list it adds to (D-21).
+- **Segmented control:** a row of wobbly pills (`--radius-md`, gap
+  `--space-2`), each ≥ `--tap-target`, `flex: 1`; selected =
+  `--color-accent` fill + white text, unselected = `--color-surface` +
+  2.5px solid `--color-border`. Flat — no sticker shadow (it reads as one
+  control, so the clear-space rule does not apply); an optional muted hint
+  line (`--text-sm`) sits below it (D-21).
+- **Color swatch picker:** `--tap-target` blob swatches (wobbly avatar
+  radius) from the crayon palette, 2.5px solid `--color-border`; selected =
+  2.5px ink outline ring (offset 2.5px) + white ✓ — selection is never
+  conveyed by color alone; default selection = first unused color (D-21).
+- **Quick-pick chips:** toggle pills ≥ `--tap-target`; unselected = 2.5px
+  dashed `--color-text-muted` ghost (no fill, no shadow); selected = solid
+  `--color-border` + `--color-accent` fill + white text + `--shadow-1`;
+  negative values fill `--color-danger` instead. Custom values come from an
+  input + Add row validated by `parsePickValue` (non-zero whole number,
+  |v| ≤ 999); duplicates are silent no-ops (D-16, D-21).
+- **Read-only mini chips:** compact non-tappable value chips for summaries
+  — min 40×32px, 2px `--color-border`, `--radius-sm`, display-font
+  `--text-sm`; positive = `--color-accent` fill + white text (D-21).
 
 ## Iconography
 
@@ -157,6 +182,11 @@ hand-drawn leader star (inline SVG, `--star` fill, `1.6` stroke
 
 ## Change log
 
+- 2026-12-16 — v1.4 (D-21): `game-config` exploration adopted — New Game
+  page conventions: card label → input gap ≥ 12px, dashed "+" add card at
+  the end of the roster, flat segmented control, color swatch picker (ink
+  ring + ✓, first-unused default), quick-pick chips (danger negatives,
+  validated add-row), read-only mini chips for the template summary.
 - 2026-12-14 — v1.3 (D-19): `card-fill` exploration adopted — player rows
   fill the viewport (capped at 250px), card internals reduced to avatar ·
   name · score, leader star becomes an avatar-corner sticker badge

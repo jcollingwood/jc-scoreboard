@@ -320,6 +320,76 @@ const starOwner = (page) => page.evaluate(() => {
   });
   check("04 custom: quick-pick chips toggle", toggled.before && !toggled.after && toggled.restored);
 
+  // Add-row: custom values (e.g. -5 or 20) join the chip set.
+  const addrow = await page.evaluate(() => {
+    const input = document.getElementById("pick-input");
+    const btn = document.getElementById("pick-add");
+    const ri = input.getBoundingClientRect(), rb = btn.getBoundingClientRect();
+    return {
+      present: !!input && !!btn,
+      inputH: ri.height, btnH: rb.height,
+      placeholder: input.placeholder,
+    };
+  });
+  check("04 custom: add-row present, targets ≥48px", addrow.present && addrow.inputH >= 48 && addrow.btnH >= 48, JSON.stringify(addrow));
+
+  await page.fill("#pick-input", "abc");
+  await page.click("#pick-add");
+  let cue = await page.evaluate(() => ({
+    shown: !document.getElementById("pick-cue").hidden,
+    chips: document.querySelectorAll("#pick-chips .chip").length,
+  }));
+  check("04 custom: invalid value → cue shown, no chip", cue.shown && cue.chips === 3, JSON.stringify(cue));
+
+  await page.fill("#pick-input", "0");
+  await page.click("#pick-add");
+  cue = await page.evaluate(() => ({
+    shown: !document.getElementById("pick-cue").hidden,
+    chips: document.querySelectorAll("#pick-chips .chip").length,
+  }));
+  check("04 custom: '0' rejected, cue stays, no chip", cue.shown && cue.chips === 3, JSON.stringify(cue));
+
+  await page.fill("#pick-input", "-5");
+  await page.click("#pick-add");
+  const neg = await page.evaluate(() => {
+    const chips = [...document.querySelectorAll("#pick-chips .chip")];
+    const last = chips[chips.length - 1];
+    return {
+      count: chips.length, label: last.textContent,
+      sel: last.classList.contains("sel"), neg: last.classList.contains("neg"),
+      bg: getComputedStyle(last).backgroundColor,
+      cueHidden: document.getElementById("pick-cue").hidden,
+      inputCleared: document.getElementById("pick-input").value === "",
+    };
+  });
+  check("04 custom: '-5' adds selected danger chip", neg.count === 4 && neg.label === "-5" && neg.sel && neg.neg && neg.bg === "rgb(224, 49, 49)", JSON.stringify(neg));
+  check("04 custom: valid add clears cue + input", neg.cueHidden && neg.inputCleared);
+
+  await page.fill("#pick-input", "+5");
+  await page.click("#pick-add");
+  const dupCount = await page.evaluate(() => document.querySelectorAll("#pick-chips .chip").length);
+  check("04 custom: duplicate value is a silent no-op", dupCount === 4, `chips: ${dupCount}`);
+
+  await page.fill("#pick-input", "20");
+  await page.click("#pick-add");
+  const pos = await page.evaluate(() => {
+    const chips = [...document.querySelectorAll("#pick-chips .chip")];
+    const last = chips[chips.length - 1];
+    return { count: chips.length, label: last.textContent, bg: getComputedStyle(last).backgroundColor };
+  });
+  check("04 custom: '20' adds accent chip", pos.count === 5 && pos.label === "+20" && pos.bg === "rgb(24, 100, 171)", JSON.stringify(pos));
+
+  // Dynamically added chips are toggleable too (delegated handler).
+  const addedToggle = await page.evaluate(() => {
+    const chip = [...document.querySelectorAll("#pick-chips .chip")].find((c) => c.dataset.value === "20");
+    const before = chip.classList.contains("sel");
+    chip.click();
+    const after = chip.classList.contains("sel");
+    chip.click();
+    return { before, after, restored: chip.classList.contains("sel") };
+  });
+  check("04 custom: added chip toggles", addedToggle.before && !addedToggle.after && addedToggle.restored);
+
   await page.click('.tpl[data-tpl="classic"]');
   s = await page.evaluate(() => ({
     summaryVisible: !document.getElementById("scoring-summary").hidden,
