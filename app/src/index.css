@@ -225,6 +225,8 @@ button.back:active:not(:disabled) {
 
 input {
   font: var(--weight-regular) var(--text-md)/1.45 var(--font-body);
+  display: block;
+  width: 100%;
   min-height: var(--tap-target);
   min-width: 0;
   padding: 0.5rem 0.9rem;
@@ -820,6 +822,250 @@ input::placeholder {
   min-width: 40px;
   padding: 0 var(--space-2);
   font: var(--weight-display) var(--text-md)/1 var(--font-display);
+}
+
+/* ---------- game-config: New Game page (DESIGN.md v1.4, D-21) ---------- */
+
+/* Field labels sit ABOVE their input with a >=12px gap — never flush
+   against the field (D-21). */
+.field-label {
+  display: block;
+  font: var(--weight-bold) var(--text-md)/1.2 var(--font-display);
+  margin: 0 0 var(--space-3);
+}
+
+/* Segmented control (D-21): a flat row of wobbly pills — shared by the
+   Classic/Custom game-type pills and the Highest/Lowest/Off leader control.
+   Flat (no sticker shadow): it reads as one control. */
+.seg {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.seg-btn {
+  flex: 1;
+  min-height: var(--tap-target);
+  padding: 0 var(--space-2);
+  font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 2.5px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: none;
+}
+
+.seg-btn.sel {
+  background: var(--color-accent);
+  color: #fff;
+}
+
+/* Classic read-only scoring summary: key/value rows split by a dashed rule. */
+.sumrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 40px;
+}
+
+.sumrow + .sumrow {
+  border-top: 2px dashed rgba(92, 102, 114, 0.35);
+}
+
+.sum-k {
+  font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
+  color: var(--color-text-muted);
+}
+
+.sum-v {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font: var(--weight-bold) var(--text-md)/1 var(--font-display);
+}
+
+/* Read-only mini chips (D-21): compact non-tappable value chips for
+   summaries — positive values filled accent. */
+.mini-chip {
+  display: inline-grid;
+  place-items: center;
+  min-width: 40px;
+  min-height: 32px;
+  padding: 0 var(--space-2);
+  font: var(--weight-display) var(--text-sm)/1 var(--font-display);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.mini-chip.pos {
+  background: var(--color-accent);
+  color: #fff;
+}
+
+/* Optional muted hint line under a control (D-21). */
+.hint {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+/* Dashed "+" add card (D-21): full-width, no fill, no shadow, at the END
+   of the list it adds to. ≥16px clear space above it (sticker-shadow rule). */
+.addcard {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  border-style: dashed;
+  border-color: var(--color-text-muted);
+  margin-top: var(--space-4);
+}
+
+.add-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--space-2);
+  background: none;
+  border: none;
+  box-shadow: none;
+  font: var(--weight-bold) var(--text-md)/1 var(--font-display);
+  color: var(--color-text-muted);
+}
+
+.add-prompt:active:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+
+.plus {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  font: var(--weight-display) var(--text-xl)/1 var(--font-display);
+  color: var(--color-accent);
+}
+
+/* Color swatch picker (D-21): tap-target crayon blobs; selected = ink
+   outline ring + white ✓ — never conveyed by color alone. */
+.swatches {
+  display: flex;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.swatch {
+  position: relative;
+  width: var(--tap-target);
+  height: var(--tap-target);
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2.5px solid var(--color-border);
+  /* wobbly blob — same radius family as the player avatars */
+  border-radius: 47% 53% 45% 55% / 52% 46% 54% 48%;
+  box-shadow: 2px 3px 0 rgba(43, 49, 56, 0.5);
+}
+
+.swatch .check {
+  display: none;
+  color: #fff;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-display);
+}
+
+.swatch.sel {
+  outline: 2.5px solid var(--color-border);
+  outline-offset: 2.5px;
+}
+
+.swatch.sel .check {
+  display: block;
+}
+
+.swatch.c-red {
+  background: var(--crayon-red);
+}
+
+.swatch.c-blue {
+  background: var(--crayon-blue);
+}
+
+.swatch.c-green {
+  background: var(--crayon-green);
+}
+
+.swatch.c-purple {
+  background: var(--crayon-purple);
+}
+
+/* Muted sub-label above a control inside a card (e.g. "Leader" under the
+   quick picks) — quieter than .field-label (D-21 prototype). */
+.sublabel {
+  display: block;
+  font: var(--weight-bold) var(--text-sm)/1.2 var(--font-display);
+  color: var(--color-text-muted);
+  margin: var(--space-3) 0 var(--space-2);
+}
+
+/* Pre-game roster rows: avatar + name + quiet Rename/Remove actions. */
+.roster-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 56px;
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-surface);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.roster-name {
+  flex: 1;
+  min-width: 0;
+  font: var(--weight-bold) var(--text-lg)/1.2 var(--font-display);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qbtn {
+  min-height: var(--tap-target);
+  padding: 0 var(--space-2);
+  font: var(--weight-bold) var(--text-xs)/1 var(--font-display);
+  background: none;
+  border: 2px solid var(--color-text-muted);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  box-shadow: none;
+}
+
+.qbtn.danger {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+/* Add-player sheet extras (shared .sheet/.scrim mechanics with the
+   adjustment card, D-18). */
+.sheet-title {
+  font: var(--weight-display) var(--text-xl)/1.2 var(--font-display);
+  margin: 0 0 var(--space-3);
+}
+
+.sheet-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.sheet-actions > button {
+  flex: 1;
 }
 
 /* ---------- History timeline ---------- */

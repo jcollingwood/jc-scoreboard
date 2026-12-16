@@ -5,13 +5,15 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import {
+  addPlayerViaSheet,
   closePlayerCard,
   createStartedGame,
   openPlayerCard,
 } from "./helpers";
 
-/** Create a started game whose pick set is [1, 5, -5]: toggle the default +10
- * off on #/new and add "-5" via the PickSelector custom-add row. */
+/** Create a started game whose pick set is [1, 5, -5]: switch to Custom on
+ * #/new (game-config — quick picks live under Custom), toggle the default +10
+ * off and add "-5" via the PickSelector custom-add row. */
 async function createPenaltyGame(
   page: Page,
   name: string,
@@ -20,12 +22,12 @@ async function createPenaltyGame(
   await page.goto("/");
   await page.getByTestId("new-game-button").click();
   await page.getByTestId("new-game-name-input").fill(name);
+  await page.getByTestId("game-type-custom").click();
   await page.getByTestId("pick-toggle-10").click(); // off → [1, 5]
   await page.getByTestId("pick-add-input").fill("-5");
   await page.getByTestId("pick-add-button").click(); // → [1, 5, -5]
   for (const player of players) {
-    await page.getByTestId("player-name-input").fill(player);
-    await page.getByTestId("add-player-button").click();
+    await addPlayerViaSheet(page, player);
   }
   await page.getByTestId("start-game-button").click();
   await expect(page.getByTestId("scoring-view")).toBeVisible();

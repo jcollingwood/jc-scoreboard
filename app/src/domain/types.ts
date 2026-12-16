@@ -3,6 +3,24 @@
 
 export type EventKind = "add" | "undo" | "correct";
 
+/** Decorative crayon color for a player's avatar (DESIGN.md v1 palette).
+ * Chosen at add time; decorative only — never the sole signal of state.
+ * Optional: legacy players lack it and fall back to index-cycling. */
+export type CrayonColor = "red" | "blue" | "green" | "purple";
+
+/** How the leader is marked in a game (game-config): "high" = top scorer,
+ * "low" = bottom scorer, "off" = no mark at all. Optional: legacy games
+ * lack it and behave as "high" (the pre-game-config rule). */
+export type LeaderRule = "high" | "low" | "off";
+
+/** Roster entry handed to GamesRepository.createStartedGame: a player name
+ * plus the crayon color chosen in the add sheet. Color is optional —
+ * entries without one fall back to index-cycling in the UI. */
+export interface RosterEntry {
+  name: string;
+  color?: CrayonColor;
+}
+
 export interface ScoreEvent {
   /** Client-generated, globally unique. */
   id: string;
@@ -50,12 +68,21 @@ export interface Game {
    * as finished/last_active_at). Mutable config on the games row, NOT an event:
    * the append-only contract applies only to score_events. */
   quick_picks?: number[];
+  /** Leader-marking rule for this game (game-config), written once at
+   * creation: Classic stores "high", Custom stores the chosen rule.
+   * Non-indexed — no Dexie version bump (D-16 quick_picks precedent);
+   * legacy rows lack it and resolve to "high" via effectiveLeaderRule. */
+  leader_rule?: LeaderRule;
 }
 
 export interface Player {
   id: string;
   game_id: string;
   name: string;
+  /** Decorative crayon color chosen at add time (game-config). Non-indexed
+   * — no Dexie version bump (D-16 precedent); legacy players lack it and
+   * fall back to index-cycling via effectiveCrayonColor. */
+  color?: CrayonColor;
 }
 
 /** Key-value app setting (Dexie `settings` table, v3). */

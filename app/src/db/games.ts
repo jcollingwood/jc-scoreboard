@@ -6,7 +6,7 @@ import {
   ScoreEventsDb,
   ScoreEventsRepository,
 } from "./scoreEvents";
-import type { Game, Player } from "../domain/types";
+import type { Game, LeaderRule, Player, RosterEntry } from "../domain/types";
 
 export type { Game, Player };
 
@@ -21,11 +21,17 @@ export class GamesRepository {
 
   /** Create a started game + its roster in ONE Dexie transaction over
    * games+players (all-or-nothing). The row is born started:true with its
-   * quick_picks set — there is no unstarted phase for new games. */
+   * quick_picks set and its leader rule (game-config: Classic stores "high",
+   * Custom stores the chosen rule — the caller decides, the repository just
+   * persists it). Each roster entry may carry the crayon color chosen in the
+   * add sheet; entries without one omit the field (legacy-style rows fall
+   * back to index-cycling via effectiveCrayonColor). There is no unstarted
+   * phase for new games. */
   async createStartedGame(
     name: string,
     quickPicks: number[],
-    playerNames: string[],
+    players: readonly RosterEntry[],
+    leaderRule: LeaderRule,
   ): Promise<Game> {
     const game: Game = {
       id: crypto.randomUUID(),
@@ -33,11 +39,17 @@ export class GamesRepository {
       started: true,
       created_at: Date.now(),
       quick_picks: [...quickPicks],
+      leader_rule: leaderRule,
     };
     await this.db.transaction("rw", this.db.games, this.db.players, async () => {
       await this.db.games.add(game);
-      for (const playerName of playerNames) {
-        const player: Player = { id: crypto.randomUUID(), game_id: game.id, name: playerName };
+      for (const { name: playerName, color } of players) {
+        const player: Player = {
+          id: crypto.randomUUID(),
+          game_id: game.id,
+          name: playerName,
+          ...(color ? { color } : {}),
+        };
         await this.db.players.add(player);
       }
     });

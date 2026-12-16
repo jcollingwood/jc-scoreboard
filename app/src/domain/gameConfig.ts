@@ -1,0 +1,44 @@
+// Game-config resolution helpers (docs/features/game-config/PLAN.md):
+// optional fields on games/players rows are resolved here so callers never
+// branch on "field missing vs. present". Pure functions, unit-tested — the
+// same pattern as effectiveQuickPicks in ./quickPick.ts.
+import type { CrayonColor, LeaderRule } from "./types";
+
+/** Crayon palette in cycle order (DESIGN.md v1). The index position also
+ * defines the legacy fallback assignment for players without a stored
+ * color — the same index-cycling GameScreen used before colors were
+ * choosable. */
+export const CRAYON_COLORS: readonly CrayonColor[] = [
+  "red",
+  "blue",
+  "green",
+  "purple",
+];
+
+function isCrayonColor(value: unknown): value is CrayonColor {
+  return (
+    typeof value === "string" &&
+    (CRAYON_COLORS as readonly string[]).includes(value)
+  );
+}
+
+/** Leader-rule resolution: the stored rule when valid, else "high" —
+ * legacy games (no field) behave exactly like today's highest-scorer
+ * rule (D-19). Mirrors effectiveQuickPicks' unknown-tolerant shape. */
+export function effectiveLeaderRule(
+  game: { leader_rule?: unknown } | undefined,
+): LeaderRule {
+  const rule = game?.leader_rule;
+  return rule === "low" || rule === "off" ? rule : "high";
+}
+
+/** Player color resolution: the stored crayon when valid, else the
+ * index-cycle fallback (legacy players get the color they would have
+ * received from index-cycling before colors were choosable). */
+export function effectiveCrayonColor(
+  color: unknown,
+  index: number,
+): CrayonColor {
+  if (isCrayonColor(color)) return color;
+  return CRAYON_COLORS[index % CRAYON_COLORS.length];
+}

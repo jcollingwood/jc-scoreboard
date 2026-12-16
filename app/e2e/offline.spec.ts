@@ -19,8 +19,12 @@ async function createStartedGameOffline(
 ): Promise<void> {
   await page.getByTestId("new-game-button").click();
   await page.getByTestId("new-game-name-input").fill(gameName);
-  await page.getByTestId("player-name-input").fill(playerName);
+  // Add-player sheet flow (game-config).
   await page.getByTestId("add-player-button").click();
+  await expect(page.getByTestId("add-player-sheet")).toBeVisible();
+  await page.getByTestId("sheet-player-name-input").fill(playerName);
+  await page.getByTestId("sheet-add-button").click();
+  await expect(page.getByTestId("add-player-sheet")).toHaveCount(0);
   await page.getByTestId("start-game-button").click();
   await expect(page.getByTestId("scoring-view")).toBeVisible();
 }

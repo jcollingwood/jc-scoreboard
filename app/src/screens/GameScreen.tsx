@@ -8,6 +8,10 @@ import {
   QUICK_PICK_INCREMENT_DEFAULTS,
   effectiveQuickPicks,
 } from "../domain/quickPick";
+import {
+  effectiveCrayonColor,
+  effectiveLeaderRule,
+} from "../domain/gameConfig";
 import type { Game, Player } from "../db/games";
 import type { ScoreEvent } from "../domain/types";
 import type { ReplayResult } from "../domain/replay";
@@ -21,13 +25,6 @@ interface RowState {
   player: Player;
   total: number;
 }
-
-/** Decorative per-player crayon identity, assigned by stable index cycling
- * (DESIGN.md v1). Never the sole signal of state. */
-const CRAYON_CLASSES = ["c-red", "c-blue", "c-green", "c-purple"] as const;
-
-const crayonFor = (index: number): string =>
-  CRAYON_CLASSES[index % CRAYON_CLASSES.length];
 
 /** Leader mark (star + tag) for the adjustment-card header. Grid cards use
  * the avatar-corner StarBadge instead — cards carry no leader text (D-19). */
@@ -349,12 +346,35 @@ export default function GameScreen({ gameId }: Props) {
   if (!loaded) return <main className="screen">Loading…</main>;
 
   const finished = !!game?.finished;
-  const maxTotal = rows.reduce((max, row) => Math.max(max, row.total), 0);
+  // Leader rule (game-config): written once at creation — Classic stores
+  // "high", Custom stores the chosen rule; legacy rows resolve to "high".
+  // Ties mark EVERY tied player (as today); "off" hides the mark entirely.
+  // The mark only appears once someone has scored, so a fresh 0-0 game has
+  // no leader under either high or low. "Scored" is rule-relative: a
+  // positive total under high, but under low a NEGATIVE total also counts —
+  // otherwise an all-non-positive game would mark nobody.
+  const leaderRule = effectiveLeaderRule(game);
+  const totals = rows.map((row) => row.total);
+  const maxTotal = totals.length > 0 ? Math.max(...totals) : 0;
+  const minTotal = totals.length > 0 ? Math.min(...totals) : 0;
+  const leaderIds = new Set<string>();
+  const someoneScored =
+    leaderRule === "low" ? maxTotal > 0 || minTotal < 0 : maxTotal > 0;
+  if (leaderRule !== "off" && someoneScored) {
+    const targetTotal = leaderRule === "high" ? maxTotal : minTotal;
+    for (const row of rows) {
+      if (row.total === targetTotal) leaderIds.add(row.player.id);
+    }
+  }
   const sheetIndex = rows.findIndex((r) => r.player.id === sheetPlayerId);
   const sheetRow = sheetIndex >= 0 ? rows[sheetIndex] : undefined;
   const sheetPlayer = sheetRow?.player;
-  const sheetLeader =
-    sheetRow != null && maxTotal > 0 && sheetRow.total === maxTotal;
+  const sheetLeader = sheetPlayer != null && leaderIds.has(sheetPlayer.id);
+  // Stored crayon per player (game-config); legacy players fall back to the
+  // index-cycle color they would have received before colors were choosable.
+  const sheetColorClass = sheetPlayer
+    ? `c-${effectiveCrayonColor(sheetPlayer.color, sheetIndex)}`
+    : "";
 
   return (
     <main className="screen scoring-screen" data-testid="scoring-view">
@@ -402,9 +422,10 @@ export default function GameScreen({ gameId }: Props) {
         aria-label="Players — tap a card to adjust their score"
       >
         {rows.map(({ player, total }, index) => {
-          // Leader = top-scoring player (avatar-corner star badge; ties mark
-          // all leaders). Cards carry no leader text (D-19).
-          const isLeader = maxTotal > 0 && total === maxTotal;
+          // Leader membership follows the game's leader rule (star badge on
+          // the avatar corner; ties mark all tied players; "off" marks
+          // nobody). Cards carry no leader text (D-19).
+          const isLeader = leaderIds.has(player.id);
           const initial = player.name.trim().charAt(0).toUpperCase();
           const inner = (
             <>
@@ -428,7 +449,7 @@ export default function GameScreen({ gameId }: Props) {
             <div
               key={player.id}
               data-testid={`player-row-${player.name}`}
-              className={`player-card ${crayonFor(index)}`}
+              className={`player-card c-${effectiveCrayonColor(player.color, index)}`}
             >
               {inner}
             </div>
@@ -436,7 +457,7 @@ export default function GameScreen({ gameId }: Props) {
             <button
               key={player.id}
               data-testid={`player-row-${player.name}`}
-              className={`player-card ${crayonFor(index)}`}
+              className={`player-card c-${effectiveCrayonColor(player.color, index)}`}
               aria-haspopup="dialog"
               aria-label={`${player.name}, ${total} points${isLeader ? " — leading" : ""} — adjust score`}
               onClick={(e) => openSheet(player, e.currentTarget)}
@@ -460,7 +481,7 @@ export default function GameScreen({ gameId }: Props) {
           <section
             ref={sheetRef}
             tabIndex={-1}
-            className={`sheet ${crayonFor(sheetIndex)}${sheetOpen ? " open" : ""}`}
+            className={`sheet ${sheetColorClass}${sheetOpen ? " open" : ""}`}
             data-testid="adjust-sheet"
             role="dialog"
             aria-modal="true"

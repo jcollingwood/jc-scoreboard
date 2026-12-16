@@ -22,7 +22,12 @@ describe("GamesRepository", () => {
     const repo = new GamesRepository(db);
     // Single transaction call verified by code review (same convention as
     // v1-refinements task 1); here we assert the observable result.
-    const game = await repo.createStartedGame("Darts", [1, 5, -5], ["Alice", "Bob"]);
+    const game = await repo.createStartedGame(
+      "Darts",
+      [1, 5, -5],
+      [{ name: "Alice" }, { name: "Bob" }],
+      "high",
+    );
 
     // Row is born started:true with quick_picks stored (incl. negatives).
     expect(game).toMatchObject({ name: "Darts", started: true });
@@ -36,18 +41,44 @@ describe("GamesRepository", () => {
     expect(players.map((p) => p.name)).toEqual(["Alice", "Bob"]);
 
     // Sibling-game isolation: a second game's roster is untouched.
-    const other = await repo.createStartedGame("Cards", [2, -3], ["Cara"]);
+    const other = await repo.createStartedGame("Cards", [2, -3], [{ name: "Cara" }], "high");
     expect((await repo.playersForGame(other.id)).map((p) => p.name)).toEqual(["Cara"]);
     expect(await db.players.count()).toBe(3);
   });
 
+  it("createStartedGame persists the leader rule and per-player colors (game-config)", async () => {
+    const repo = new GamesRepository(freshDb());
+    const game = await repo.createStartedGame(
+      "Color Night",
+      [1, 5, 10],
+      [
+        { name: "Alice", color: "green" },
+        { name: "Bob", color: "purple" },
+        { name: "Cara" }, // no color chosen → field stays absent (legacy-style)
+      ],
+      "low",
+    );
+
+    // Leader rule is stored on the row (Classic callers pass "high").
+    expect((await repo.getGame(game.id))?.leader_rule).toBe("low");
+
+    // Colors ride along on the player rows; an absent color stays absent
+    // (the UI falls back to index-cycling for such rows).
+    const byName = Object.fromEntries(
+      (await repo.playersForGame(game.id)).map((p) => [p.name, p]),
+    );
+    expect(byName["Alice"]?.color).toBe("green");
+    expect(byName["Bob"]?.color).toBe("purple");
+    expect(byName["Cara"]).not.toHaveProperty("color");
+  });
+
   it("creates started games and lists them newest-first", async () => {
     const repo = new GamesRepository(freshDb());
-    const a = await repo.createStartedGame("Old game", [1, 5], []);
+    const a = await repo.createStartedGame("Old game", [1, 5], [], "high");
     // created_at is millisecond-resolution: without a gap the two rows tie
     // and Dexie's orderBy falls back to primary-key order (flaky).
     await new Promise((r) => setTimeout(r, 5));
-    const b = await repo.createStartedGame("New game", [2, -3], []);
+    const b = await repo.createStartedGame("New game", [2, -3], [], "high");
 
     const games = await repo.listGames();
     expect(games.map((g) => g.id)).toEqual([b.id, a.id]);
@@ -56,7 +87,7 @@ describe("GamesRepository", () => {
 
   it("adds, lists, renames, and removes players (legacy-row mutation path)", async () => {
     const repo = new GamesRepository(freshDb());
-    const game = await repo.createStartedGame("Cards", [1, 5], []);
+    const game = await repo.createStartedGame("Cards", [1, 5], [], "high");
 
     const alice = await repo.addPlayer(game.id, "Alice");
     await repo.addPlayer(game.id, "Bob");
@@ -95,8 +126,8 @@ describe("GamesRepository", () => {
     await expect(repo.lastStartedGame()).resolves.toBeUndefined();
 
     // New games are born started via createStartedGame.
-    const older = await repo.createStartedGame("Older", [1], []);
-    const newer = await repo.createStartedGame("Newer", [1], []);
+    const older = await repo.createStartedGame("Older", [1], [], "high");
+    const newer = await repo.createStartedGame("Newer", [1], [], "high");
     // createStartedGame stamps Date.now(); force distinct created_at so the
     // fallback ordering is deterministic (same-ms creation would tie).
     await db.games.update(older.id, { created_at: 1_000 });
@@ -122,7 +153,7 @@ describe("GamesRepository", () => {
     const db1 = new ScoreEventsDb(dbName);
     const gamesRepo1 = new GamesRepository(db1);
     const eventsRepo1 = new ScoreEventsRepository(db1);
-    const game = await gamesRepo1.createStartedGame("Reload", [1], ["Alice"]);
+    const game = await gamesRepo1.createStartedGame("Reload", [1], [{ name: "Alice" }], "high");
 
     await eventsRepo1.append({ game_id: game.id, player_id: "p1", delta: 5, kind: "add" });
     await eventsRepo1.append({ game_id: game.id, player_id: "p2", delta: 3, kind: "add" });
@@ -146,7 +177,7 @@ describe("GamesRepository", () => {
     const db = freshDb();
     const gamesRepo = new GamesRepository(db);
     const eventsRepo = new ScoreEventsRepository(db);
-    const game = await gamesRepo.createStartedGame("Mixed", [1, 5], ["Alice"]);
+    const game = await gamesRepo.createStartedGame("Mixed", [1, 5], [{ name: "Alice" }], "high");
 
 
     const event = await eventsRepo.append({
@@ -166,7 +197,7 @@ describe("GamesRepository", () => {
   it("finishGame sets finished and finished_at; no-op-safe on missing rows", async () => {
     const repo = new GamesRepository(freshDb());
     // New games are born started; finish works directly on the row.
-    const game = await repo.createStartedGame("Done game", [1], []);
+    const game = await repo.createStartedGame("Done game", [1], [], "high");
 
 
     await repo.finishGame(game.id);
@@ -185,14 +216,19 @@ describe("GamesRepository", () => {
     const db = freshDb();
     const gamesRepo = new GamesRepository(db);
     const eventsRepo = new ScoreEventsRepository(db);
-    const game = await gamesRepo.createStartedGame("Doomed", [1], ["Alice", "Bob"]);
+    const game = await gamesRepo.createStartedGame(
+      "Doomed",
+      [1],
+      [{ name: "Alice" }, { name: "Bob" }],
+      "high",
+    );
     const alice = (await gamesRepo.playersForGame(game.id)).find((p) => p.name === "Alice")!;
     const bob = (await gamesRepo.playersForGame(game.id)).find((p) => p.name === "Bob")!;
     await eventsRepo.append({ game_id: game.id, player_id: alice.id, delta: 5, kind: "add" });
     await eventsRepo.append({ game_id: game.id, player_id: bob.id, delta: 2, kind: "add" });
 
     // A second game's data must survive the cascade.
-    const other = await gamesRepo.createStartedGame("Survivor", [1], ["Carol"]);
+    const other = await gamesRepo.createStartedGame("Survivor", [1], [{ name: "Carol" }], "high");
     const carol = (await gamesRepo.playersForGame(other.id))[0];
     await eventsRepo.append({ game_id: other.id, player_id: carol.id, delta: 1, kind: "add" });
 
@@ -235,8 +271,8 @@ describe("GamesRepository", () => {
     const db = freshDb();
     const repo = new GamesRepository(db);
     // New games are born started via createStartedGame.
-    const older = await repo.createStartedGame("Older active", [1], []);
-    const newer = await repo.createStartedGame("Newer, will finish", [1], []);
+    const older = await repo.createStartedGame("Older active", [1], [], "high");
+    const newer = await repo.createStartedGame("Newer, will finish", [1], [], "high");
     await db.games.update(older.id, { created_at: 1_000 });
     await db.games.update(newer.id, { created_at: 2_000 });
 
