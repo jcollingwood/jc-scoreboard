@@ -39,6 +39,7 @@ Screenshots live in `shots/` (one PNG per hook state).
 | 01 | `#past` | Back-recording: strip chip "Round 2" in the past treatment + hint line |
 | 02 | *(default)* | Header: back · name · "R3 ▾" · History (End Game moved into the sheet) |
 | 02 | `#open` | Game lifecycle sheet: round rows + "Start next round →" + "End game" |
+| 02 | `#confirm` | End-game confirm step: message + "Confirm end" + "Cancel" (two-step, as in the app) |
 | 02 | `#past` | Back-recording Round 2: dashed-ghost chip + slim hint line (ported from 01) |
 | 02 | `#finished` | Game ended: quiet "Finished" tag in the chip's slot, scoring locked |
 | 03 | *(default)* | All rounds, 3 round groups, no strip |
@@ -206,3 +207,15 @@ reviewing the HTML.
     abbreviation (compact "R3" label already scales); history result hint
     stays dimension-aware ("1 round · 4 events"), per 03's built proposal.
       Closes open questions 2 and 3.
+- 2026-12-17 — Finish-confirmation gap caught in review → change:
+  the first 02 iteration ended the game INSTANTLY on "End game" tap,
+  dropping the app's existing finish confirmation (GameScreen's
+  "Finish this game? Scoring will be locked." + Confirm/Cancel).
+  Restored INSIDE the lifecycle sheet: tapping "End game" swaps the
+  button for a confirm block (message + danger-filled "Confirm end"
+  + ghost "Cancel"); Cancel returns to the button, closing the sheet
+  (scrim/Escape) resets the confirm state, and the confirm click is the
+  only path that finishes the game. New `#confirm` screenshot hook.
+  NOTE: the Home screen's DELETE confirmation (finished games only,
+  "Delete … and its history?") is a separate flow the rounds feature
+  does not touch — it stays exactly as built.

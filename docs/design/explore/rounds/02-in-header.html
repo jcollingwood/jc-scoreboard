@@ -5,13 +5,16 @@
      (backward allowed, no confirmation) + the primary "Start next round →"
      (this direction has no strip button) + a quiet "End game" action
      (moved out of the header bar on 2026-12-17 feedback — the freed slot
-     is what keeps the game name from ellipsizing). Back-recording a past
+     is what keeps the game name from ellipsizing) that confirms before
+     ending: the app's two-step finish-confirm pattern, kept inside the
+     sheet (only "Confirm end" finishes the game). Back-recording a past
      round takes the dashed-ghost chip treatment + a slim hint line
      (ported from 01); finishing the game swaps the chip for a quiet
      "Finished" tag and locks scoring. Rounds are ALWAYS ON; every scoring
      event is stamped with the active round.
      Review hooks: default (R3 active) · #open (lifecycle sheet over the
-     scrim) · #past (back-recording Round 2) · #finished (game ended).
+     scrim) · #confirm (End game confirm step) · #past (back-recording
+     Round 2) · #finished (game ended).
      Base: responsive-scoring/01-slim-sheet.html + DESIGN.md v1.5 card
      conventions (D-19). Mock: Game Night, 14 events in 3 rounds (notes.md). -->
 <!doctype html>
@@ -277,6 +280,34 @@
     cursor: pointer;
   }
   .endbtn:active { transform: translate(1px, 1px); }
+  /* PROPOSED — in-sheet finish confirmation (restored 2026-12-17 review
+     feedback): mirrors the app's confirm-row pattern (message + confirm +
+     cancel). Confirm is danger-filled — the destructive upgrade from the
+     quiet "End game" ghost; cancel is a flat ghost. 12px gaps (shadowed
+     confirm button; sticker-shadow ruling for chip/button groups). */
+  .confirm-block { margin-top: var(--space-3); }
+  .confirm-block[hidden], .endbtn[hidden] { display: none; }
+  .confirm-msg {
+    margin: 0 0 var(--space-3);
+    font-size: var(--text-sm); color: var(--color-text-muted);
+  }
+  .confirm-btns { display: flex; gap: var(--space-3); }
+  .confirm-btn {
+    flex: 1; min-height: var(--tap-target);
+    font: var(--weight-bold) var(--text-md)/1 var(--font-display);
+    color: #fff; background: var(--color-danger);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1); cursor: pointer;
+  }
+  .confirm-btn:active { transform: translate(1px, 2px); box-shadow: 1px 1px 0 rgba(43,49,56,.85); }
+  .cancel-btn {
+    flex: 1; min-height: var(--tap-target);
+    font: var(--weight-bold) var(--text-md)/1 var(--font-display);
+    color: var(--color-text); background: var(--color-surface);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    cursor: pointer;
+  }
+  .cancel-btn:active { transform: translate(1px, 1px); }
   /* PROPOSED — locked cue: shown when a finished game's card is tapped. */
   .lock-cue {
     margin: 0; padding: 0 var(--space-3) var(--space-3);
@@ -355,6 +386,17 @@
     <div class="rrows" id="rrows"></div>
     <button class="nbtn" id="next-round">Start next round <span aria-hidden="true">→</span></button>
     <button class="endbtn" id="end-game">End game</button>
+    <!-- PROPOSED — finish confirmation (restored 2026-12-17): the app's
+         two-step pattern moved into the lifecycle sheet; only Confirm
+         ends the game. Home-screen DELETE confirmation is a separate
+         flow this feature does not touch. -->
+    <div class="confirm-block" id="end-confirm" hidden>
+      <p class="confirm-msg" role="alert">End this game? Scoring will be locked.</p>
+      <div class="confirm-btns">
+        <button class="confirm-btn" id="confirm-end">Confirm end</button>
+        <button class="cancel-btn" id="cancel-end">Cancel</button>
+      </div>
+    </div>
   </section>
 
   <!-- adjustment card (base file's mechanic; scoring stamps the active round) -->
@@ -385,6 +427,7 @@
   let active = 3;     // recording round
   let current = -1;   // open adjustment sheet player
   let finished = false; // End game (lifecycle sheet) locks scoring
+  let endConfirm = false; // two-step: End game tap → confirm block
 
   const grid = document.getElementById("grid");
   const scrim = document.getElementById("scrim");
@@ -478,6 +521,13 @@
     roundSheet.classList.remove("open");
     scrim.classList.remove("show");
     rchip.setAttribute("aria-expanded", "false");
+    // Closing (scrim/Escape/success) resets the confirm step so the
+    // sheet reopens on the plain "End game" button.
+    if (endConfirm) { endConfirm = false; renderEndConfirm(); }
+  }
+  function renderEndConfirm() {
+    document.getElementById("end-game").hidden = endConfirm;
+    document.getElementById("end-confirm").hidden = !endConfirm;
   }
 
   // ---- adjustment card ----
@@ -526,11 +576,23 @@
     renderChip();
     closeRound();
   });
+  // End game is TWO-STEP (mirrors the app's finish-confirm): the tap only
+  // reveals the confirm block; just "Confirm end" finishes the game.
   document.getElementById("end-game").addEventListener("click", () => {
+    endConfirm = true;
+    renderEndConfirm();
+  });
+  document.getElementById("confirm-end").addEventListener("click", () => {
+    endConfirm = false;
+    renderEndConfirm();
     closeRound();
     finished = true;
     renderChip();
     renderHeader();
+  });
+  document.getElementById("cancel-end").addEventListener("click", () => {
+    endConfirm = false;
+    renderEndConfirm();
   });
   document.getElementById("adj-done").addEventListener("click", closeAdj);
   scrim.addEventListener("click", () => { closeRound(); closeAdj(); });
@@ -542,6 +604,7 @@
   renderHeader();
   renderGrid();
   if (location.hash === "#open") openRound(); // screenshot hook
+  if (location.hash === "#confirm") { openRound(); endConfirm = true; renderEndConfirm(); }
 </script>
 </body>
 </html>
