@@ -33,7 +33,7 @@ export default function App() {
     return (
       <>
         <InstallHint />
-        <HistoryScreen gameId={historyMatch[1]} />
+        <HistoryScreen key={historyMatch[1]} gameId={historyMatch[1]} />
       </>
     );
 
