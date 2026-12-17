@@ -28,6 +28,25 @@ export async function addPlayerViaSheet(
   await expect(page.getByTestId("add-player-sheet")).toHaveCount(0);
 }
 
+/** Open the game lifecycle sheet from the round chip (D-23 rounds). */
+export async function openRoundSheet(page: Page): Promise<void> {
+  await page.getByTestId("round-chip").click();
+  await expect(page.getByTestId("round-sheet")).toBeVisible();
+}
+
+/** End the game through the lifecycle sheet: chip → "End game" →
+ * "Confirm end" (the two-step confirm lives inside the sheet, D-23).
+ * Waits for the sheet to unmount and the Finished tag to appear. */
+export async function finishGameViaLifecycleSheet(
+  page: Page,
+): Promise<void> {
+  await openRoundSheet(page);
+  await page.getByTestId("end-game-button").click();
+  await page.getByTestId("confirm-end-button").click();
+  await expect(page.getByTestId("round-sheet")).toHaveCount(0);
+  await expect(page.getByTestId("finished-tag")).toBeVisible();
+}
+
 /** Create a started game with the given players via the New Game page (#/new)
  * and land on its scoring screen. Quick picks are left at the app default and
  * the game type stays Classic (leader rule "high"). */

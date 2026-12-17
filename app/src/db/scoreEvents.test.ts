@@ -106,6 +106,68 @@ describe("ScoreEventsRepository (append-only)", () => {
     expect(new Set(events.map((e) => e.id)).size).toBe(10);
   });
 
+  it("append persists the round it is given (D-23 stamping)", async () => {
+    const e = await repo.append({
+      game_id: "g1",
+      player_id: "p1",
+      delta: 3,
+      kind: "add",
+      round: 3,
+    });
+    expect(e.round).toBe(3);
+    // The stamp is on the STORED row, not just the returned object.
+    const stored = await repo.eventsForGame("g1");
+    expect(stored[0].round).toBe(3);
+  });
+
+  it("append without a round stores no round field (legacy shape)", async () => {
+    const e = await repo.append({
+      game_id: "g1",
+      player_id: "p1",
+      delta: 3,
+      kind: "add",
+    });
+    expect(e).not.toHaveProperty("round");
+    const stored = await repo.eventsForGame("g1");
+    expect(stored[0]).not.toHaveProperty("round");
+  });
+
+  it("keeps per-event rounds distinct across appends in one game", async () => {
+    await repo.append({
+      game_id: "g1",
+      player_id: "p1",
+      delta: 1,
+      kind: "add",
+      round: 1,
+    });
+    await repo.append({
+      game_id: "g1",
+      player_id: "p2",
+      delta: 2,
+      kind: "add",
+      round: 2,
+    });
+    // A Round-2 undo of a Round-1 event is stamped with its recording round
+    // (D-23 semantics), and a legacy-style append carries no round at all.
+    await repo.append({
+      game_id: "g1",
+      player_id: "p1",
+      delta: -1,
+      kind: "undo",
+      round: 2,
+    });
+    await repo.append({
+      game_id: "g1",
+      player_id: "p1",
+      delta: 5,
+      kind: "add",
+    });
+
+    const g1 = await repo.eventsForGame("g1");
+    expect(g1.map((e) => e.round)).toEqual([1, 2, 2, undefined]);
+    expect(g1[3]).not.toHaveProperty("round");
+  });
+
   it("eventsForGame returns the game's log in seq order, isolated per game", async () => {
     await repo.append({
       game_id: "g1",

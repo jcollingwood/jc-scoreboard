@@ -34,6 +34,14 @@ export interface ScoreEvent {
   seq: number;
   /** Client timestamp (epoch ms). */
   ts: number;
+  /** Round this event was recorded in (D-23 rounds, always on). Stamped at
+   * append with the game's active round; undo/correct stamp the round they
+   * are RECORDED in, not the round of the event they affect. Non-indexed —
+   * no Dexie version bump (D-16 quick_picks precedent); legacy rows lack it
+   * and resolve to Round 1 everywhere. Append-only: never re-tagged after
+   * the fact (mis-stamps are fixed by recording corrections in the right
+   * round, not by editing this field). */
+  round?: number;
 }
 
 /** What callers hand to the repository's append(); the repository fills in
@@ -73,6 +81,13 @@ export interface Game {
    * Non-indexed — no Dexie version bump (D-16 quick_picks precedent);
    * legacy rows lack it and resolve to "high" via effectiveLeaderRule. */
   leader_rule?: LeaderRule;
+  /** Active round label for this game (D-23 rounds). Mutable config on the
+   * games row — NOT an event: a round is a record-time label, not a score
+   * change (D-15 reasoning). Non-indexed — no Dexie version bump (D-16
+   * precedent); legacy rows lack it and resolve to 1 via
+   * GamesRepository.getCurrentRound. Jumps are backward/forward freely;
+   * back-recording (active < latest) is a UI concern, not a data one. */
+  current_round?: number;
 }
 
 export interface Player {

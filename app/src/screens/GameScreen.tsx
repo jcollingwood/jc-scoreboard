@@ -75,6 +75,17 @@ function StarBadge() {
   );
 }
 
+/** Active recording round (D-23): the game's stored current_round; legacy
+ * rows and unknown games resolve to 1 (GamesRepository.getCurrentRound
+ * semantics, mirrored in-UI from the already-loaded game row). */
+function activeRoundOf(game: Game | undefined): number {
+  return game?.current_round ?? 1;
+}
+
+function finishedNow(game: Game | undefined): boolean {
+  return !!game?.finished;
+}
+
 export default function GameScreen({ gameId }: Props) {
   const [loaded, setLoaded] = useState(false);
   const [rows, setRows] = useState<RowState[]>([]);
@@ -90,8 +101,18 @@ export default function GameScreen({ gameId }: Props) {
     Readonly<Record<string, ScoreEvent>>
   >({});
   const [editingPlayerId, setEditingPlayerId] = useState<string | null>(null);
-  const [finishConfirm, setFinishConfirm] = useState(false);
   const [clampCue, setClampCue] = useState<string | null>(null);
+  // Rounds (D-23): the highest round this game has reached — the latest of
+  // the stored current_round and every event's stamped round (legacy events
+  // resolve to 1). Rows/jumps are bounded by it; back-recording is
+  // activeRound < latestRound. Derived in refresh() alongside the totals.
+  const [latestRound, setLatestRound] = useState(1);
+  // Game lifecycle sheet (round chip → sheet): mount + slide-in mechanics,
+  // the in-sheet two-step End game confirm, and the finished-state lock cue.
+  const [roundSheetMounted, setRoundSheetMounted] = useState(false);
+  const [roundSheetOpen, setRoundSheetOpen] = useState(false);
+  const [roundEndConfirm, setRoundEndConfirm] = useState(false);
+  const [lockCue, setLockCue] = useState(false);
   const loadSeq = useRef(0);
   // Uncontrolled edit input; value read at submit time (same race-safe
   // pattern as the setup screen).
@@ -110,6 +131,16 @@ export default function GameScreen({ gameId }: Props) {
   const closeTimer = useRef<number | undefined>(undefined);
   const sheetRef = useRef<HTMLElement | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
+  // Lifecycle sheet mirrors the adjustment card's sheet refs/timers.
+  const roundSheetRef = useRef<HTMLElement | null>(null);
+  const roundOpenerRef = useRef<HTMLElement | null>(null);
+  const roundCloseTimer = useRef<number | undefined>(undefined);
+  // Focus landing spot for the sheet-end transition (M1): when a game ends
+  // from the lifecycle sheet the round chip (the sheet opener) unmounts with
+  // the finished re-render, so focus would drop to <body>. These move it to
+  // the Finished tag instead — on that transition only.
+  const finishedTagRef = useRef<HTMLSpanElement>(null);
+  const endedFromSheet = useRef(false);
 
   const refresh = useCallback(async () => {
     const token = ++loadSeq.current;
@@ -123,6 +154,14 @@ export default function GameScreen({ gameId }: Props) {
     // Mark this game active (resume support, task 7). Fire-and-forget:
     // never block rendering on the timestamp write.
     void gamesRepo.touchGame(gameId);
+    // Latest round reached (D-23): the stored active round or any event's
+    // stamped round, whichever is higher (legacy events → round 1). The
+    // lifecycle sheet's rows and the back-recording cue derive from it.
+    let latest = row?.current_round ?? 1;
+    for (const event of events) {
+      latest = Math.max(latest, event.round ?? 1);
+    }
+    setLatestRound(latest);
     const result: ReplayResult = replay(events);
     setRows(
       players.map((player) => ({
@@ -174,7 +213,27 @@ export default function GameScreen({ gameId }: Props) {
   }, [sheetPlayerId]);
 
   // Clear any pending close-unmount when the screen goes away.
-  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+  useEffect(() => {
+    return () => {
+      window.clearTimeout(closeTimer.current);
+      window.clearTimeout(roundCloseTimer.current);
+    };
+  }, []);
+
+  // Lifecycle sheet slide-in: mount with the closed transform, add `.open`
+  // two frames later (same mechanics as the adjustment card, D-18).
+  useEffect(() => {
+    if (!roundSheetMounted) return;
+    setRoundSheetOpen(false);
+    let inner = 0;
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => setRoundSheetOpen(true));
+    });
+    return () => {
+      cancelAnimationFrame(outer);
+      cancelAnimationFrame(inner);
+    };
+  }, [roundSheetMounted]);
 
   /** Serialize mutations: while one append is in flight, later calls are
    * dropped (ref guard, same-tick safe) and the controls are disabled, so
@@ -193,18 +252,136 @@ export default function GameScreen({ gameId }: Props) {
     }
   }
 
-  /** End the game: lock scoring and drop it out of resume (task 4). */
-  async function confirmFinish() {
+  /** End the game from the lifecycle sheet's confirm step: lock scoring and
+   * drop it out of resume (task 4). The two-step confirm lives inside the
+   * sheet; only this path ends the game. */
+  async function confirmEndFromSheet() {
     await guard(async () => {
       await gamesRepo.finishGame(gameId);
-      setFinishConfirm(false);
+      setRoundEndConfirm(false);
+      endedFromSheet.current = true; // focus the Finished tag after re-render
+      closeRoundSheet();
       await refresh();
     });
   }
 
-  /** Append an event, then re-derive every total from the log. */
+  /** Jump the active round to any round ≤ latest (backward allowed, NO
+   * confirmation — D-23): a plain current_round write, then re-render. */
+  async function jumpToRound(round: number) {
+    await gamesRepo.setCurrentRound(gameId, round);
+    await refresh();
+    closeRoundSheet();
+  }
+
+  /** "Start next round →": advance past the latest reached round and make
+   * it active (the sheet's primary forward action). */
+  async function startNextRound() {
+    const next = Math.max(latestRound, activeRoundOf(game)) + 1;
+    await gamesRepo.setCurrentRound(gameId, next);
+    await refresh();
+    closeRoundSheet();
+  }
+
+  /** Open the lifecycle sheet from the round chip. Unreachable once the
+   * game is finished (the chip is swapped for the Finished tag). */
+  function openRoundSheet(opener?: HTMLElement) {
+    if (finishedNow(game)) return;
+    roundOpenerRef.current = opener ?? null;
+    window.clearTimeout(roundCloseTimer.current);
+    setRoundEndConfirm(false);
+    if (roundSheetMounted) {
+      // Re-tapped while the sheet is closing: slide back in.
+      setRoundSheetOpen(true);
+      return;
+    }
+    setRoundSheetMounted(true);
+  }
+
+  /** Close the lifecycle sheet: slide out, unmount after the transition,
+   * reset the confirm step (a reopened sheet shows the plain "End game"
+   * button again), and return focus to the chip that opened it. */
+  function closeRoundSheet() {
+    setRoundSheetOpen(false);
+    setRoundEndConfirm(false);
+    window.clearTimeout(roundCloseTimer.current);
+    roundCloseTimer.current = window.setTimeout(
+      () => setRoundSheetMounted(false),
+      260, // just over --motion-base (240ms)
+    );
+    roundOpenerRef.current?.focus();
+    roundOpenerRef.current = null;
+  }
+
+  // Focus follows the lifecycle sheet in.
+  useEffect(() => {
+    if (!roundSheetMounted) return;
+    roundSheetRef.current?.focus({ preventScroll: true });
+  }, [roundSheetMounted]);
+
+  // M1: after ending a game from the lifecycle sheet, the round chip
+  // (sheet opener) unmounts with the finished re-render and focus would
+  // drop to <body>. Move it to the Finished tag — only on the sheet-end
+  // transition, never when loading an already-finished game (the ref flag
+  // is set solely by confirmEndFromSheet; `game` re-renders after refresh).
+  useEffect(() => {
+    if (!endedFromSheet.current) return;
+    if (!finishedNow(game)) return;
+    endedFromSheet.current = false;
+    finishedTagRef.current?.focus({ preventScroll: true });
+  }, [game]);
+
+  // Escape closes the lifecycle sheet; Tab is trapped inside it while open
+  // (same aria-modal mechanics as the adjustment card).
+  useEffect(() => {
+    if (!roundSheetMounted) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        closeRoundSheet();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const sheet = roundSheetRef.current;
+      if (!sheet) return;
+      const focusables = Array.from(
+        sheet.querySelectorAll<HTMLElement>(
+          'button, input, [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter(
+        (el) => !el.hasAttribute("disabled") && el.offsetParent !== null,
+      );
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (!first || !last) return;
+      const active = document.activeElement;
+      if (!sheet.contains(active)) {
+        event.preventDefault();
+        first.focus();
+        return;
+      }
+      if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [roundSheetMounted]);
+
+  /** Append an event stamped with the ACTIVE round (D-23), then re-derive
+   * every total from the log. Every append path (add/undo/correct) stamps
+   * the round it is recorded in. */
   async function append(playerId: string, delta: number) {
-    await eventsRepo.append({ game_id: gameId, player_id: playerId, delta, kind: "add" });
+    await eventsRepo.append({
+      game_id: gameId,
+      player_id: playerId,
+      delta,
+      kind: "add",
+      round: activeRoundOf(game),
+    });
     await refresh();
   }
 
@@ -241,8 +418,17 @@ export default function GameScreen({ gameId }: Props) {
       }
       const derivedTotal = rows.find((r) => r.player.id === player.id)?.total ?? 0;
       if (desired === derivedTotal) return; // no-op edit
+      // Corrections stamp the round they are RECORDED in (D-23) — not the
+      // round of the event they correct.
       await eventsRepo.append(
-        buildCorrectEvent(player.id, gameId, derivedTotal, desired),
+        buildCorrectEvent(
+          player.id,
+          gameId,
+          derivedTotal,
+          desired,
+          Date.now(),
+          activeRoundOf(game),
+        ),
       );
       await refresh();
       setClampCue(null);
@@ -255,7 +441,12 @@ export default function GameScreen({ gameId }: Props) {
     await guard(async () => {
       const latest = lastEventByPlayer[player.id];
       if (!latest) return;
-      await eventsRepo.append(buildUndoEvent(latest));
+      // Undos stamp the round they are RECORDED in (D-23): a Round-1 undo
+      // performed during Round 2 lands in Round 2. The history UI derives
+      // the cross-round "(Round N)" note from the log.
+      await eventsRepo.append(
+        buildUndoEvent(latest, Date.now(), activeRoundOf(game)),
+      );
       await refresh();
       setClampCue(null);
     });
@@ -345,7 +536,12 @@ export default function GameScreen({ gameId }: Props) {
 
   if (!loaded) return <main className="screen">Loading…</main>;
 
-  const finished = !!game?.finished;
+  const finished = finishedNow(game);
+  const activeRound = activeRoundOf(game);
+  // Back-recording (D-23): the active round is older than the latest reached
+  // round — the chip drops to the dashed-ghost treatment and a slim hint
+  // line appears under the bar (both clear when returning to the latest).
+  const backRecording = !finished && activeRound < latestRound;
   // Leader rule (game-config): written once at creation — Classic stores
   // "high", Custom stores the chosen rule; legacy rows resolve to "high".
   // Ties mark EVERY tied player (as today); "off" hides the mark entirely.
@@ -379,6 +575,26 @@ export default function GameScreen({ gameId }: Props) {
   return (
     <main className="screen scoring-screen" data-testid="scoring-view">
       <GameHeader gameId={gameId}>
+        {/* Compact round chip (D-23, "R3 ▾") between the game name and the
+            action pills; once finished it swaps for the quiet Finished tag
+            in the header actions (the lifecycle sheet is unreachable). */}
+        {!finished && (
+          <button
+            type="button"
+            data-testid="round-chip"
+            className={`round-chip${backRecording ? " past" : ""}`}
+            aria-haspopup="dialog"
+            aria-expanded={roundSheetMounted}
+            aria-controls="round-sheet"
+            aria-label={`Round ${activeRound} — choose round`}
+            onClick={(event) => openRoundSheet(event.currentTarget)}
+          >
+            <span data-testid="round-chip-label">R{activeRound}</span>
+            <span className="round-chip-caret" aria-hidden="true">
+              ▾
+            </span>
+          </button>
+        )}
         <button
           data-testid="history-button"
           className="hbtn"
@@ -386,33 +602,22 @@ export default function GameScreen({ gameId }: Props) {
         >
           History
         </button>
-        {finished ? (
-          <span data-testid="finished-tag" className="finished-tag">
+        {finished && (
+          <span
+            ref={finishedTagRef}
+            tabIndex={-1}
+            data-testid="finished-tag"
+            className="finished-tag"
+          >
             Finished
           </span>
-        ) : finishConfirm ? null : (
-          <button
-            data-testid="finish-game-button"
-            className="hbtn danger"
-            onClick={() => setFinishConfirm(true)}
-          >
-            Finish game
-          </button>
         )}
       </GameHeader>
-      {!finished && finishConfirm && (
-        <p data-testid="finish-confirm" role="alert" className="confirm-row">
-          Finish this game? Scoring will be locked.
-          <span className="row">
-            <button
-              data-testid="confirm-finish-button"
-              className="primary"
-              onClick={() => void confirmFinish()}
-            >
-              Confirm finish
-            </button>
-            <button onClick={() => setFinishConfirm(false)}>Cancel</button>
-          </span>
+      {/* Back-recording hint: slim muted line under the bar, visible ONLY
+          while recording into a past round (D-23). */}
+      {backRecording && (
+        <p data-testid="round-past-hint" className="round-past-hint">
+          Back-recording — new scores land in Round {activeRound}.
         </p>
       )}
       <div
@@ -445,14 +650,18 @@ export default function GameScreen({ gameId }: Props) {
             </>
           );
           return finished ? (
-            // Finished: display-only card, no sheet, no interaction.
-            <div
+            // Finished: scoring is locked. Tapping a card surfaces the lock
+            // cue instead of opening a sheet (D-23).
+            <button
               key={player.id}
+              type="button"
               data-testid={`player-row-${player.name}`}
               className={`player-card c-${effectiveCrayonColor(player.color, index)}`}
+              aria-label={`${player.name}, ${total} points — game finished, scoring locked`}
+              onClick={() => setLockCue(true)}
             >
               {inner}
-            </div>
+            </button>
           ) : (
             <button
               key={player.id}
@@ -470,6 +679,13 @@ export default function GameScreen({ gameId }: Props) {
           <p className="empty">No players in this game.</p>
         )}
       </div>
+      {/* Locked cue (D-23): status line shown when a finished game's card
+          is tapped. */}
+      {finished && lockCue && (
+        <p data-testid="lock-cue" role="status" className="lock-cue">
+          Game finished — scoring is locked.
+        </p>
+      )}
       {!finished && sheetPlayer && (
         <>
           <div
@@ -506,6 +722,9 @@ export default function GameScreen({ gameId }: Props) {
             <div className="sheet-score">
               {sheetRow?.total ?? 0}
             </div>
+            <p data-testid="sheet-round-cue" className="sheet-round-cue">
+              Recording in Round {activeRound}
+            </p>
             <div className="sheet-chips">
               <button
                 data-testid={`sub-${sheetPlayer.name}`}
@@ -577,10 +796,122 @@ export default function GameScreen({ gameId }: Props) {
                 </button>
               </div>
             )}
+            <p data-testid="sheet-stamp" className="sheet-stamp">
+              New points are stamped with Round {activeRound}.
+            </p>
             {clampCue && (
               <p data-testid="clamp-cue" role="status" className="clamp-cue">
                 {clampCue}
               </p>
+            )}
+          </section>
+        </>
+      )}
+      {/* Game lifecycle sheet (D-23): round rows jump to ANY round ≤ latest
+          (backward allowed, no confirmation), the primary "Start next
+          round →" advances, and the quiet "End game" danger ghost keeps the
+          app's two-step finish confirmation INSIDE the sheet. */}
+      {!finished && roundSheetMounted && (
+        <>
+          {/* Scrim tap closes (and resets the confirm step). */}
+          <div
+            data-testid="round-sheet-scrim"
+            className={`scrim${roundSheetOpen ? " show" : ""}`}
+            aria-hidden="true"
+            onClick={closeRoundSheet}
+          />
+          <section
+            ref={roundSheetRef}
+            id="round-sheet"
+            tabIndex={-1}
+            data-testid="round-sheet"
+            className={`sheet round-lifecycle-sheet${roundSheetOpen ? " open" : ""}`}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Game"
+          >
+            <h2 className="sheet-title">Game</h2>
+            <p className="sheet-hint">
+              Scores are recorded in the round you pick — tap to jump, no
+              confirmation.
+            </p>
+            <div className="round-rows">
+              {Array.from(
+                { length: latestRound },
+                (_, index) => index + 1,
+              ).map((round) => {
+                const selected = round === activeRound;
+                return (
+                  <button
+                    key={round}
+                    type="button"
+                    data-testid={`round-row-${round}`}
+                    className={`round-row${selected ? " sel" : ""}`}
+                    aria-pressed={selected}
+                    onClick={() => void jumpToRound(round)}
+                  >
+                    <span className="round-row-label">
+                      Round {round}
+                      {selected ? " — current" : ""}
+                    </span>
+                    <span className="round-row-check" aria-hidden="true">
+                      ✓
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              data-testid="next-round-button"
+              className="next-round-button"
+              onClick={() => void startNextRound()}
+            >
+              Start next round <span aria-hidden="true">→</span>
+            </button>
+            {roundEndConfirm ? (
+              /* Two-step finish confirmation, kept inside the sheet (D-23):
+                 only "Confirm end" ends the game; "Cancel" returns to the
+                 plain End game button; closing the sheet resets this step. */
+              <div
+                data-testid="end-confirm-block"
+                className="end-confirm-block"
+              >
+                <p
+                  data-testid="end-confirm-message"
+                  role="alert"
+                  className="end-confirm-message"
+                >
+                  End this game? Scoring will be locked.
+                </p>
+                <div className="end-confirm-buttons">
+                  <button
+                    type="button"
+                    data-testid="confirm-end-button"
+                    className="confirm-end-button"
+                    onClick={() => void confirmEndFromSheet()}
+                  >
+                    Confirm end
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="cancel-end-button"
+                    className="cancel-end-button"
+                    onClick={() => setRoundEndConfirm(false)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                data-testid="end-game-button"
+                className="end-game-button"
+                onClick={() => setRoundEndConfirm(true)}
+              >
+                End game
+              </button>
             )}
           </section>
         </>

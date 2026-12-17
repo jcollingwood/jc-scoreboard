@@ -5,6 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   closePlayerCard,
   createStartedGame,
+  finishGameViaLifecycleSheet,
   openPlayerCard,
 } from "./helpers";
 
@@ -63,7 +64,7 @@ async function readTableCounts(page: Page) {
 }
 
 test.describe("game lifecycle — finish (GameScreen)", () => {
-  test("finish shows an inline confirm and cancel leaves the game interactive", async ({
+  test("end game confirms inside the lifecycle sheet; cancel leaves the game interactive", async ({
     page,
   }) => {
     await createStartedGame(page, "Finish Cancel", ["Alice"]);
@@ -72,15 +73,24 @@ test.describe("game lifecycle — finish (GameScreen)", () => {
     await expect(page.getByTestId("total-Alice")).toHaveText("5");
     await closePlayerCard(page);
 
-    await page.getByTestId("finish-game-button").click();
-    const confirm = page.getByTestId("finish-confirm");
+    // The End game action lives in the lifecycle sheet (D-23) and keeps
+    // the app's two-step finish confirmation inside the sheet.
+    await page.getByTestId("round-chip").click();
+    await expect(page.getByTestId("round-sheet")).toBeVisible();
+    await page.getByTestId("end-game-button").click();
+    const confirm = page.getByTestId("end-confirm-block");
     await expect(confirm).toContainText(
-      "Finish this game? Scoring will be locked.",
+      "End this game? Scoring will be locked.",
     );
 
     // Cancel: no finished tag, controls still present and usable.
-    await confirm.locator("button", { hasText: "Cancel" }).click();
+    await page.getByTestId("cancel-end-button").click();
+    await expect(confirm).toHaveCount(0);
     await expect(page.getByTestId("finished-tag")).toHaveCount(0);
+    await page
+      .getByTestId("round-sheet-scrim")
+      .click({ position: { x: 10, y: 10 } });
+    await expect(page.getByTestId("round-sheet")).toHaveCount(0);
     await openPlayerCard(page, "Alice");
     await expect(page.getByTestId("chip-Alice-5")).toBeVisible();
     await page.getByTestId("chip-Alice-1").click();
@@ -100,8 +110,7 @@ test.describe("game lifecycle — finish (GameScreen)", () => {
     await expect(page.getByTestId("total-Bob")).toHaveText("10");
     await closePlayerCard(page);
 
-    await page.getByTestId("finish-game-button").click();
-    await page.getByTestId("confirm-finish-button").click();
+    await finishGameViaLifecycleSheet(page);
 
     // Finished mode: tag shown, every scoring control removed, totals intact.
     await expect(page.getByTestId("finished-tag")).toBeVisible();
@@ -111,10 +120,11 @@ test.describe("game lifecycle — finish (GameScreen)", () => {
       await expect(page.getByTestId(`undo-${name}`)).toHaveCount(0);
       await expect(page.getByTestId(`edit-${name}`)).toHaveCount(0);
     }
-    // Finished cards are display-only: tapping one opens no sheet.
+    // Finished cards are locked: tapping one opens no sheet (it surfaces
+    // the lock cue instead — see e2e/rounds.spec.ts).
     await page.getByTestId("player-row-Alice").click();
     await expect(page.getByTestId("adjust-sheet")).toHaveCount(0);
-    await expect(page.getByTestId("finish-game-button")).toHaveCount(0);
+    await expect(page.getByTestId("round-chip")).toHaveCount(0);
     await expect(page.getByTestId("total-Alice")).toHaveText("5");
     await expect(page.getByTestId("total-Bob")).toHaveText("10");
 
@@ -143,11 +153,10 @@ test.describe("game lifecycle — finished meta + delete (HomeScreen)", () => {
       "In progress: Alpha",
     );
 
-    // Create a second (last-started) game and finish it from its scoring view.
+    // Create a second (last-started) game and finish it from its scoring
+    // view (lifecycle sheet, D-23).
     await createStartedGame(page, "Beta", ["B1"]);
-    await page.getByTestId("finish-game-button").click();
-    await page.getByTestId("confirm-finish-button").click();
-    await expect(page.getByTestId("finished-tag")).toBeVisible();
+    await finishGameViaLifecycleSheet(page);
 
     await page.getByTestId("back-button").click();
     // Resume card now names the OTHER (still-active) game.
@@ -170,9 +179,7 @@ test.describe("game lifecycle — finished meta + delete (HomeScreen)", () => {
     const before = await readTableCounts(page);
     expect(before).toEqual({ games: 1, players: 2, score_events: 1 });
 
-    await page.getByTestId("finish-game-button").click();
-    await page.getByTestId("confirm-finish-button").click();
-    await expect(page.getByTestId("finished-tag")).toBeVisible();
+    await finishGameViaLifecycleSheet(page);
 
     await page.getByTestId("back-button").click();
     await page.getByTestId("delete-Doomed").click();

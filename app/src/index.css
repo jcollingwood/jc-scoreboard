@@ -356,6 +356,57 @@ input::placeholder {
   transform: rotate(-0.8deg);
 }
 
+/* ---------- Rounds (D-23, design/02-in-header.html) ---------- */
+
+/* Compact round chip: tap-target-sized "R3 ▾" pill folded into the slim
+   bar between the game name and the action pills. Header-pill language:
+   surface sticker, tabular numerals. */
+.round-chip {
+  flex: none;
+  min-width: var(--tap-target);
+  min-height: var(--tap-target);
+  padding: 0 var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.round-chip:active:not(:disabled) {
+  transform: translate(1px, 2px);
+  box-shadow: 1px 1px 0 rgba(43, 49, 56, 0.85);
+}
+
+.round-chip .round-chip-caret {
+  font-size: var(--text-xs);
+  transform: translateY(-1px);
+}
+
+/* Back-recording treatment (active round older than the latest): the chip
+   drops to a quiet dashed ghost — flat, muted, no shadow — so scoring into
+   a PAST round never reads as the default state. */
+.round-chip.past {
+  border-style: dashed;
+  color: var(--color-text-muted);
+  background: transparent;
+  box-shadow: none;
+}
+
+.round-chip.past:active:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+
+/* Back-recording hint: slim muted line under the bar, visible ONLY while
+   recording into a past round (no everyday cost). */
+.round-past-hint {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
 /* ---------- Scoring view (game screen) ---------- */
 
 /* Sticker cards tilt alternately like a stack of stickers. */
@@ -717,7 +768,147 @@ input::placeholder {
   transform: rotate(-3deg);
 }
 
-/* Inline confirm row (finish / delete): quiet danger cue with actions. */
+/* ---------- Game lifecycle sheet (D-23, design/02-in-header.html) ---------- */
+
+/* Muted hint under a sheet title (lifecycle sheet). */
+.sheet-hint {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+/* The lifecycle sheet's title sits tight above its hint (prototype). */
+.round-lifecycle-sheet .sheet-title {
+  margin-bottom: var(--space-1);
+}
+
+/* Round picker rows: ≥48px (56px), selected = accent fill + white ✓ +
+   "— current" label. 12px gaps: rows carry --shadow-1 (sticker-shadow
+   clear space). Rows scroll past ~6 rounds via max-height; 4px padding so
+   row shadows aren't clipped by the scroll container. */
+.round-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: 40vh;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.round-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 56px;
+  padding: 0 var(--space-3);
+  font: var(--weight-bold) var(--text-md)/1 var(--font-display);
+  text-align: left;
+}
+
+.round-row .round-row-label {
+  flex: 1;
+}
+
+.round-row .round-row-check {
+  display: none;
+  font-weight: var(--weight-display);
+}
+
+.round-row.sel {
+  background: var(--color-accent);
+  color: #fff;
+}
+
+.round-row.sel .round-row-check {
+  display: inline;
+}
+
+/* Primary forward action: full-width accent sticker. */
+.next-round-button {
+  margin-top: var(--space-4);
+  width: 100%;
+  background: var(--color-accent);
+  color: #fff;
+}
+
+/* "End game": quiet destructive action — flat (no sticker shadow), ink
+   border, danger text; ≥12px below the shadowed primary (sticker-shadow
+   rule). Deliberately the sheet's least loud control: ending a game is
+   final, not urgent. */
+.end-game-button {
+  margin-top: var(--space-3);
+  width: 100%;
+  background: var(--color-surface);
+  color: var(--color-danger);
+  box-shadow: none;
+}
+
+.end-game-button:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: none;
+}
+
+/* In-sheet finish confirmation (the app's two-step pattern, kept inside
+   the sheet): message + danger-filled "Confirm end" + flat "Cancel".
+   12px gaps (shadowed confirm button; sticker-shadow ruling). */
+.end-confirm-block {
+  margin-top: var(--space-3);
+}
+
+.end-confirm-message {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.end-confirm-buttons {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.confirm-end-button {
+  flex: 1;
+  background: var(--color-danger);
+  color: #fff;
+}
+
+.cancel-end-button {
+  flex: 1;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: none;
+}
+
+.cancel-end-button:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: none;
+}
+
+/* Locked cue (D-23): quiet centered status line shown when a finished
+   game's card is tapped. */
+.lock-cue {
+  margin: 0 0 var(--space-3);
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+/* Adjustment-card round cues (D-23): which round scoring records into, and
+   the stamp promise — quiet muted lines. */
+.sheet-round-cue {
+  margin: calc(var(--space-2) * -1) 0 var(--space-3);
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.sheet-stamp {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+/* Inline confirm row (delete): quiet danger cue with actions. */
 .confirm-row {
   display: flex;
   flex-wrap: wrap;
@@ -1070,6 +1261,47 @@ input::placeholder {
 
 /* ---------- History timeline ---------- */
 
+/* Timeline container (D-23): holds the round groups (≥2 rounds) or the
+   flat list (single-round games — no round chrome). */
+.timeline {
+  min-width: 0;
+}
+
+/* Round groups (D-23, design/03-history-grouped.html): 24px between
+   groups; the list inside a group sits directly under its header (the
+   header's own 12px bottom margin is the sticker-shadow clear space). */
+.rgroup + .rgroup {
+  margin-top: var(--space-5);
+}
+
+.rgroup .list {
+  margin-top: 0;
+}
+
+/* Round group header: compact sticker label (surface, ink border,
+   --radius-sm, --shadow-1, display-font --text-sm bold, slight −1.5°
+   tilt); tabular numerals for the "Round N · M events" counts. */
+.rhead {
+  display: inline-block;
+  margin: 0 0 var(--space-3);
+  padding: 5px var(--space-3);
+  font: var(--weight-bold) var(--text-sm)/1.2 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 2.5px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-1);
+  transform: rotate(-1.5deg);
+}
+
+/* Cross-round undo note ("undo (Round 1)"): quiet muted pointer to the
+   round the undo corrects — the undo itself is stamped into the round it
+   was recorded in (D-23). */
+.xround {
+  color: var(--color-text-muted);
+}
+
 .history-item {
   padding: var(--space-2) var(--space-3);
   margin-bottom: 0;
@@ -1137,11 +1369,11 @@ input::placeholder {
 
 /* D-14 sticker-shadow clearance: the 48px Filter pill is taller than the
    title row, so it overflows ~5px below it and its 4px shadow reaches the
-   first card. With no filter active the event list directly follows the
+   first card. With no filter active the timeline directly follows the
    title row, so give it the extra top margin needed for the ≥12px layout
    gap (≥8px visibly clear) the shadow rule requires. When a filter is
    active the strip sits between them, so this selector does not match. */
-.title-row + .list {
+.title-row + .timeline {
   margin-top: var(--space-5);
 }
 
@@ -1219,10 +1451,13 @@ input::placeholder {
   font-weight: var(--weight-display);
 }
 
-/* Reserved-dimension placeholder chip: non-interactive ghost. */
-.fchip.soon {
-  cursor: default;
-  border-style: dashed;
+/* Round filter chip (D-23): compact "R1/R2/R3" label, no initials blob —
+   same quick-pick states as the player chips, centered with a tap-target
+   min width. */
+.fchip-round {
+  min-width: var(--tap-target);
+  justify-content: center;
+  padding: 0 var(--space-3);
 }
 
 /* 26px initials blob: wobbly avatar radius, crayon fill via the inherited

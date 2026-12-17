@@ -3,10 +3,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { navigate } from "../router";
 import { eventsRepo, gamesRepo } from "../state/repos";
 import { replay } from "../domain/replay";
-import { filterTimelineByPlayers } from "../domain/historyFilter";
+import {
+  annotateTimeline,
+  filterTimelineByPlayers,
+  filterTimelineByRounds,
+  groupTimelineByRound,
+} from "../domain/historyFilter";
 import { effectiveCrayonColor } from "../domain/gameConfig";
 import { formatEventTime } from "../domain/timeFormat";
 import type { ReplayResult, TimelineEntry } from "../domain/replay";
+import type { AnnotatedTimelineEntry } from "../domain/historyFilter";
 
 interface Props {
   gameId: string;
@@ -23,9 +29,31 @@ interface RosterEntry {
   initial: string;
 }
 
-/** Plural-aware result hint: "N players · M events" (D-22). */
-function resultHint(playerCount: number, eventCount: number): string {
-  return `${playerCount} ${playerCount === 1 ? "player" : "players"} · ${eventCount} ${eventCount === 1 ? "event" : "events"}`;
+/** Dimension-aware result hint (D-22 + D-23): names only the ACTIVE
+ * dimensions — "1 player · 1 round · 3 events"; the event count is always
+ * last. With no dimensions selected the caller passes the full counts, which
+ * reproduces today's "N players · M events" format. */
+function dimensionHint(
+  playerCount: number,
+  roundCount: number,
+  eventCount: number,
+): string {
+  const parts: string[] = [];
+  if (playerCount > 0) {
+    parts.push(
+      `${playerCount} ${playerCount === 1 ? "player" : "players"}`,
+    );
+  }
+  if (roundCount > 0) {
+    parts.push(`${roundCount} ${roundCount === 1 ? "round" : "rounds"}`);
+  }
+  parts.push(`${eventCount} ${eventCount === 1 ? "event" : "events"}`);
+  return parts.join(" · ");
+}
+
+/** Sticker round-group header label: "Round N · M events" (plural-aware). */
+function roundHeaderLabel(round: number, count: number): string {
+  return `Round ${round} · ${count} ${count === 1 ? "event" : "events"}`;
 }
 
 /** Event timeline derived from the append-only log via replay (TASKS task
@@ -40,10 +68,17 @@ export default function HistoryScreen({ gameId }: Props) {
   const [entries, setEntries] = useState<readonly TimelineEntry[]>([]);
   const [roster, setRoster] = useState<readonly RosterEntry[]>([]);
   const [gameName, setGameName] = useState<string | undefined>();
-  // Committed filter set (drives timeline + badge + strip); empty = all.
+  // Committed filter sets (drives timeline + badge + strip); empty = that
+  // dimension is unfiltered. Players (D-22) AND rounds (D-23).
   const [committed, setCommitted] = useState<ReadonlySet<string>>(new Set());
-  // Sheet draft — chips edit this; Apply commits, Clear resets it.
+  const [committedRounds, setCommittedRounds] = useState<
+    ReadonlySet<number>
+  >(new Set());
+  // Sheet drafts — chips edit these; Apply commits, Clear resets both.
   const [draft, setDraft] = useState<ReadonlySet<string>>(new Set());
+  const [draftRounds, setDraftRounds] = useState<ReadonlySet<number>>(
+    new Set(),
+  );
   // Adjustment-card (D-18) sheet mechanics, mirroring GameScreen: the sheet
   // mounts without `.open`, gains it two frames later so the slide-in
   // transition runs; close slides out, then unmounts (an invisible sheet
@@ -104,11 +139,12 @@ export default function HistoryScreen({ gameId }: Props) {
     sheetRef.current?.focus({ preventScroll: true });
   }, [sheetMounted]);
 
-  /** Open the filter sheet: seed the draft from the committed set. */
+  /** Open the filter sheet: seed both drafts from the committed sets. */
   function openFilterSheet(opener?: HTMLElement) {
     openerRef.current = opener ?? null;
     window.clearTimeout(closeTimer.current);
     setDraft(new Set(committed));
+    setDraftRounds(new Set(committedRounds));
     if (sheetMounted) {
       // Re-tapped while the sheet is closing (mount not yet torn down):
       // slide back in instead of re-triggering the mount effect — the same
@@ -183,9 +219,19 @@ export default function HistoryScreen({ gameId }: Props) {
     });
   }
 
-  /** Apply commits the draft and closes the sheet. */
+  function toggleDraftRound(round: number) {
+    setDraftRounds((prev) => {
+      const next = new Set(prev);
+      if (next.has(round)) next.delete(round);
+      else next.add(round);
+      return next;
+    });
+  }
+
+  /** Apply commits both drafts and closes the sheet. */
   function applyFilter() {
     setCommitted(new Set(draft));
+    setCommittedRounds(new Set(draftRounds));
     closeFilterSheet();
   }
 
@@ -199,29 +245,128 @@ export default function HistoryScreen({ gameId }: Props) {
     });
   }
 
+  /** Strip removal for a round chip (same immediate-removal semantics). */
+  function removeFromRoundFilter(round: number) {
+    setCommittedRounds((prev) => {
+      const next = new Set(prev);
+      next.delete(round);
+      return next;
+    });
+  }
+
   if (!loaded) return <main className="screen">Loading…</main>;
 
   const rosterById = new Map(roster.map((entry) => [entry.id, entry]));
-  // Default (no selection) = full timeline; otherwise the pure client-side
-  // projection — totalAfter values come from the FULL replay and are never
-  // recomputed over the subset.
-  const visibleEntries =
-    committed.size === 0
-      ? entries
-      : filterTimelineByPlayers(entries, committed);
+  // Rounds present in the log (legacy events → Round 1), ascending — the
+  // filter chips' source of truth. Round chrome (group headers) appears only
+  // once ≥2 rounds exist; unused games stay visually flat on Round 1.
+  const roundSet = new Set<number>();
+  for (const { event } of entries) roundSet.add(event.round ?? 1);
+  const availableRounds = Array.from(roundSet).sort((a, b) => a - b);
+  const grouped = availableRounds.length >= 2;
 
-  // Display order: newest-first — reverse the chronological replay order for
+  // Display projection (D-22 + D-23): annotate FIRST — cross-round undo
+  // pairing runs against the ENTIRE log — then AND the player and round
+  // filters (empty set = that dimension unfiltered), then group. Empty
+  // selection = full timeline; totalAfter values come from the FULL replay
+  // and are never recomputed over the subset.
+  const annotated = annotateTimeline(entries);
+  const visibleEntries = filterTimelineByRounds(
+    filterTimelineByPlayers(annotated, committed),
+    committedRounds,
+  );
+  const committedCount = committed.size + committedRounds.size;
+  const hasFilter = committedCount > 0;
+
+  // Display order: newest-first. Grouped: groups newest-round-first, events
+  // newest-first within a group (groupTimelineByRound); zero-entry groups
+  // are never produced. Flat: reverse the chronological replay order for
   // rendering only. Each card still shows its chronological running total
   // (totalAfter from the FULL replay); the count hints are order-independent.
+  const roundGroups = groupTimelineByRound(visibleEntries);
   const displayEntries = [...visibleEntries].reverse();
 
-  // In-sheet hint reflects the DRAFT while open (what Apply would commit);
-  // an empty draft means "show all".
-  const draftPlayers = draft.size === 0 ? roster.length : draft.size;
-  const draftEvents =
-    draft.size === 0
-      ? entries.length
-      : filterTimelineByPlayers(entries, draft).length;
+  // In-sheet hint reflects the DRAFT while open (what Apply would commit).
+  // No dimension selected = today's format ("N players · M events");
+  // otherwise dimension-aware ("1 player · 1 round · 3 events").
+  const draftEmpty = draft.size === 0 && draftRounds.size === 0;
+  const draftHint = draftEmpty
+    ? dimensionHint(roster.length, 0, entries.length)
+    : dimensionHint(
+        draft.size,
+        draftRounds.size,
+        filterTimelineByRounds(
+          filterTimelineByPlayers(annotated, draft),
+          draftRounds,
+        ).length,
+      );
+
+  /** One event card — shared by flat and grouped rendering. */
+  function renderEventCard(entry: AnnotatedTimelineEntry) {
+    const { event, totalAfter } = entry;
+    const person = rosterById.get(event.player_id);
+    return (
+      <li
+        key={event.id}
+        data-testid={`event-item-${event.seq}`}
+        data-player={event.player_id}
+        data-round={event.round ?? 1}
+        className="card history-item"
+      >
+        <div className="history-head">
+          <span className="player-name">
+            {/* Decorative crayon dot (D-22): identity only, no state
+                meaning; aria-hidden. Roster colors already resolved
+                via effectiveCrayonColor (index-cycle fallback for
+                legacy players, same as GameScreen). */}
+            <span
+              className={`pdot${person ? ` ${person.colorClass}` : ""}`}
+              aria-hidden="true"
+            />
+            {person?.name ?? "Unknown player"}
+          </span>
+          <span
+            data-testid={`event-delta-${event.seq}`}
+            className="history-delta"
+          >
+            {event.delta >= 0 ? `+${event.delta}` : event.delta}
+          </span>
+        </div>
+        <div className="history-meta">
+          <span
+            data-testid={`event-kind-${event.seq}`}
+            className="history-kind"
+          >
+            {event.kind}
+            {/* Cross-round undo note (D-23): the undo is stamped into the
+                round it was recorded in, with a quiet pointer to the round
+                it corrects. Same-round undos carry no note. */}
+            {entry.undoneRound != null && (
+              <span
+                className="xround"
+                data-testid={`event-xround-${event.seq}`}
+              >
+                {" "}
+                {`(Round ${entry.undoneRound})`}
+              </span>
+            )}
+          </span>
+          <span data-testid={`event-ts-${event.seq}`}>
+            {formatEventTime(event.ts)}
+          </span>
+          <span className="list-item-meta">total {totalAfter}</span>
+        </div>
+      </li>
+    );
+  }
+
+  const emptyMessage = hasFilter ? (
+    <li className="empty" data-testid="history-filter-empty">
+      No events match the selected filters.
+    </li>
+  ) : (
+    <li className="empty" data-testid="history-empty">No events yet.</li>
+  );
 
   return (
     <main className="screen" data-testid="history-view">
@@ -249,9 +394,9 @@ export default function HistoryScreen({ gameId }: Props) {
           aria-expanded={sheetMounted}
           aria-controls="filter-sheet"
           aria-label={
-            committed.size === 0
+            committedCount === 0
               ? "Filter events"
-              : `Filter events — ${committed.size} active ${committed.size === 1 ? "filter" : "filters"}`
+              : `Filter events — ${committedCount} active ${committedCount === 1 ? "filter" : "filters"}`
           }
           onClick={(event) => openFilterSheet(event.currentTarget)}
         >
@@ -260,19 +405,20 @@ export default function HistoryScreen({ gameId }: Props) {
             data-testid="filter-badge"
             className="filter-badge"
             aria-hidden="true"
-            hidden={committed.size === 0}
+            hidden={committedCount === 0}
           >
-            {committed.size}
+            {committedCount}
           </span>
         </button>
       </div>
       {/* Active-filter strip: pinned between header and timeline, visible
-          only when ≥1 player is committed (D-22). */}
-      {committed.size > 0 && (
+          only when ≥1 filter is committed — players (D-22) and/or rounds
+          (D-23). */}
+      {hasFilter && (
         <section
           data-testid="filter-strip"
           className="fstrip"
-          aria-label="Active player filters"
+          aria-label="Active filters"
         >
           <div className="fstrip-row">
             {/* One removable chip per committed player, in committed order. */}
@@ -301,12 +447,34 @@ export default function HistoryScreen({ gameId }: Props) {
                 </button>
               );
             })}
+            {/* Removable round chips (D-23): ascending, after the player
+                chips — the whole chip is the tap target. */}
+            {Array.from(committedRounds)
+              .sort((a, b) => a - b)
+              .map((round) => (
+                <button
+                  key={round}
+                  type="button"
+                  data-testid={`strip-chip-round-${round}`}
+                  className="fchip sel fchip-round"
+                  aria-label={`Remove Round ${round} from filter`}
+                  onClick={() => removeFromRoundFilter(round)}
+                >
+                  <span>Round {round}</span>
+                  <span className="fchip-rm" aria-hidden="true">
+                    ✕
+                  </span>
+                </button>
+              ))}
             <button
               type="button"
               data-testid="strip-clear"
               className="fstrip-clear"
-              aria-label="Clear player filters"
-              onClick={() => setCommitted(new Set())}
+              aria-label="Clear all filters"
+              onClick={() => {
+                setCommitted(new Set());
+                setCommittedRounds(new Set());
+              }}
             >
               Clear ✕
             </button>
@@ -316,66 +484,40 @@ export default function HistoryScreen({ gameId }: Props) {
             className="strip-hint"
             aria-live="polite"
           >
-            {resultHint(committed.size, visibleEntries.length)}
+            {dimensionHint(
+              committed.size,
+              committedRounds.size,
+              visibleEntries.length,
+            )}
           </p>
         </section>
       )}
-      <ul data-testid="event-list" className="list">
-        {displayEntries.map(({ event, totalAfter }) => {
-          const person = rosterById.get(event.player_id);
-          return (
-            <li
-              key={event.id}
-              data-testid={`event-item-${event.seq}`}
-              data-player={event.player_id}
-              className="card history-item"
+      {/* Timeline: GROUPED by round when the game has ≥2 rounds (D-23) —
+          newest-first groups with sticker headers, events newest-first
+          within a group, zero-entry groups omitted under any filter
+          combination. Single-round games stay flat (no round chrome). */}
+      <div data-testid="event-list" className="timeline">
+        {grouped && roundGroups.length > 0 ? (
+          roundGroups.map((group) => (
+            <section
+              key={group.round}
+              data-testid={`round-group-${group.round}`}
+              className="rgroup"
+              aria-label={`Round ${group.round}`}
             >
-              <div className="history-head">
-                <span className="player-name">
-                  {/* Decorative crayon dot (D-22): identity only, no state
-                      meaning; aria-hidden. Roster colors already resolved
-                      via effectiveCrayonColor (index-cycle fallback for
-                      legacy players, same as GameScreen). */}
-                  <span
-                    className={`pdot${person ? ` ${person.colorClass}` : ""}`}
-                    aria-hidden="true"
-                  />
-                  {person?.name ?? "Unknown player"}
-                </span>
-                <span
-                  data-testid={`event-delta-${event.seq}`}
-                  className="history-delta"
-                >
-                  {event.delta >= 0 ? `+${event.delta}` : event.delta}
-                </span>
-              </div>
-              <div className="history-meta">
-                <span data-testid={`event-kind-${event.seq}`} className="history-kind">
-                  {event.kind}
-                </span>
-                <span data-testid={`event-ts-${event.seq}`}>
-                  {formatEventTime(event.ts)}
-                </span>
-                <span className="list-item-meta">
-                  total {totalAfter}
-                </span>
-              </div>
-            </li>
-          );
-        })}
-        {visibleEntries.length === 0 &&
-          (committed.size === 0 ? (
-            <li className="empty" data-testid="history-empty">
-              No events yet.
-            </li>
-          ) : (
-            // Selection with no events (e.g. a player who never scored) —
-            // a message, not a blank list.
-            <li className="empty" data-testid="history-filter-empty">
-              No events match the selected players.
-            </li>
-          ))}
-      </ul>
+              <h2 data-testid={`round-header-${group.round}`} className="rhead">
+                {roundHeaderLabel(group.round, group.count)}
+              </h2>
+              <ul className="list">{group.entries.map(renderEventCard)}</ul>
+            </section>
+          ))
+        ) : (
+          <ul className="list">
+            {!grouped && displayEntries.map(renderEventCard)}
+            {visibleEntries.length === 0 && emptyMessage}
+          </ul>
+        )}
+      </div>
       {sheetMounted && (
         <>
           {/* Scrim tap cancels: discards the draft. */}
@@ -434,20 +576,44 @@ export default function HistoryScreen({ gameId }: Props) {
                 )}
               </div>
             </div>
-            {/* Reserved second filter group (D-22): non-interactive
-                placeholder so the Round dimension slots in later without
-                layout rework. Round filtering is out of scope here. */}
-            <div className="group" aria-label="Round (reserved)">
-              <span className="field-label">Round</span>
-              <div className="chips">
-                <span className="fchip soon" aria-disabled="true">
-                  Round — soon
-                </span>
+            {/* Round filter group (D-23 — the reserved spot from D-22 is
+                LIVE): multi-select quick-pick chips, AND-ed with the player
+                filter. One chip per round present in the log (legacy events
+                → R1). */}
+            <div className="group">
+              <span className="field-label" id="filter-rounds-label">
+                Round
+              </span>
+              <div
+                className="chips"
+                role="group"
+                aria-labelledby="filter-rounds-label"
+              >
+                {availableRounds.map((round) => {
+                  const on = draftRounds.has(round);
+                  return (
+                    <button
+                      key={round}
+                      type="button"
+                      data-testid={`filter-chip-round-${round}`}
+                      className={`fchip fchip-round${on ? " sel" : ""}`}
+                      aria-pressed={on}
+                      aria-label={`Round ${round}`}
+                      onClick={() => toggleDraftRound(round)}
+                    >
+                      <span>R{round}</span>
+                      <span className="fchip-check" aria-hidden="true">
+                        ✓
+                      </span>
+                    </button>
+                  );
+                })}
+                {availableRounds.length === 0 && (
+                  <p className="hint">
+                    Round chips appear here once scoring begins.
+                  </p>
+                )}
               </div>
-              <p className="hint">
-                A second filter group is coming later — this spot is reserved
-                for it.
-              </p>
             </div>
             <div className="sheet-meta">
               <p
@@ -455,7 +621,7 @@ export default function HistoryScreen({ gameId }: Props) {
                 className="hint"
                 aria-live="polite"
               >
-                {resultHint(draftPlayers, draftEvents)}
+                {draftHint}
               </p>
             </div>
             <div className="sheet-actions">
