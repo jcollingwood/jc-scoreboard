@@ -196,6 +196,29 @@ read as "no padding" once the shadow overlaps them.
   decorative **crayon dot** precedes each player name on history cards
   (identity only, no state meaning). Default = no filter = full
   timeline, strip hidden.
+- **Rounds (D-23):** every game scores within a round — ALWAYS ON, no
+  toggle (a game that never advances simply stays on Round 1). **In-header
+  round chip:** a compact "R3 ▾" pill in the slim game header (tabular
+  numerals, header-pill language); it opens the **game lifecycle sheet** —
+  round rows (≥48px, selected = accent fill + white ✓ + "— current"
+  label; rows scroll past ~6 rounds via max-height) for jumping to ANY
+  round (backward allowed, NO confirmation), the primary
+  **"Start next round →"** button, and a quiet **"End game"** danger ghost
+  that keeps the app's two-step finish confirmation INSIDE the sheet
+  (message + danger-filled "Confirm end" + flat "Cancel"; only Confirm
+  ends the game). **Back-recording** (active round older than the latest):
+  the chip drops to a dashed ghost (flat, muted, no shadow) + a slim muted
+  hint line under the bar ("Back-recording — new scores land in Round N."),
+  visible only in that state. **Finished:** the chip swaps for a quiet
+  "Finished" tag (flat muted outline, slight tilt) in the chip's slot; the
+  lifecycle sheet is unreachable and scoring locks. History groups the
+  timeline **by round**: newest-first groups, events newest-first within a
+  group, compact sticker **round headers** ("Round 3 · 4 events"); groups
+  with no visible events are omitted (filters never leave empty groups).
+  The filter sheet's second group is live: multi-select **round
+  filter-chips** (compact "R1/R2/R3" labels, quick-pick states) AND-ed
+  with the player filter and shown together in the removable-chip strip;
+  the result hint is dimension-aware ("1 player · 1 round · 3 events").
 
 ## Iconography
 
@@ -206,6 +229,12 @@ hand-drawn leader star (inline SVG, `--star` fill, `1.6` stroke
 
 ## Change log
 
+- 2026-12-17 — v1.6 (D-23): `rounds` exploration adopted — in-header round
+  chip + game lifecycle sheet (round-jump rows, "Start next round →",
+  two-step "End game" confirmation kept in-sheet), back-recording
+  dashed-ghost treatment + hint line, finished-tag swap, round-grouped
+  history with sticker headers, live round filter-chip group +
+  dimension-aware result hint.
 - 2026-12-16 — v1.5 (D-22): `history-player-filter` exploration adopted —
   history player-filter conventions: Filter pill + active-count badge,
   draft/Apply/Clear filter sheet with a reserved second filter group,
