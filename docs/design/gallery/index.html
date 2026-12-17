@@ -34,6 +34,53 @@
      Group by topic in <section> blocks; keep newest topics on top. -->
 
 <section>
+  <h2>history-player-filter — filtering the game history by player</h2>
+  <p class="meta">Directions for multi-select player filtering on the per-game history timeline (default = no selection = all events). Same mock in all: game "Game Night", players Alice/Bob/Cara/Dev, 14 events incl. an undo and a correct, with per-player running totals. A future follow-up adds "Round" as a second filter dimension — 02/04 visibly reserve its spot. <strong>04 — combined is the user-chosen consolidation direction (2026-12-16 feedback, Option 2): 02's Filter pill + sheet as the ONLY place to edit the filter, plus an active-filter strip of removable chips (tap to remove) that appears only while a filter is active; no totals strip.</strong> Still nothing adopted. Interactive: tap chips to filter. Hooks: <code>?f=alice,bob</code> preselects, <code>#open</code> opens the sheet (02, 04 — they combine). <a href="../explore/history-player-filter/notes.md">notes</a></p>
+  <div class="row">
+    <figure>
+      <div class="frame"><iframe src="../explore/history-player-filter/01-inline-chips.html" title="01 — inline chips, default"></iframe></div>
+      <figcaption>01 · inline chips (default) — always-visible sticky chip row under the header; no selection = full timeline + "4 players · 14 events" hint</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/history-player-filter/01-inline-chips.html?f=alice,bob" title="01 — inline chips, filtered"></iframe></div>
+      <figcaption>01 · filtered (#f=alice,bob) — selected chips = accent fill + ✓ + shadow; timeline shows only their events with running totals; Clear ✕ appears</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/history-player-filter/02-sheet-filter.html" title="02 — sheet filter, default"></iframe></div>
+      <figcaption>02 · sheet filter (default) — slim "Filter" pill in the header (badge appears when filters are active); timeline unfiltered</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/history-player-filter/02-sheet-filter.html#open" title="02 — sheet filter, open"></iframe></div>
+      <figcaption>02 · sheet open (#open) — bottom sheet over the scrim: player chips + Apply/Clear, and a reserved "Round — soon" group for the follow-up dimension</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/history-player-filter/02-sheet-filter.html?f=alice,cara" title="02 — sheet filter, filtered"></iframe></div>
+      <figcaption>02 · filtered (#f=alice,cara) — committed filter: badge shows 2, timeline shows Alice + Cara's 8 events</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/history-player-filter/03-focus-summary.html" title="03 — focus summary, default"></iframe></div>
+      <figcaption>03 · focus summary (default) — inline chips like 01; no selection = full timeline, no summary strip</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/history-player-filter/03-focus-summary.html?f=alice,dev" title="03 — focus summary, filtered"></iframe></div>
+      <figcaption>03 · filtered (#f=alice,dev) — selecting players reveals a compact summary strip (avatar + current replay total), so filtering doubles as a mini scorecard</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/history-player-filter/04-combined.html" title="04 — combined, default"></iframe></div>
+      <figcaption>04 · combined (default) — clean history like 02: Filter pill only, no strip until a filter is active; full timeline</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/history-player-filter/04-combined.html#open" title="04 — combined, sheet open"></iframe></div>
+      <figcaption>04 · sheet open (#open) — 02's filter sheet: the ONLY place to edit the filter; draft + Apply/Clear, reserved "Round — soon" group</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/history-player-filter/04-combined.html?f=alice,bob" title="04 — combined, filtered"></iframe></div>
+      <figcaption>04 · filtered (#f=alice,bob) — active-filter strip appears: removable chips (tap to remove) + Clear ✕, badge 2, timeline = their 7 events</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section>
   <h2>game-config — refining the New Game page (crayon colors at naming, leader rule, add-player flow)</h2>
   <p class="meta"><strong>04 — consolidated: ADOPTED 2026-12-16 (D-21)</strong> — it fuses 02's sheet add-player flow — with the "+" trigger at the END of the player roster — with 03's template card (Classic + Custom only), all config on one page. 01–03 are frozen exploration references (crayon color at naming, highest/lowest/off leader rule, add-player flow directions; 03 previews the future game-template layer, D-4). <strong>Adopted:</strong> DESIGN.md v1.4 conventions + feature folder <code>docs/features/game-config/</code> (canonical prototype copy with ADOPTED header); implementation is a separate feature-workflow task. The page scrolls past 844px with the 4-player roster (like the real screen); each frame shows the top. <a href="../explore/game-config/notes.md">notes</a></p>
   <div class="row">

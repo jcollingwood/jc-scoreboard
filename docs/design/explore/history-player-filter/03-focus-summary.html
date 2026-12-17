@@ -1,0 +1,349 @@
+<!-- history-player-filter exploration — variant 03 "focus summary": inline
+     chips like 01, BUT when one or more players are selected a compact
+     per-player summary strip appears above the timeline — each selected
+     player's avatar blob + current replay total — so filtering doubles as a
+     "how is each of these players doing" view. Default = no selection =
+     full timeline, strip hidden. Same mock as 01/02 (Game Night,
+     Alice/Bob/Cara/Dev, 14 events).
+     Review hooks: ?f=alice,dev preselects players on load (screenshot hook). -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03 — Focus summary: filter + per-player totals</title>
+<style>
+  /* Tokens: DESIGN.md v1.4 "Crayon Box" (canonical values copied verbatim).
+     PROPOSED (see notes.md): player filter-chip; summary-strip item (compact
+     D-19 card internals: avatar + name + total); result-hint row; crayon dot
+     on history cards. Page surround = review scaffolding. */
+  :root {
+    --color-bg: #eef6fc;
+    --color-surface: #ffffff;
+    --color-text: #2b3138;
+    --color-text-muted: #5c6672;
+    --color-accent: #1864ab;
+    --color-danger: #e03131;
+    --color-success: #2b8a3e;
+    --color-border: #2b3138;
+    --scrim: rgba(43, 49, 56, 0.35);
+    --star: #ffd43b;
+
+    --crayon-red: #e03131;
+    --crayon-blue: #1971c2;
+    --crayon-green: #2f7a33;
+    --crayon-purple: #9c36b5;
+
+    --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-display: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --text-xs: 11px; --text-sm: 13px; --text-md: 15px; --text-lg: 18px;
+    --text-xl: 24px; --text-2xl: 32px; --text-3xl: 42px;
+    --weight-regular: 400; --weight-bold: 700; --weight-display: 800;
+
+    --space-1: 4px; --space-2: 8px; --space-3: 12px;
+    --space-4: 16px; --space-5: 24px; --space-6: 32px;
+    --radius-sm: 10px 14px 11px 15px / 14px 10px 15px 11px;
+    --radius-md: 16px 20px 17px 21px / 20px 16px 21px 17px;
+    --radius-lg: 20px 26px 22px 27px / 26px 20px 27px 22px;
+    --tap-target: 48px;
+
+    --shadow-1: 3px 4px 0 rgba(43, 49, 56, 0.85);
+    --motion-fast: 120ms; --motion-base: 240ms;
+    --ease-standard: cubic-bezier(0.34, 1.4, 0.64, 1);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh; overflow-x: hidden;
+    /* Review scaffolding only (neutral surround — see notes.md). */
+    background: #e9edf1;
+    font: var(--weight-regular) var(--text-md)/1.45 var(--font-body);
+    color: var(--color-text);
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+
+  /* ---------- 390×844 phone frame ---------- */
+  .phone {
+    position: relative;
+    width: 390px; height: 844px; margin: 0 auto; overflow: hidden;
+    display: flex; flex-direction: column;
+    background:
+      repeating-linear-gradient(to bottom, transparent 0 27px, rgba(28,126,214,.10) 27px 28px),
+      var(--color-bg);
+    box-shadow: 0 4px 18px rgba(43, 49, 56, 0.18);
+  }
+
+  /* ---------- Header ---------- */
+  .head { flex: none; padding: var(--space-3) var(--space-4) 0; }
+  .back {
+    display: block; min-height: var(--tap-target); padding: 0 var(--space-2);
+    margin: 0 0 var(--space-1) calc(var(--space-2) * -1);
+    border: none; background: none; box-shadow: none;
+    color: var(--color-text-muted); font-size: var(--text-md); font-weight: var(--weight-bold);
+  }
+  .title-wrap { position: relative; width: max-content; max-width: 100%; margin: 0 auto; }
+  .title-wrap h1 {
+    font: var(--weight-display) var(--text-2xl)/1.2 var(--font-display);
+    letter-spacing: -0.01em; margin: 0; transform: rotate(-1.5deg);
+    overflow-wrap: anywhere;
+  }
+
+  /* ---------- Chip row (same component as 01) ---------- */
+  .chipbar { flex: none; padding: var(--space-2) var(--space-4) 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  .chip {
+    display: inline-flex; align-items: center; gap: var(--space-2);
+    min-height: var(--tap-target); padding: 0 var(--space-3) 0 var(--space-2);
+    font: var(--weight-bold) var(--text-md)/1 var(--font-display);
+    border: 2.5px dashed var(--color-text-muted); border-radius: var(--radius-md);
+    background: none; box-shadow: none; color: var(--color-text-muted);
+    transition: transform var(--motion-fast) var(--ease-standard);
+  }
+  .chip:active { transform: translate(1px, 1px); }
+  .chip .check { display: none; font-weight: var(--weight-display); }
+  .chip.sel {
+    border-style: solid; border-color: var(--color-border);
+    background: var(--color-accent); color: #fff; box-shadow: var(--shadow-1);
+  }
+  .chip.sel .check { display: inline; }
+  .blob {
+    flex: none; width: 26px; height: 26px; display: grid; place-items: center;
+    border: 2px solid var(--color-border);
+    border-radius: 47% 53% 45% 55% / 52% 46% 54% 48%;
+    font: var(--weight-display) var(--text-xs)/1 var(--font-display); color: #fff;
+  }
+  .blob.c-red { background: var(--crayon-red); }
+  .blob.c-blue { background: var(--crayon-blue); }
+  .blob.c-green { background: var(--crayon-green); }
+  .blob.c-purple { background: var(--crayon-purple); }
+
+  .filter-meta {
+    display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+    margin-top: var(--space-3); /* ≥12px below shadowed selected chips */
+  }
+  .hint { margin: 0; font-size: var(--text-sm); color: var(--color-text-muted); }
+  .clear {
+    flex: none; min-height: var(--tap-target); padding: 0 var(--space-3);
+    font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
+    background: none; box-shadow: none; border: 2.5px dashed var(--color-text-muted);
+    border-radius: var(--radius-md); color: var(--color-text-muted);
+  }
+  .clear[hidden] { display: none; }
+
+  /* ---------- PROPOSED — summary strip (appears when ≥1 player selected) ----
+     Compact D-19 internals per selected player: avatar blob · name · total
+     (replay totals). Totals use the player's crayon color on white — the
+     sanctioned decorative direction (≥4.5:1). */
+  .summary {
+    flex: none; display: flex; flex-wrap: wrap; gap: var(--space-2);
+    padding: var(--space-3) var(--space-4) 0;
+  }
+  .summary[hidden] { display: none; }
+  .sum-item {
+    display: flex; align-items: center; gap: var(--space-2);
+    background: var(--color-surface);
+    border: 2px solid var(--color-border); border-radius: var(--radius-md);
+    padding: 6px 12px 6px 6px;
+  }
+  .sum-avatar {
+    flex: none; width: 40px; height: 40px; display: grid; place-items: center;
+    border: 2px solid var(--color-border);
+    border-radius: 47% 53% 45% 55% / 52% 46% 54% 48%;
+    font: var(--weight-display) var(--text-md)/1 var(--font-display); color: #fff;
+    transform: rotate(-4deg);
+  }
+  .sum-avatar.c-red { background: var(--crayon-red); }
+  .sum-avatar.c-blue { background: var(--crayon-blue); }
+  .sum-avatar.c-green { background: var(--crayon-green); }
+  .sum-avatar.c-purple { background: var(--crayon-purple); }
+  .sum-col { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .sum-name {
+    font: var(--weight-bold) var(--text-sm)/1.2 var(--font-display);
+    color: var(--color-text-muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .sum-total {
+    font: var(--weight-display) var(--text-xl)/1.1 var(--font-display);
+    font-variant-numeric: tabular-nums;
+  }
+  .sum-total.c-red { color: var(--crayon-red); }
+  .sum-total.c-blue { color: var(--crayon-blue); }
+  .sum-total.c-green { color: var(--crayon-green); }
+  .sum-total.c-purple { color: var(--crayon-purple); }
+
+  /* ---------- Timeline ---------- */
+  .timeline { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--space-3) var(--space-4) var(--space-5); }
+  .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+  .card {
+    background: var(--color-surface);
+    border: 2.5px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-1);
+  }
+  .history-item { padding: var(--space-2) var(--space-3); }
+  .history-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); }
+  .player-name { font-size: var(--text-md); font-weight: var(--weight-bold); }
+  .pdot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+  .pdot.c-red { background: var(--crayon-red); }
+  .pdot.c-blue { background: var(--crayon-blue); }
+  .pdot.c-green { background: var(--crayon-green); }
+  .pdot.c-purple { background: var(--crayon-purple); }
+  .history-delta { font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; }
+  .history-meta {
+    display: flex; gap: var(--space-3); align-items: baseline; flex-wrap: wrap;
+    color: var(--color-text-muted); font-size: var(--text-sm);
+  }
+  .history-kind { text-transform: capitalize; font-weight: var(--weight-bold); }
+  .list-item-meta { color: var(--color-text-muted); font-size: var(--text-sm); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <header class="head">
+    <button class="back" aria-label="Back to Game Night">← Back to Game Night</button>
+    <div class="title-wrap"><h1>Game Night</h1></div>
+  </header>
+
+  <div class="chipbar">
+    <div class="chips" id="chips" role="group" aria-label="Filter by player (none selected = show all)"></div>
+    <div class="filter-meta">
+      <p class="hint" id="hint" aria-live="polite"></p>
+      <button class="clear" id="clear" hidden aria-label="Clear player filter">Clear ✕</button>
+    </div>
+  </div>
+
+  <section class="summary" id="summary" aria-label="Selected players' totals" hidden></section>
+
+  <div class="timeline">
+    <ul class="list" id="events" aria-label="Scoring events"></ul>
+  </div>
+</div>
+
+<script>
+  // ---- Mock: game "Game Night" (same data in all three variants; see notes.md) ----
+  const PLAYERS = [
+    { id: "alice", name: "Alice", color: "red" },
+    { id: "bob", name: "Bob", color: "blue" },
+    { id: "cara", name: "Cara", color: "green" },
+    { id: "dev", name: "Dev", color: "purple" },
+  ];
+  const EVENTS = [
+    { seq: 1,  player: "alice", delta: 5,  kind: "add",     time: "4:05 PM" },
+    { seq: 2,  player: "bob",   delta: 5,  kind: "add",     time: "4:07 PM" },
+    { seq: 3,  player: "cara",  delta: 10, kind: "add",     time: "4:09 PM" },
+    { seq: 4,  player: "alice", delta: 5,  kind: "add",     time: "4:12 PM" },
+    { seq: 5,  player: "dev",   delta: 5,  kind: "add",     time: "4:15 PM" },
+    { seq: 6,  player: "cara",  delta: -5, kind: "undo",    time: "4:18 PM" },
+    { seq: 7,  player: "alice", delta: 10, kind: "add",     time: "4:21 PM" },
+    { seq: 8,  player: "bob",   delta: 5,  kind: "add",     time: "4:24 PM" },
+    { seq: 9,  player: "dev",   delta: -5, kind: "correct", time: "4:27 PM" },
+    { seq: 10, player: "cara",  delta: 5,  kind: "add",     time: "4:30 PM" },
+    { seq: 11, player: "alice", delta: -5, kind: "undo",    time: "4:33 PM" },
+    { seq: 12, player: "bob",   delta: 10, kind: "add",     time: "4:36 PM" },
+    { seq: 13, player: "dev",   delta: 5,  kind: "add",     time: "4:40 PM" },
+    { seq: 14, player: "cara",  delta: 5,  kind: "add",     time: "4:44 PM" },
+  ];
+  // replay(): uniform sum over signed deltas (domain/replay.ts semantics).
+  function replay() {
+    const totals = {};
+    return EVENTS.map((e) => {
+      totals[e.player] = (totals[e.player] ?? 0) + e.delta;
+      return { ...e, totalAfter: totals[e.player] };
+    });
+  }
+  const byId = Object.fromEntries(PLAYERS.map((p) => [p.id, p]));
+
+  // Default = NO selection = full timeline. ?f=alice,dev preselects (hook).
+  const wanted = new URLSearchParams(location.search).get("f");
+  const selected = new Set((wanted || "").split(",").filter((id) => byId[id]));
+
+  const chipsEl = document.getElementById("chips");
+  const eventsEl = document.getElementById("events");
+  const hintEl = document.getElementById("hint");
+  const clearEl = document.getElementById("clear");
+  const summaryEl = document.getElementById("summary");
+
+  function renderChips() {
+    chipsEl.innerHTML = "";
+    PLAYERS.forEach((p) => {
+      const b = document.createElement("button");
+      const on = selected.has(p.id);
+      b.className = "chip" + (on ? " sel" : "");
+      b.dataset.player = p.id;
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      b.innerHTML =
+        '<span class="blob c-' + p.color + '" aria-hidden="true">' + p.name[0] + "</span>" +
+        "<span>" + p.name + "</span>" +
+        '<span class="check" aria-hidden="true">✓</span>';
+      b.addEventListener("click", () => {
+        if (selected.has(p.id)) selected.delete(p.id); else selected.add(p.id);
+        render();
+      });
+      chipsEl.appendChild(b);
+    });
+  }
+
+  // PROPOSED — per-player summary strip: avatar + name + current replay total
+  // for each SELECTED player (roster order). Hidden when nothing is selected.
+  function renderSummary() {
+    if (selected.size === 0) { summaryEl.hidden = true; summaryEl.innerHTML = ""; return; }
+    const totals = {};
+    replay().forEach((e) => { totals[e.player] = e.totalAfter; });
+    summaryEl.hidden = false;
+    summaryEl.innerHTML = "";
+    PLAYERS.filter((p) => selected.has(p.id)).forEach((p) => {
+      const item = document.createElement("div");
+      item.className = "sum-item";
+      item.dataset.player = p.id;
+      item.innerHTML =
+        '<span class="sum-avatar c-' + p.color + '" aria-hidden="true">' + p.name[0] + "</span>" +
+        '<span class="sum-col">' +
+          '<span class="sum-name">' + p.name + "</span>" +
+          '<span class="sum-total c-' + p.color + '">' + totals[p.id] + "</span>" +
+        "</span>";
+      summaryEl.appendChild(item);
+    });
+  }
+
+  function renderTimeline() {
+    const entries = replay();
+    const shown = selected.size ? entries.filter((e) => selected.has(e.player)) : entries;
+    eventsEl.innerHTML = "";
+    shown.forEach((e) => {
+      const p = byId[e.player];
+      const li = document.createElement("li");
+      li.className = "card history-item";
+      li.dataset.player = e.player;
+      li.dataset.seq = e.seq;
+      li.innerHTML =
+        '<div class="history-head">' +
+          '<span class="player-name"><span class="pdot c-' + p.color + '" aria-hidden="true"></span>' + p.name + "</span>" +
+          '<span class="history-delta">' + (e.delta >= 0 ? "+" + e.delta : e.delta) + "</span>" +
+        "</div>" +
+        '<div class="history-meta">' +
+          '<span class="history-kind">' + e.kind + "</span>" +
+          "<span>" + e.time + "</span>" +
+          '<span class="list-item-meta">total ' + e.totalAfter + "</span>" +
+        "</div>";
+      eventsEl.appendChild(li);
+    });
+  }
+
+  function renderHint() {
+    const n = selected.size || PLAYERS.length;
+    const shown = selected.size
+      ? replay().filter((e) => selected.has(e.player)).length
+      : EVENTS.length;
+    hintEl.textContent =
+      n + (n === 1 ? " player" : " players") + " · " + shown + (shown === 1 ? " event" : " events");
+    clearEl.hidden = selected.size === 0;
+  }
+
+  function render() { renderChips(); renderSummary(); renderTimeline(); renderHint(); }
+
+  clearEl.addEventListener("click", () => { selected.clear(); render(); });
+  render();
+</script>
+</body>
+</html>
