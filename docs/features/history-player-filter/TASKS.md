@@ -59,3 +59,20 @@ Do not commit; leave changes for user review.
   normal flow — revisit with Round); final visual eyeball is the user's.
 - Coder's throwaway app/visual-check.tmp.mjs deleted (was failing lint).
 - Nothing committed; all changes left for user review.
+
+### 2026-12-16 — post-approval refinements (ordering + clearance)
+
+- User asked for two tweaks after the feature was committed (01df7fc): newest-
+  first timeline ordering, and extra clearance below the Filter pill (no-filter
+  state — its shadow touched the first card).
+- Ordering: display-only reversal — HistoryScreen `displayEntries` (copy +
+  reverse); replay()/historyFilter.ts/totalAfter untouched; e2e assertions
+  correctly inverted (reviewer-verified not weakened; history e2e 15/15 pass);
+  prototype ×2 + check-layout.mjs updated (100/100 + 26/26 PASS); PLAN.md +
+  notes.md updated. "Newest" = descending seq; running totals stay chronological.
+- Clearance: `.title-row + .list { margin-top: var(--space-5); }` (no-filter
+  state only) — measured gap 3.2px → 19.2px (D-14 ≥12px; pill position
+  unchanged). Throwaway measurement spec deleted; no artifacts remain.
+- Full gate green (typecheck + lint + 75 unit + 71 e2e, exit 0); reviewer
+  APPROVE (0 blocking; 1 pre-existing non-blocking note re: the ADOPTED marker
+  line in the feature design copy). Nothing committed — left for user review.

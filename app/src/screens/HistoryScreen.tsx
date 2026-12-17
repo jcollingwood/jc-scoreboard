@@ -28,8 +28,10 @@ function resultHint(playerCount: number, eventCount: number): string {
   return `${playerCount} ${playerCount === 1 ? "player" : "players"} · ${eventCount} ${eventCount === 1 ? "event" : "events"}`;
 }
 
-/** Chronological event timeline derived from the append-only log via
- * replay (TASKS task 6). Read-only: no mutation surface. Filtering is a
+/** Event timeline derived from the append-only log via replay (TASKS task
+ * 6), rendered NEWEST-FIRST (descending seq — reverse of the chronological
+ * append order; a user-directed post-approval refinement that supersedes the
+ * oldest-first design). Read-only: no mutation surface. Filtering is a
  * display-only client-side projection (history-player-filter, D-22): the
  * committed player set narrows the rendered list, but every entry keeps its
  * full-replay running total and the event log is never touched. */
@@ -208,6 +210,11 @@ export default function HistoryScreen({ gameId }: Props) {
       ? entries
       : filterTimelineByPlayers(entries, committed);
 
+  // Display order: newest-first — reverse the chronological replay order for
+  // rendering only. Each card still shows its chronological running total
+  // (totalAfter from the FULL replay); the count hints are order-independent.
+  const displayEntries = [...visibleEntries].reverse();
+
   // In-sheet hint reflects the DRAFT while open (what Apply would commit);
   // an empty draft means "show all".
   const draftPlayers = draft.size === 0 ? roster.length : draft.size;
@@ -314,7 +321,7 @@ export default function HistoryScreen({ gameId }: Props) {
         </section>
       )}
       <ul data-testid="event-list" className="list">
-        {visibleEntries.map(({ event, totalAfter }) => {
+        {displayEntries.map(({ event, totalAfter }) => {
           const person = rosterById.get(event.player_id);
           return (
             <li

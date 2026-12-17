@@ -16,7 +16,9 @@
 //      cancel semantics + badge; 03 summary strip appears with replay totals;
 //      04 combined: active-filter strip appears only when committed (order,
 //      tap-to-remove, Clear-all), sheet seeds draft from committed, draft
-//      edits stay draft until Apply, scrim cancels, combined hooks.
+//      edits stay draft until Apply, scrim cancels, combined hooks, and the
+//      timeline displays NEWEST-FIRST (descending seq — post-approval user
+//      decision; running-total checks compare in chronological seq order).
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -365,6 +367,10 @@ for (const [id, exp] of [["cara", EXPECT.cara], ["dev", EXPECT.dev], ["bob", EXP
   }));
   check("04: default = 14 events, strip + badge hidden",
     s.cards === 14 && s.stripHidden && s.badgeHidden && s.stripChips === 0, JSON.stringify(s));
+  const tlDef = await timeline(page);
+  check("04 default: timeline renders newest-first (seq descending)",
+    tlDef.length === 14 && tlDef.every((e, i) => i === 0 || tlDef[i - 1].seq > e.seq),
+    tlDef.map((e) => e.seq).join(","));
   await page.close();
 }
 
@@ -391,10 +397,16 @@ for (const [id, exp] of [["cara", EXPECT.cara], ["dev", EXPECT.dev], ["bob", EXP
   check("04 ?f=alice,bob: strip hint = '2 players · 7 events'", s.hint === "2 players · 7 events", s.hint);
   const tl = await timeline(page);
   check("04 ?f=alice,bob: timeline = 7 events", tl.length === 7, `got ${tl.length}`);
+  check("04 ?f=alice,bob: timeline renders newest-first (seq descending)",
+    tl.every((e, i) => i === 0 || tl[i - 1].seq > e.seq),
+    tl.map((e) => e.seq).join(","));
+  // Display is newest-first, so compare running totals in chronological
+  // (seq-ascending) order — display order must not change the math.
+  const bySeq = [...tl].sort((a, b) => a.seq - b.seq);
   check("04 ?f=alice,bob: running totals stay honest",
-    tl.filter((e) => e.player === "alice").map((e) => e.total).join(",") === "5,10,20,15" &&
-    tl.filter((e) => e.player === "bob").map((e) => e.total).join(",") === "5,10,20",
-    tl.map((e) => `${e.player}:${e.total}`).join(" "));
+    bySeq.filter((e) => e.player === "alice").map((e) => e.total).join(",") === "5,10,20,15" &&
+    bySeq.filter((e) => e.player === "bob").map((e) => e.total).join(",") === "5,10,20",
+    bySeq.map((e) => `${e.player}:${e.total}`).join(" "));
 
   // Sticker-shadow rule: ≥12px clear space below the shadowed strip chips
   // before the timeline content.
@@ -417,8 +429,9 @@ for (const [id, exp] of [["cara", EXPECT.cara], ["dev", EXPECT.dev], ["bob", EXP
     s2.chips.join(",") === "bob" && s2.badge === "1" && s2.cards === 3 &&
     s2.hint === "1 player · 3 events", JSON.stringify(s2));
   const tl2 = await timeline(page);
-  check("04: after removal Bob totals = 5,10,20", tl2.map((e) => e.total).join(",") === "5,10,20",
-    tl2.map((e) => e.total).join(","));
+  const bobTotals = [...tl2].sort((a, b) => a.seq - b.seq).map((e) => e.total);
+  check("04: after removal Bob totals = 5,10,20 (chronological)",
+    bobTotals.join(",") === "5,10,20", bobTotals.join(","));
 
   // Remove the last player → strip hides, badge hides, space reclaimed.
   await page.click('#fstrip .fchip[data-player="bob"]');

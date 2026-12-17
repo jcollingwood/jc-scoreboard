@@ -184,6 +184,25 @@ Carry into the feature spec when this design is adopted; none block the prototyp
 
 ## Iteration log
 
+- 2026-12-16 — **post-approval clearance fix (user-reported; app-only)**: in the
+  no-filter state the 48px Filter pill overflows the ~38px title row by ~5px and
+  its 4px sticker shadow touched the first card (measured 3.2px layout gap — the
+  "reads as no padding" zone, DESIGN.md:96-99). Fixed with
+  `.title-row + .list { margin-top: var(--space-5); }` — applies only when the
+  list directly follows the title row (no filter active; the strip separates them
+  otherwise, so the selector does not match). Measured gap 3.2px → 19.2px
+  (≈15px visibly clear), pill position unchanged. Prototype needs no change
+  (its header result-hint already provides the spacing; app-only fix).
+- 2026-12-16 — **post-approval ordering change (user-directed; supersedes the
+  oldest-first design)**: the history timeline now displays **newest-first**
+  (descending seq). Display-only — replay()/the event log and each card's
+  chronological running total are untouched; the count hints are
+  order-independent. 04-combined.html (both the explore and feature copies)
+  reversed for display; check-layout.mjs running-total checks made
+  order-agnostic (compared in chronological seq order) + newest-first
+  assertions added (100/100 PASS); pixel-check.mjs was already order-agnostic
+  (26/26 PASS). App implementation updated the same way (HistoryScreen
+  display-order reversal + e2e newest-first assertions); PLAN.md updated.
 - 2026-12-16 — user approved 04 ("looks good, implement") → **adopted**. Adoption ruling (review N4): chip-group rows use 12px (`--space-3`) gaps — sticker-shadow clear-space applies to shadowed chips; prototype updated + re-verified. Adopted into DESIGN.md v1.5 (D-22) + `docs/features/history-player-filter/` (canonical prototype in `design/`). Implementation follow-ups N1/N2/N3 carry into the feature spec.
 - 2026-12-16 — user feedback on the three variants: liked **02's modal filter view**
   and the **displayed strip of filter items**; asked for "the Filter pill and that

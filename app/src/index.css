@@ -1135,6 +1135,16 @@ input::placeholder {
   box-shadow: 1px 1px 0 rgba(43, 49, 56, 0.85);
 }
 
+/* D-14 sticker-shadow clearance: the 48px Filter pill is taller than the
+   title row, so it overflows ~5px below it and its 4px shadow reaches the
+   first card. With no filter active the event list directly follows the
+   title row, so give it the extra top margin needed for the ≥12px layout
+   gap (≥8px visibly clear) the shadow rule requires. When a filter is
+   active the strip sits between them, so this selector does not match. */
+.title-row + .list {
+  margin-top: var(--space-5);
+}
+
 /* Active-count badge: 22px circle, accent fill, white tabular number,
    2px ink border, pinned top-right of the pill — a decorative overlay,
    not a separate target; hidden at 0 (the count lives in the pill's

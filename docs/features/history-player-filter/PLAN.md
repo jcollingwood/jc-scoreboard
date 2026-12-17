@@ -1,8 +1,10 @@
 # History player filter
 
 ## Why
-The per-game history screen (`#/game/:id/history`) is one long chronological
-list with no way to narrow it down. Users want to see the scoring changes for
+The per-game history screen (`#/game/:id/history`) is one long list with no
+way to narrow it down; its display order is newest-first (descending seq — a
+post-approval user decision that supersedes the original chronological
+oldest-first design). Users want to see the scoring changes for
 an individual player (and that player's running totals) without scrolling past
 every other player's events. A later follow-up adds "Round" as a second
 filterable dimension, so the filter UI must pre-place a spot for it.
@@ -25,8 +27,9 @@ Add modal-first player filtering to the history timeline:
   ("N players · M events"). The strip hides when the last player is removed.
 - **Timeline** filters client-side by the committed player set; per-player
   running totals are preserved from the full replay (never recomputed over the
-  filtered subset). Crayon dots precede player names; "total N" uses
-  tabular-nums.
+  filtered subset). The timeline displays **newest-first** (descending seq —
+  display-only reversal; each card keeps its chronological running total).
+  Crayon dots precede player names; "total N" uses tabular-nums.
 
 Default (no selection) = full timeline, strip hidden, badge hidden — the
 current behavior is unchanged.
@@ -61,6 +64,9 @@ current behavior is unchanged.
       row; strip hides when the last player is removed.
 - [x] Filtering is client-side over the replayed timeline; per-player running
       totals preserved (not recomputed over the subset); event log untouched.
+- [x] Timeline displays newest-first (descending seq) — display-only reversal,
+      running totals stay chronological (post-approval user decision,
+      supersedes oldest-first; notes.md iteration log).
 - [x] Reserved "Round — soon" group present and non-interactive.
 - [x] Chip-group rows use 12px (`--space-3`) gaps.
 - [x] Review follow-ups addressed: badge count announced to assistive tech

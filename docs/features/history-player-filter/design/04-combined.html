@@ -12,7 +12,10 @@
      muted result-hint row. Default view stays clean (no strip, badge
      hidden); removing the last player hides the strip and reclaims the
      space. NO totals/summary strip (not opted in). Same mock as 01/02/03
-     (Game Night, Alice/Bob/Cara/Dev, 14 events).
+     (Game Night, Alice/Bob/Cara/Dev, 14 events). Timeline displays
+     NEWEST-FIRST (descending seq — post-approval user decision that
+     supersedes the oldest-first chronological display; each card's running
+     total stays chronological).
      Review hooks: #open renders the sheet open on load; ?f=alice,bob
      preselects the committed set (strip + badge on load); the two combine
      (?f=alice,bob#open). -->
@@ -432,8 +435,11 @@
   function renderTimeline() {
     const entries = replay();
     const shown = committed.size ? entries.filter((e) => committed.has(e.player)) : entries;
+    // Display order: NEWEST-FIRST (descending seq) — reverse the chronological
+    // replay order for rendering only; totalAfter stays chronological.
+    const display = [...shown].reverse();
     eventsEl.innerHTML = "";
-    shown.forEach((e) => {
+    display.forEach((e) => {
       const p = byId[e.player];
       const li = document.createElement("li");
       li.className = "card history-item";

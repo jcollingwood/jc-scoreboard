@@ -34,7 +34,7 @@ async function seedBackdatedEvent(page: Page): Promise<number> {
       player_id: existing.player_id,
       delta: 7,
       kind: "add",
-      seq: 99, // high seq → renders last; testid is event-ts-99
+      seq: 99, // high seq → renders first (newest-first); testid is event-ts-99
       ts: oldTs,
     };
     await new Promise<void>((resolve, reject) => {
@@ -95,7 +95,7 @@ test.describe("history", () => {
     await expect(page.getByTestId("total-Alice")).toHaveText("5");
   });
 
-  test("lists events chronologically with player, delta, kind, timestamp", async ({
+  test("lists events newest-first with player, delta, kind, timestamp", async ({
     page,
   }) => {
     await createStartedGame(page, "Timeline", ["Alice", "Bob"]);
@@ -128,37 +128,37 @@ test.describe("history", () => {
     const items = page.getByTestId(/^event-item-/);
     await expect(items).toHaveCount(4);
 
-    // Chronological: order matches the seq-assigned append order.
+    // Newest-first: order is the reverse of the seq-assigned append order.
     const seqs: number[] = [];
     for (let i = 0; i < 4; i++) {
       const testId = await items.nth(i).getAttribute("data-testid");
       seqs.push(Number(testId?.replace("event-item-", "")));
     }
-    expect(seqs).toEqual([...seqs].sort((a, b) => a - b));
+    expect(seqs).toEqual([...seqs].sort((a, b) => b - a));
 
-    // First event: Alice +5 (add).
-    await expect(page.getByTestId("event-delta-1")).toHaveText("+5");
-    await expect(page.getByTestId("event-kind-1")).toHaveText("add");
-    await expect(items.nth(0)).toContainText("Alice");
-
-    // Second event: Bob +10 (add) — interleaved, not grouped by player.
-    await expect(page.getByTestId("event-delta-2")).toHaveText("+10");
-    await expect(page.getByTestId("event-kind-2")).toHaveText("add");
-    await expect(items.nth(1)).toContainText("Bob");
-
-    // Third: Alice −1 (add); fourth: Bob correct +2.
-    await expect(page.getByTestId("event-delta-3")).toHaveText("-1");
-    await expect(page.getByTestId("event-kind-3")).toHaveText("add");
-    await expect(items.nth(2)).toContainText("Alice");
+    // Newest event: Bob correct +2 (seq 4).
     await expect(page.getByTestId("event-delta-4")).toHaveText("+2");
     await expect(page.getByTestId("event-kind-4")).toHaveText("correct");
-    await expect(items.nth(3)).toContainText("Bob");
+    await expect(items.nth(0)).toContainText("Bob");
+
+    // seq 3: Alice −1 (add) — interleaved, not grouped by player.
+    await expect(page.getByTestId("event-delta-3")).toHaveText("-1");
+    await expect(page.getByTestId("event-kind-3")).toHaveText("add");
+    await expect(items.nth(1)).toContainText("Alice");
+
+    // seq 2: Bob +10 (add); oldest: Alice +5 (add) renders last.
+    await expect(page.getByTestId("event-delta-2")).toHaveText("+10");
+    await expect(page.getByTestId("event-kind-2")).toHaveText("add");
+    await expect(items.nth(2)).toContainText("Bob");
+    await expect(page.getByTestId("event-delta-1")).toHaveText("+5");
+    await expect(page.getByTestId("event-kind-1")).toHaveText("add");
+    await expect(items.nth(3)).toContainText("Alice");
 
     // Every entry shows a non-empty timestamp and its running total.
     for (let i = 1; i <= 4; i++) {
       await expect(page.getByTestId(`event-ts-${i}`)).not.toHaveText("");
     }
-    await expect(items.nth(3)).toContainText("total 12");
+    await expect(items.nth(0)).toContainText("total 12");
   });
 
   test("undo events appear in the timeline with kind undo", async ({ page }) => {
@@ -176,8 +176,8 @@ test.describe("history", () => {
     await expect(page.getByTestId("event-delta-1")).toHaveText("+5");
     await expect(page.getByTestId("event-kind-2")).toHaveText("undo");
     await expect(page.getByTestId("event-delta-2")).toHaveText("-5");
-    // Running total ends at 0.
-    await expect(page.getByTestId(/^event-item-/).nth(1)).toContainText(
+    // Newest-first: the undo (seq 2, running total ends at 0) renders first.
+    await expect(page.getByTestId(/^event-item-/).nth(0)).toContainText(
       "total 0",
     );
   });
