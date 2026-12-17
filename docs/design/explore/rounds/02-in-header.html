@@ -1,0 +1,547 @@
+<!-- rounds exploration — variant 02, direction B "in-header": no strip —
+     a compact round chip ("R3 ▾") is folded INTO the slim in-game header
+     (D-18) between the game name and the action pills, keeping the bar
+     ~56px. The chip opens the GAME LIFECYCLE sheet: round rows to jump
+     (backward allowed, no confirmation) + the primary "Start next round →"
+     (this direction has no strip button) + a quiet "End game" action
+     (moved out of the header bar on 2026-12-17 feedback — the freed slot
+     is what keeps the game name from ellipsizing). Back-recording a past
+     round takes the dashed-ghost chip treatment + a slim hint line
+     (ported from 01); finishing the game swaps the chip for a quiet
+     "Finished" tag and locks scoring. Rounds are ALWAYS ON; every scoring
+     event is stamped with the active round.
+     Review hooks: default (R3 active) · #open (lifecycle sheet over the
+     scrim) · #past (back-recording Round 2) · #finished (game ended).
+     Base: responsive-scoring/01-slim-sheet.html + DESIGN.md v1.5 card
+     conventions (D-19). Mock: Game Night, 14 events in 3 rounds (notes.md). -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>02 — Round chip folded into the slim header</title>
+<style>
+  /* Tokens: DESIGN.md v1.5 "Crayon Box" (canonical values copied verbatim).
+     PROPOSED (see notes.md): compact round chip with caret (header), its
+     back-recording dashed-ghost treatment, the finished tag, the game
+     lifecycle sheet (rows + "Start next round" primary + "End game"
+     danger ghost). */
+  :root {
+    --color-bg: #eef6fc;
+    --color-surface: #ffffff;
+    --color-text: #2b3138;
+    --color-text-muted: #5c6672;
+    --color-accent: #1864ab;
+    --color-danger: #e03131;
+    --color-success: #2b8a3e;
+    --color-border: #2b3138;
+    --scrim: rgba(43, 49, 56, 0.35);
+    --star: #ffd43b;
+
+    --crayon-red: #e03131;
+    --crayon-blue: #1971c2;
+    --crayon-green: #2f7a33;
+    --crayon-purple: #9c36b5;
+
+    --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-display: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --text-xs: 11px; --text-sm: 13px; --text-md: 15px; --text-lg: 18px;
+    --text-xl: 24px; --text-2xl: 32px; --text-3xl: 42px;
+    --weight-regular: 400; --weight-bold: 700; --weight-display: 800;
+
+    --space-1: 4px; --space-2: 8px; --space-3: 12px;
+    --space-4: 16px; --space-5: 24px; --space-6: 32px;
+    --radius-sm: 10px 14px 11px 15px / 14px 10px 15px 11px;
+    --radius-md: 16px 20px 17px 21px / 20px 16px 21px 17px;
+    --radius-lg: 20px 26px 22px 27px / 26px 20px 27px 22px;
+    --tap-target: 48px;
+
+    --shadow-1: 3px 4px 0 rgba(43, 49, 56, 0.85);
+    --motion-fast: 120ms; --motion-base: 240ms;
+    --ease-standard: cubic-bezier(0.34, 1.4, 0.64, 1);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh; overflow-x: hidden;
+    /* Review scaffolding only (neutral surround — explore/README). */
+    background: #e9edf1;
+    font: var(--weight-regular) var(--text-md)/1.45 var(--font-body);
+    color: var(--color-text);
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+
+  /* ---------- 390×844 phone frame ---------- */
+  .phone {
+    position: relative;
+    width: 390px; height: 844px; margin: 0 auto; overflow: hidden;
+    display: flex; flex-direction: column;
+    background:
+      repeating-linear-gradient(to bottom, transparent 0 27px, rgba(28,126,214,.10) 27px 28px),
+      var(--color-bg);
+    box-shadow: 0 4px 18px rgba(43, 49, 56, 0.18);
+  }
+
+  /* ---------- slim in-game header (D-18) + PROPOSED round chip ----------
+     The bar stays ~56px: back · game name (flex, ellipsis) · round chip
+     · History · End Game. At 390px this is tight — the game name is the
+     first thing to ellipsize (finding, notes.md). */
+  .bar {
+    display: flex; align-items: center; gap: var(--space-2);
+    padding: var(--space-1) var(--space-3);
+    min-height: 56px; flex: none;
+  }
+  .back {
+    flex: none; width: var(--tap-target); height: var(--tap-target);
+    display: grid; place-items: center;
+    font: var(--weight-bold) var(--text-lg)/1 var(--font-display);
+    color: var(--color-text); background: var(--color-surface);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1); cursor: pointer;
+  }
+  .game-name {
+    flex: 1 1 0; min-width: 0;
+    font: var(--weight-display) var(--text-md)/1.2 var(--font-display);
+    transform: rotate(-1deg);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .hbtn {
+    flex: none; min-height: var(--tap-target); padding: 0 var(--space-3);
+    display: inline-flex; align-items: center;
+    font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
+    background: var(--color-surface); border: 2px solid var(--color-border);
+    border-radius: var(--radius-md); box-shadow: 2px 3px 0 rgba(43,49,56,.85);
+    cursor: pointer; transform: rotate(.6deg);
+  }
+  .hbtn:active { transform: translate(1px, 2px); box-shadow: 1px 1px 0 rgba(43,49,56,.85); }
+  /* PROPOSED — compact round chip: tap-target height, compact "R3 ▾"
+     label; tight padding so it fits the bar. */
+  .rchip {
+    flex: none; min-width: var(--tap-target); min-height: var(--tap-target);
+    padding: 0 var(--space-2);
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
+    color: var(--color-text); background: var(--color-surface);
+    border: 2px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: 2px 3px 0 rgba(43,49,56,.85);
+    font-variant-numeric: tabular-nums;
+    transition: transform var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
+  }
+  .rchip .caret { font-size: var(--text-xs); transform: translateY(-1px); }
+  .rchip:active { transform: translate(1px, 2px); box-shadow: 1px 1px 0 rgba(43,49,56,.85); }
+  .rchip[hidden] { display: none; }
+  /* PROPOSED — back-recording treatment (ported from 01, 2026-12-17):
+     the chip drops to a quiet dashed ghost — flat, muted, no shadow —
+     so scoring into a PAST round never reads as the default state. */
+  .rchip.past {
+    border-style: dashed; color: var(--color-text-muted);
+    box-shadow: none; background: transparent;
+  }
+  /* PROPOSED — finished tag: occupies the chip's slot once the game ends
+     (the header's End Game pill moved into the lifecycle sheet, so the
+     old "tag replaces pill" swap has no pill to replace). Non-interactive,
+     quiet — flat muted outline, slight tilt. */
+  .ftag {
+    flex: none; min-height: 40px; padding: 0 var(--space-3);
+    display: inline-flex; align-items: center;
+    font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
+    color: var(--color-text-muted); background: var(--color-surface);
+    border: 2px solid var(--color-text-muted); border-radius: var(--radius-md);
+    transform: rotate(-.8deg);
+  }
+  .ftag[hidden] { display: none; }
+  /* PROPOSED — back-recording hint: slim muted line under the bar,
+     visible ONLY while recording into a past round (no everyday cost). */
+  .rpast-hint {
+    margin: 0; padding: var(--space-2) var(--space-3) 0;
+    font-size: var(--text-sm); color: var(--color-text-muted);
+  }
+  .rpast-hint[hidden] { display: none; }
+
+  /* ---------- player grid (D-18/D-19: one full-width row per player) ---------- */
+  .grid {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto;
+    display: grid; grid-template-columns: 1fr;
+    grid-auto-rows: minmax(96px, 250px);
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3) var(--space-6);
+    align-content: stretch;
+  }
+  .pcard {
+    position: relative; display: flex; align-items: center; gap: var(--space-3);
+    padding: var(--space-3) var(--space-4); text-align: left;
+    background: var(--color-surface); border: 2.5px solid var(--color-border);
+    border-radius: var(--radius-lg); box-shadow: var(--shadow-1);
+    font: inherit; color: inherit; cursor: pointer;
+  }
+  .pcard:nth-child(odd) { transform: rotate(-0.6deg); }
+  .pcard:nth-child(even) { transform: rotate(0.5deg); }
+  .pcard:active { transform: translate(1px, 2px); box-shadow: 1px 2px 0 rgba(43,49,56,.85); }
+  .avwrap { position: relative; flex: none; }
+  .avatar {
+    width: 44px; height: 44px; display: grid; place-items: center;
+    border: 2px solid var(--color-border);
+    border-radius: 47% 53% 45% 55% / 52% 46% 54% 48%;
+    font: var(--weight-display) var(--text-lg)/1 var(--font-display);
+    color: #fff; transform: rotate(-4deg);
+  }
+  .c-red .avatar { background: var(--crayon-red); }
+  .c-blue .avatar { background: var(--crayon-blue); }
+  .c-green .avatar { background: var(--crayon-green); }
+  .c-purple .avatar { background: var(--crayon-purple); }
+  .star-badge {
+    position: absolute; top: -9px; right: -9px; transform: rotate(12deg);
+    filter: drop-shadow(0 1px 1px rgba(43, 49, 56, 0.35));
+  }
+  .pname {
+    flex: 1; min-width: 0;
+    font: var(--weight-bold) var(--text-xl)/1.2 var(--font-display);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .pscore {
+    flex: none;
+    font: var(--weight-display) var(--text-3xl)/1 var(--font-display);
+    font-variant-numeric: tabular-nums;
+  }
+  .c-red .pscore { color: var(--crayon-red); }
+  .c-blue .pscore { color: var(--crayon-blue); }
+  .c-green .pscore { color: var(--crayon-green); }
+  .c-purple .pscore { color: var(--crayon-purple); }
+
+  /* ---------- sheets (adjustment-card mechanics, D-18) ---------- */
+  .scrim {
+    position: absolute; inset: 0; z-index: 5; background: var(--scrim);
+    opacity: 0; pointer-events: none; transition: opacity var(--motion-base) ease;
+  }
+  .scrim.show { opacity: 1; pointer-events: auto; }
+  .sheet {
+    position: absolute; z-index: 6;
+    left: var(--space-3); right: var(--space-3); bottom: 10px;
+    background: var(--color-surface); border: 2.5px solid var(--color-border);
+    border-radius: var(--radius-lg); box-shadow: var(--shadow-1);
+    padding: var(--space-4);
+    transform: translateY(calc(100% + 24px));
+    transition: transform var(--motion-base) var(--ease-standard);
+  }
+  .sheet.open { transform: translateY(0); }
+  .sheet-title {
+    font: var(--weight-display) var(--text-xl)/1.2 var(--font-display);
+    margin: 0 0 var(--space-1);
+  }
+  .sheet-hint { margin: 0 0 var(--space-3); font-size: var(--text-sm); color: var(--color-text-muted); }
+
+  /* PROPOSED — round picker rows (shared language with 01): ≥48px,
+     selected = accent fill + white ✓ + "— current" label. 12px gaps:
+     rows carry --shadow-1 (sticker-shadow clear space). PROPOSED:
+     rows scroll past ~6 rounds (open question 2) — max-height keeps the
+     sheet on-screen at R10+; 4px padding so row shadows aren't clipped
+     by the scroll container. */
+  .rrows {
+    display: flex; flex-direction: column; gap: var(--space-3);
+    max-height: 40vh; overflow-y: auto; padding: 4px;
+  }
+  .rrow {
+    display: flex; align-items: center; gap: var(--space-2);
+    min-height: 56px; padding: 0 var(--space-3);
+    font: var(--weight-bold) var(--text-md)/1 var(--font-display);
+    background: var(--color-surface); color: var(--color-text);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1); cursor: pointer;
+    transition: transform var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
+  }
+  .rrow:active { transform: translate(1px, 2px); box-shadow: 1px 1px 0 rgba(43,49,56,.85); }
+  .rrow .rlabel { flex: 1; text-align: left; }
+  .rrow .check { display: none; font-weight: var(--weight-display); }
+  .rrow.sel { background: var(--color-accent); color: #fff; }
+  .rrow.sel .check { display: inline; }
+  /* PROPOSED — direction B has no strip button, so the sheet carries the
+     primary forward action. */
+  .nbtn {
+    margin-top: var(--space-4); width: 100%; min-height: var(--tap-target);
+    font: var(--weight-bold) var(--text-md)/1 var(--font-display);
+    color: #fff; background: var(--color-accent);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1); cursor: pointer;
+  }
+  .nbtn:active { transform: translate(1px, 2px); box-shadow: 1px 1px 0 rgba(43,49,56,.85); }
+  /* PROPOSED — lifecycle sheet's "End game": quiet destructive action —
+     flat (no sticker shadow), ink border, danger text; ≥12px below the
+     shadowed primary (sticker-shadow rule). Deliberately the sheet's
+     least loud control: ending a game is final, not urgent. */
+  .endbtn {
+    margin-top: var(--space-3); width: 100%; min-height: var(--tap-target);
+    font: var(--weight-bold) var(--text-md)/1 var(--font-display);
+    color: var(--color-danger); background: var(--color-surface);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    cursor: pointer;
+  }
+  .endbtn:active { transform: translate(1px, 1px); }
+  /* PROPOSED — locked cue: shown when a finished game's card is tapped. */
+  .lock-cue {
+    margin: 0; padding: 0 var(--space-3) var(--space-3);
+    text-align: center; font-size: var(--text-sm); color: var(--color-text-muted);
+  }
+  .lock-cue[hidden] { display: none; }
+
+  /* adjustment card (base file's mechanic) */
+  .shead { display: flex; align-items: center; gap: var(--space-2); }
+  .shead .avatar { width: 36px; height: 36px; font-size: var(--text-md); }
+  .sname {
+    flex: 1; min-width: 0;
+    font: var(--weight-display) var(--text-lg)/1.2 var(--font-display);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .c-red .sname { color: var(--crayon-red); }
+  .c-blue .sname { color: var(--crayon-blue); }
+  .c-green .sname { color: var(--crayon-green); }
+  .c-purple .sname { color: var(--crayon-purple); }
+  .sscore {
+    text-align: center; margin: var(--space-2) 0 var(--space-3);
+    font: var(--weight-display) var(--text-3xl)/1.1 var(--font-display);
+    font-variant-numeric: tabular-nums;
+  }
+  .scue-round { margin: calc(var(--space-2) * -1) 0 var(--space-3); text-align: center; font-size: var(--text-sm); color: var(--color-text-muted); }
+  .chips { display: flex; gap: var(--space-2); }
+  .chip {
+    flex: 1; min-height: 56px; cursor: pointer;
+    font: var(--weight-display) var(--text-lg)/1 var(--font-display);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1);
+  }
+  .chip.add { background: var(--color-accent); color: #fff; }
+  .chip.sub { background: var(--color-surface); color: var(--color-danger); }
+  .chip:active { transform: translate(1px, 2px); box-shadow: 1px 2px 0 rgba(43,49,56,.85); }
+  .sheet-close {
+    margin-top: var(--space-3); width: 100%; min-height: var(--tap-target);
+    font: var(--weight-bold) var(--text-md)/1 var(--font-display);
+    color: var(--color-accent); background: var(--color-surface);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1); cursor: pointer;
+  }
+  .sheet-close:active { transform: translate(1px, 2px); box-shadow: 1px 1px 0 rgba(43,49,56,.85); }
+</style>
+</head>
+<body>
+<div class="phone">
+  <header class="bar">
+    <button class="back" aria-label="Back to games">←</button>
+    <h1 class="game-name">Game Night</h1>
+    <!-- PROPOSED — compact round chip folded into the bar (direction B). -->
+    <button class="rchip" id="rchip" aria-haspopup="dialog" aria-expanded="false" aria-controls="round-sheet">
+      <span id="rchip-label">R3</span><span class="caret" aria-hidden="true">▾</span>
+    </button>
+    <button class="hbtn">History</button>
+    <!-- PROPOSED — the finished tag swaps into the chip's slot once the
+         game ends (End Game lives in the lifecycle sheet now). -->
+    <span class="ftag" id="ftag" hidden>Finished</span>
+  </header>
+  <!-- PROPOSED — back-recording hint (only visible when recording a past
+       round; see renderChip). -->
+  <p class="rpast-hint" id="rpast-hint" hidden></p>
+
+  <main class="grid" id="grid" aria-label="Players — tap a card to adjust their score"></main>
+  <!-- PROPOSED — locked cue for finished games (status line). -->
+  <p class="lock-cue" id="lock-cue" role="status" hidden></p>
+
+  <div class="scrim" id="scrim"></div>
+
+  <!-- PROPOSED — game lifecycle sheet: round rows to jump (backward
+       allowed, no confirmation) + the primary forward action + End game
+       (moved out of the header bar, 2026-12-17 feedback). -->
+  <section class="sheet" id="round-sheet" role="dialog" aria-modal="true" aria-label="Game">
+    <h2 class="sheet-title">Game</h2>
+    <p class="sheet-hint">Scores are recorded in the round you pick — tap to jump, no confirmation.</p>
+    <div class="rrows" id="rrows"></div>
+    <button class="nbtn" id="next-round">Start next round <span aria-hidden="true">→</span></button>
+    <button class="endbtn" id="end-game">End game</button>
+  </section>
+
+  <!-- adjustment card (base file's mechanic; scoring stamps the active round) -->
+  <section class="sheet" id="adj-sheet" role="dialog" aria-modal="true" aria-label="Adjust score">
+    <div class="shead">
+      <span class="avatar" id="s-avatar">P</span>
+      <span class="sname" id="s-name">Player</span>
+      <button class="sheet-close" id="adj-done" style="margin:0;width:auto;min-height:var(--tap-target);padding:0 var(--space-4)">Done</button>
+    </div>
+    <div class="sscore" id="s-score">0</div>
+    <p class="scue-round" id="s-round-cue"></p>
+    <div class="chips" id="chips"></div>
+    <p class="sheet-hint" style="margin:var(--space-3) 0 0" id="s-stamp"></p>
+  </section>
+</div>
+
+<script>
+  // ---- Mock: game "Game Night" (exact data mandated for this exploration;
+  // full table in notes.md). Mid-round-3 totals: Alice 25 · Bob 10 · Cara 5 · Dev 15.
+  const PLAYERS = [
+    { id: "alice", name: "Alice", color: "red",   score: 25 },
+    { id: "bob",   name: "Bob",   color: "blue",  score: 10 },
+    { id: "cara",  name: "Cara",  color: "green", score: 5  },
+    { id: "dev",   name: "Dev",   color: "purple",score: 15 },
+  ];
+  const INCREMENTS = [-1, 1, 5, 10];
+  let maxRound = 3;   // rounds 1..3 exist
+  let active = 3;     // recording round
+  let current = -1;   // open adjustment sheet player
+  let finished = false; // End game (lifecycle sheet) locks scoring
+
+  const grid = document.getElementById("grid");
+  const scrim = document.getElementById("scrim");
+  const roundSheet = document.getElementById("round-sheet");
+  const adjSheet = document.getElementById("adj-sheet");
+  const rchip = document.getElementById("rchip");
+  const rchipLabel = document.getElementById("rchip-label");
+  const rrows = document.getElementById("rrows");
+
+  const leaderIdx = () => {
+    let best = 0;
+    PLAYERS.forEach((p, i) => { if (p.score > PLAYERS[best].score) best = i; });
+    return best;
+  };
+  const starMarkup =
+    '<svg class="star-badge" width="20" height="20" viewBox="0 0 24 24" aria-label="Leading">' +
+    '<path d="M12 2.5 L14.6 8.6 L21.5 9.2 L16.3 13.7 L18 20.4 L12 16.8 L6 20.4 L7.7 13.7 L2.5 9.2 L9.4 8.6 Z" ' +
+    'fill="#ffd43b" stroke="#2b3138" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+
+  function renderChip() {
+    rchipLabel.textContent = "R" + active;
+    rchip.setAttribute("aria-label", "Round " + active + " — choose round");
+    // Back-recording (a round older than the latest): quiet dashed-ghost
+    // treatment + slim hint line under the bar (ported from 01).
+    const past = active < maxRound;
+    rchip.classList.toggle("past", past);
+    const hint = document.getElementById("rpast-hint");
+    hint.hidden = !past || finished;
+    hint.textContent = past
+      ? "Back-recording — new scores land in Round " + active + "."
+      : "";
+  }
+  function renderHeader() {
+    // Finished: the chip swaps for the quiet "Finished" tag (its slot);
+    // the lifecycle sheet is unreachable once the game has ended.
+    rchip.hidden = finished;
+    document.getElementById("ftag").hidden = !finished;
+  }
+
+  function renderGrid() {
+    const lead = leaderIdx();
+    grid.innerHTML = "";
+    PLAYERS.forEach((p, i) => {
+      const card = document.createElement("button");
+      card.className = "pcard c-" + p.color;
+      card.setAttribute("aria-haspopup", "dialog");
+      card.setAttribute("aria-label", p.name + ", " + p.score + " points — adjust score");
+      card.innerHTML =
+        '<span class="avwrap">' +
+          '<span class="avatar" aria-hidden="true">' + p.name[0] + "</span>" +
+          (i === lead ? starMarkup : "") +
+        "</span>" +
+        '<span class="pname">' + p.name + "</span>" +
+        '<span class="pscore">' + p.score + "</span>";
+      card.addEventListener("click", () => {
+        if (finished) {
+          const cue = document.getElementById("lock-cue");
+          cue.hidden = false;
+          cue.textContent = "Game finished — scoring is locked.";
+          return;
+        }
+        openAdj(i);
+      });
+      grid.appendChild(card);
+    });
+  }
+
+  // ---- game lifecycle sheet (rows + next-round + end game) ----
+  function renderRRows() {
+    rrows.innerHTML = "";
+    for (let r = 1; r <= maxRound; r++) {
+      const b = document.createElement("button");
+      const sel = r === active;
+      b.className = "rrow" + (sel ? " sel" : "");
+      b.setAttribute("aria-pressed", sel ? "true" : "false");
+      b.innerHTML =
+        '<span class="rlabel">Round ' + r + (sel ? " — current" : "") + "</span>" +
+        '<span class="check" aria-hidden="true">✓</span>';
+      b.addEventListener("click", () => { active = r; renderChip(); closeRound(); });
+      rrows.appendChild(b);
+    }
+  }
+  function openRound() {
+    if (finished) return; // lifecycle sheet is unreachable once ended
+    renderRRows();
+    roundSheet.classList.add("open");
+    scrim.classList.add("show");
+    rchip.setAttribute("aria-expanded", "true");
+  }
+  function closeRound() {
+    roundSheet.classList.remove("open");
+    scrim.classList.remove("show");
+    rchip.setAttribute("aria-expanded", "false");
+  }
+
+  // ---- adjustment card ----
+  function renderAdj() {
+    const p = PLAYERS[current];
+    adjSheet.className = "sheet c-" + p.color + " open";
+    document.getElementById("s-avatar").textContent = p.name[0];
+    document.getElementById("s-name").textContent = p.name;
+    document.getElementById("s-score").textContent = p.score;
+    document.getElementById("s-round-cue").textContent = "Recording in Round " + active;
+    document.getElementById("s-stamp").textContent =
+      "New points are stamped with Round " + active + ".";
+  }
+  function openAdj(i) {
+    current = i;
+    renderAdj();
+    adjSheet.classList.add("open");
+    scrim.classList.add("show");
+  }
+  function closeAdj() {
+    adjSheet.classList.remove("open");
+    scrim.classList.remove("show");
+    current = -1;
+  }
+  function applyDelta(delta) {
+    const p = PLAYERS[current];
+    p.score = Math.max(0, p.score + delta); // app floors at 0
+    renderGrid();
+    renderAdj();
+  }
+
+  const chips = document.getElementById("chips");
+  INCREMENTS.forEach((inc) => {
+    const b = document.createElement("button");
+    b.className = "chip " + (inc > 0 ? "add" : "sub");
+    b.textContent = inc > 0 ? "+" + inc : "−";
+    b.setAttribute("aria-label", inc > 0 ? "Add " + inc : "Subtract 1");
+    b.addEventListener("click", () => applyDelta(inc));
+    chips.appendChild(b);
+  });
+
+  rchip.addEventListener("click", openRound);
+  document.getElementById("next-round").addEventListener("click", () => {
+    maxRound = Math.max(maxRound, active) + 1;
+    active = maxRound;
+    renderChip();
+    closeRound();
+  });
+  document.getElementById("end-game").addEventListener("click", () => {
+    closeRound();
+    finished = true;
+    renderChip();
+    renderHeader();
+  });
+  document.getElementById("adj-done").addEventListener("click", closeAdj);
+  scrim.addEventListener("click", () => { closeRound(); closeAdj(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeRound(); closeAdj(); } });
+
+  if (location.hash === "#past") { active = 2; }           // back-recording Round 2
+  if (location.hash === "#finished") { finished = true; }   // game ended
+  renderChip();
+  renderHeader();
+  renderGrid();
+  if (location.hash === "#open") openRound(); // screenshot hook
+</script>
+</body>
+</html>
