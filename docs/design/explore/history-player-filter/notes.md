@@ -179,11 +179,12 @@ Carry into the feature spec when this design is adopted; none block the prototyp
 - **Badge AT announcement** — the pill badge's static `aria-label="Active filters"` overrides its numeric content, so screen readers never hear the count; fold the count into the label on render. (04-combined.html, inherited from 02)
 - **Sheet focus handling** — the closed sheet is only translated off-screen, so its chips/Apply/Clear stay keyboard-focusable while invisible; no Escape-to-close, no focus trap/restore. Fix at implementation. (inherited from 02)
 - **`total N` tabular-nums** — timeline running totals lack `font-variant-numeric: tabular-nums` (DESIGN.md: scores/totals always use it). (inherited from 01/02/03)
-- **Wrapped-chip clearance ruling** — 8px in-row chip gap + `--shadow-1` (extends 4px) leaves ~4px visible clearance on wrapped rows vs the ≥8px rule; the all-4-selected wrap case occurs at 390px. Needs a language ruling at adoption: exempt in-group chips or raise the row gap.
+- ~~**Wrapped-chip clearance ruling**~~ — RESOLVED at adoption 2026-12-16: chip-group rows use `--space-3` (12px) gaps (sticker-shadow rule applies; the flat-control exemption doesn't cover shadowed chips). `.chips`/`.fstrip-row` updated in 04-combined.html; shots re-rendered; harness re-run green.
 - **Clear-space assertion precision** — the ≥12px chip→timeline check measures across the hint row; the tightest point (chip shadow → hint) is the fixed 12px margin. Tighten the assertion at adoption.
 
 ## Iteration log
 
+- 2026-12-16 — user approved 04 ("looks good, implement") → **adopted**. Adoption ruling (review N4): chip-group rows use 12px (`--space-3`) gaps — sticker-shadow clear-space applies to shadowed chips; prototype updated + re-verified. Adopted into DESIGN.md v1.5 (D-22) + `docs/features/history-player-filter/` (canonical prototype in `design/`). Implementation follow-ups N1/N2/N3 carry into the feature spec.
 - 2026-12-16 — user feedback on the three variants: liked **02's modal filter view**
   and the **displayed strip of filter items**; asked for "the Filter pill and that
   filter config modal from 02 and the inline chips from 03 all in one change". On how

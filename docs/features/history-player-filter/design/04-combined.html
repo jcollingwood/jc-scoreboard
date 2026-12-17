@@ -1,0 +1,503 @@
+<!-- ADOPTED by history-player-filter 2026-12-16 (DESIGN.md v1.5, D-22) — canonical spec for implementation -->
+<!-- history-player-filter exploration — variant 04 "combined": the
+     user-chosen consolidation (Option 2, 2026-12-16 feedback). 02's header
+     (slim back bar + Filter pill with active-count badge) and 02's bottom
+     sheet (draft/Apply/Clear, scrim-tap cancels, Players + reserved
+     "Round — soon" groups) — the sheet is the ONLY place to edit the
+     filter — PLUS an active-filter strip pinned between header and
+     timeline, visible ONLY when >=1 player is committed: one removable
+     chip per committed player (selected-state quick-pick styling + 26px
+     initials blob + a ✕ glyph replacing the sheet's ✓; tap removes that
+     player immediately), a dashed Clear ✕ ghost at the row end, and a
+     muted result-hint row. Default view stays clean (no strip, badge
+     hidden); removing the last player hides the strip and reclaims the
+     space. NO totals/summary strip (not opted in). Same mock as 01/02/03
+     (Game Night, Alice/Bob/Cara/Dev, 14 events).
+     Review hooks: #open renders the sheet open on load; ?f=alice,bob
+     preselects the committed set (strip + badge on load); the two combine
+     (?f=alice,bob#open). -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 — Combined: pill + sheet + active-filter strip</title>
+<style>
+  /* Tokens: DESIGN.md v1.4 "Crayon Box" (canonical values copied verbatim).
+     PROPOSED (see notes.md): active-count badge on the Filter pill; player
+     filter-chip; removable filter-chip (strip chip: selected-state chip +
+     ✕ glyph + initials blob, tap-to-remove); reserved second filter group
+     ("Round — soon"); result-hint row; crayon dot on history cards. Page
+     surround = review scaffolding. */
+  :root {
+    --color-bg: #eef6fc;
+    --color-surface: #ffffff;
+    --color-text: #2b3138;
+    --color-text-muted: #5c6672;
+    --color-accent: #1864ab;
+    --color-danger: #e03131;
+    --color-success: #2b8a3e;
+    --color-border: #2b3138;
+    --scrim: rgba(43, 49, 56, 0.35);
+    --star: #ffd43b;
+
+    --crayon-red: #e03131;
+    --crayon-blue: #1971c2;
+    --crayon-green: #2f7a33;
+    --crayon-purple: #9c36b5;
+
+    --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-display: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --text-xs: 11px; --text-sm: 13px; --text-md: 15px; --text-lg: 18px;
+    --text-xl: 24px; --text-2xl: 32px; --text-3xl: 42px;
+    --weight-regular: 400; --weight-bold: 700; --weight-display: 800;
+
+    --space-1: 4px; --space-2: 8px; --space-3: 12px;
+    --space-4: 16px; --space-5: 24px; --space-6: 32px;
+    --radius-sm: 10px 14px 11px 15px / 14px 10px 15px 11px;
+    --radius-md: 16px 20px 17px 21px / 20px 16px 21px 17px;
+    --radius-lg: 20px 26px 22px 27px / 26px 20px 27px 22px;
+    --tap-target: 48px;
+
+    --shadow-1: 3px 4px 0 rgba(43, 49, 56, 0.85);
+    --motion-fast: 120ms; --motion-base: 240ms;
+    --ease-standard: cubic-bezier(0.34, 1.4, 0.64, 1);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh; overflow-x: hidden;
+    /* Review scaffolding only (neutral surround — see notes.md). */
+    background: #e9edf1;
+    font: var(--weight-regular) var(--text-md)/1.45 var(--font-body);
+    color: var(--color-text);
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+
+  /* ---------- 390×844 phone frame ---------- */
+  .phone {
+    position: relative;
+    width: 390px; height: 844px; margin: 0 auto; overflow: hidden;
+    display: flex; flex-direction: column;
+    background:
+      repeating-linear-gradient(to bottom, transparent 0 27px, rgba(28,126,214,.10) 27px 28px),
+      var(--color-bg);
+    box-shadow: 0 4px 18px rgba(43, 49, 56, 0.18);
+  }
+
+  /* ---------- Header (exactly 02's) ---------- */
+  .head { flex: none; padding: var(--space-3) var(--space-4) 0; }
+  .back {
+    display: block; min-height: var(--tap-target); padding: 0 var(--space-2);
+    margin: 0 0 var(--space-1) calc(var(--space-2) * -1);
+    border: none; background: none; box-shadow: none;
+    color: var(--color-text-muted); font-size: var(--text-md); font-weight: var(--weight-bold);
+  }
+  .title-row { position: relative; display: flex; justify-content: center; }
+  .title-wrap { width: max-content; max-width: 100%; }
+  .title-wrap h1 {
+    font: var(--weight-display) var(--text-2xl)/1.2 var(--font-display);
+    letter-spacing: -0.01em; margin: 0; transform: rotate(-1.5deg);
+    overflow-wrap: anywhere;
+  }
+
+  /* ---------- PROPOSED — Filter pill + active-count badge (02's) ---------- */
+  .filter-btn {
+    position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+    display: inline-flex; align-items: center; gap: var(--space-2);
+    min-height: var(--tap-target); padding: 0 var(--space-3);
+    font: var(--weight-bold) var(--text-md)/1 var(--font-display);
+    background: var(--color-surface); color: var(--color-text);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1);
+    transition: transform var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
+  }
+  .filter-btn:active { transform: translateY(-50%) translate(1px, 2px); box-shadow: 1px 1px 0 rgba(43,49,56,.85); }
+  .badge {
+    position: absolute; top: -8px; right: -8px;
+    min-width: 22px; height: 22px; padding: 0 4px;
+    display: grid; place-items: center;
+    background: var(--color-accent); color: #fff;
+    border: 2px solid var(--color-border); border-radius: 50%;
+    font: var(--weight-display) var(--text-xs)/1 var(--font-display);
+    font-variant-numeric: tabular-nums;
+  }
+  .badge[hidden] { display: none; }
+
+  /* ---------- Chip component (shared: sheet + strip) ----------
+     Quick-pick convention (D-16/D-21): unselected = 2.5px dashed muted
+     ghost; selected = solid ink border + accent fill + white text +
+     shadow-1. The initials blob keeps player identity decorative. */
+  .chips { display: flex; flex-wrap: wrap; gap: var(--space-3); } /* 12px row gap: selected chips carry --shadow-1, so the sticker-shadow clear-space rule needs ≥12px between wrapped rows (adoption ruling, notes.md N4) */
+  .chip {
+    display: inline-flex; align-items: center; gap: var(--space-2);
+    min-height: var(--tap-target); padding: 0 var(--space-3) 0 var(--space-2);
+    font: var(--weight-bold) var(--text-md)/1 var(--font-display);
+    border: 2.5px dashed var(--color-text-muted); border-radius: var(--radius-md);
+    background: none; box-shadow: none; color: var(--color-text-muted);
+  }
+  button.chip:active { transform: translate(1px, 1px); }
+  .chip .check { display: none; font-weight: var(--weight-display); }
+  .chip.sel {
+    border-style: solid; border-color: var(--color-border);
+    background: var(--color-accent); color: #fff; box-shadow: var(--shadow-1);
+  }
+  .chip.sel .check { display: inline; }
+  .blob {
+    flex: none; width: 26px; height: 26px; display: grid; place-items: center;
+    border: 2px solid var(--color-border);
+    border-radius: 47% 53% 45% 55% / 52% 46% 54% 48%;
+    font: var(--weight-display) var(--text-xs)/1 var(--font-display); color: #fff;
+  }
+  .blob.c-red { background: var(--crayon-red); }
+  .blob.c-blue { background: var(--crayon-blue); }
+  .blob.c-green { background: var(--crayon-green); }
+  .blob.c-purple { background: var(--crayon-purple); }
+
+  /* ---------- PROPOSED — active-filter strip (NEW in 04) ----------
+     Pinned chrome between header and timeline (flex:none, like 01's
+     sticky row), VISIBLE ONLY when >=1 player is committed. Strip chips
+     are always in the selected state (they ARE the active filter); the
+     ✕ glyph replaces the sheet's ✓ as the removal affordance, and the
+     whole chip is the tap target (tap = remove immediately). */
+  .fstrip { flex: none; padding: var(--space-2) var(--space-4) var(--space-3); }
+  .fstrip[hidden] { display: none; }
+  .fstrip-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); } /* 12px: same clear-space ruling as .chips (N4) */
+  .fchip {
+    border-style: solid; border-color: var(--color-border);
+    background: var(--color-accent); color: #fff; box-shadow: var(--shadow-1);
+  }
+  .fchip .rm { font-weight: var(--weight-display); }
+  .clear {
+    flex: none; min-height: var(--tap-target); padding: 0 var(--space-3);
+    font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
+    background: none; box-shadow: none; border: 2.5px dashed var(--color-text-muted);
+    border-radius: var(--radius-md); color: var(--color-text-muted);
+  }
+  .strip-hint { margin: var(--space-3) 0 0; font-size: var(--text-sm); color: var(--color-text-muted); } /* ≥12px below shadowed chips */
+
+  /* ---------- Timeline ---------- */
+  .timeline { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--space-3) var(--space-4) var(--space-5); }
+  .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+  .card {
+    background: var(--color-surface);
+    border: 2.5px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-1);
+  }
+  .history-item { padding: var(--space-2) var(--space-3); }
+  .history-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); }
+  .player-name { font-size: var(--text-md); font-weight: var(--weight-bold); }
+  .pdot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+  .pdot.c-red { background: var(--crayon-red); }
+  .pdot.c-blue { background: var(--crayon-blue); }
+  .pdot.c-green { background: var(--crayon-green); }
+  .pdot.c-purple { background: var(--crayon-purple); }
+  .history-delta { font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; }
+  .history-meta {
+    display: flex; gap: var(--space-3); align-items: baseline; flex-wrap: wrap;
+    color: var(--color-text-muted); font-size: var(--text-sm);
+  }
+  .history-kind { text-transform: capitalize; font-weight: var(--weight-bold); }
+  .list-item-meta { color: var(--color-text-muted); font-size: var(--text-sm); white-space: nowrap; }
+
+  /* ---------- Bottom sheet (adjustment-card mechanics, D-18 — 02's) ---------- */
+  .scrim {
+    position: absolute; inset: 0; z-index: 5; background: var(--scrim);
+    opacity: 0; pointer-events: none; transition: opacity var(--motion-base) ease;
+  }
+  .scrim.show { opacity: 1; pointer-events: auto; }
+  .sheet {
+    position: absolute; z-index: 6;
+    left: var(--space-3); right: var(--space-3); bottom: 10px;
+    background: var(--color-surface); border: 2.5px solid var(--color-border);
+    border-radius: var(--radius-lg); box-shadow: var(--shadow-1);
+    padding: var(--space-4);
+    transform: translateY(calc(100% + 24px));
+    transition: transform var(--motion-base) var(--ease-standard);
+  }
+  .sheet.open { transform: translateY(0); }
+  .sheet-title {
+    font: var(--weight-display) var(--text-xl)/1.2 var(--font-display);
+    margin: 0 0 var(--space-3);
+  }
+
+  /* Filter groups inside the sheet. PROPOSED: the "Round" group is a
+     reserved placeholder — a second dimension slots in here later. */
+  .group + .group { margin-top: var(--space-5); } /* generous gap = room to grow */
+  .field-label {
+    display: block;
+    font: var(--weight-bold) var(--text-md)/1.2 var(--font-display);
+    margin: 0 0 var(--space-3); /* label ABOVE input, ≥12px gap (D-21) */
+  }
+  /* PROPOSED — reserved-group placeholder (non-interactive ghost chip). */
+  .chip.soon { cursor: default; border-style: dashed; }
+  .hint { margin: var(--space-2) 0 0; font-size: var(--text-sm); color: var(--color-text-muted); }
+
+  .sheet-meta {
+    display: flex; align-items: center; gap: var(--space-2);
+    margin-top: var(--space-3);
+  }
+  .sheet-actions { display: flex; gap: var(--space-2); margin-top: var(--space-4); }
+  .sheet-actions .btn { flex: 1; }
+  .btn {
+    min-height: var(--tap-target); min-width: var(--tap-target);
+    padding: 0 var(--space-4);
+    font: var(--weight-bold) var(--text-md)/1 var(--font-display);
+    background: var(--color-surface); color: var(--color-text);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1);
+    transition: transform var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
+  }
+  .btn:active { transform: translate(1px, 2px); box-shadow: 1px 1px 0 rgba(43,49,56,.85); }
+  .btn.primary { background: var(--color-accent); color: #fff; }
+  .btn.ghost {
+    background: none; box-shadow: none; border-style: dashed;
+    border-color: var(--color-text-muted); color: var(--color-text-muted);
+  }
+  .btn.ghost:active { transform: none; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <header class="head">
+    <button class="back" aria-label="Back to Game Night">← Back to Game Night</button>
+    <div class="title-row">
+      <div class="title-wrap"><h1>Game Night</h1></div>
+      <button class="filter-btn" id="filter-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="sheet">
+        Filter<span class="badge" id="badge" hidden aria-label="Active filters"></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ACTIVE-FILTER STRIP (04's consolidation): visible only when >=1 player
+       is committed. The sheet is the only place to ADD filters; this strip is
+       the at-a-glance state + one-tap removal. -->
+  <section class="fstrip" id="fstrip" aria-label="Active player filters" hidden>
+    <div class="fstrip-row" id="strip-row"></div>
+    <p class="strip-hint" id="strip-hint" aria-live="polite"></p>
+  </section>
+
+  <div class="timeline">
+    <ul class="list" id="events" aria-label="Scoring events"></ul>
+  </div>
+
+  <div class="scrim" id="scrim"></div>
+  <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Filter events">
+    <h2 class="sheet-title">Filter</h2>
+
+    <div class="group">
+      <span class="field-label" id="players-label">Players</span>
+      <div class="chips" id="chips" role="group" aria-labelledby="players-label"></div>
+    </div>
+
+    <div class="group" aria-label="Round (reserved)">
+      <span class="field-label">Round</span>
+      <div class="chips">
+        <span class="chip soon" aria-disabled="true">Round — soon</span>
+      </div>
+      <p class="hint">A second filter group is coming later — this spot is reserved for it.</p>
+    </div>
+
+    <div class="sheet-meta">
+      <p class="hint" id="hint" aria-live="polite"></p>
+    </div>
+    <div class="sheet-actions">
+      <button class="btn primary" id="apply">Apply</button>
+      <button class="btn ghost" id="sheet-clear">Clear</button>
+    </div>
+  </section>
+</div>
+
+<script>
+  // ---- Mock: game "Game Night" (same data in all variants; see notes.md) ----
+  const PLAYERS = [
+    { id: "alice", name: "Alice", color: "red" },
+    { id: "bob", name: "Bob", color: "blue" },
+    { id: "cara", name: "Cara", color: "green" },
+    { id: "dev", name: "Dev", color: "purple" },
+  ];
+  const EVENTS = [
+    { seq: 1,  player: "alice", delta: 5,  kind: "add",     time: "4:05 PM" },
+    { seq: 2,  player: "bob",   delta: 5,  kind: "add",     time: "4:07 PM" },
+    { seq: 3,  player: "cara",  delta: 10, kind: "add",     time: "4:09 PM" },
+    { seq: 4,  player: "alice", delta: 5,  kind: "add",     time: "4:12 PM" },
+    { seq: 5,  player: "dev",   delta: 5,  kind: "add",     time: "4:15 PM" },
+    { seq: 6,  player: "cara",  delta: -5, kind: "undo",    time: "4:18 PM" },
+    { seq: 7,  player: "alice", delta: 10, kind: "add",     time: "4:21 PM" },
+    { seq: 8,  player: "bob",   delta: 5,  kind: "add",     time: "4:24 PM" },
+    { seq: 9,  player: "dev",   delta: -5, kind: "correct", time: "4:27 PM" },
+    { seq: 10, player: "cara",  delta: 5,  kind: "add",     time: "4:30 PM" },
+    { seq: 11, player: "alice", delta: -5, kind: "undo",    time: "4:33 PM" },
+    { seq: 12, player: "bob",   delta: 10, kind: "add",     time: "4:36 PM" },
+    { seq: 13, player: "dev",   delta: 5,  kind: "add",     time: "4:40 PM" },
+    { seq: 14, player: "cara",  delta: 5,  kind: "add",     time: "4:44 PM" },
+  ];
+  // replay(): uniform sum over signed deltas (domain/replay.ts semantics).
+  function replay() {
+    const totals = {};
+    return EVENTS.map((e) => {
+      totals[e.player] = (totals[e.player] ?? 0) + e.delta;
+      return { ...e, totalAfter: totals[e.player] };
+    });
+  }
+  const byId = Object.fromEntries(PLAYERS.map((p) => [p.id, p]));
+
+  // Committed filter (drives timeline + badge + strip) and sheet draft.
+  // Default = NO selection = full timeline + no strip. ?f=alice,bob
+  // preselects (hook); #open renders the sheet open; they combine.
+  const wanted = new URLSearchParams(location.search).get("f");
+  let committed = new Set((wanted || "").split(",").filter((id) => byId[id]));
+  let draft = new Set(committed);
+
+  const stripEl = document.getElementById("fstrip");
+  const stripRow = document.getElementById("strip-row");
+  const stripHintEl = document.getElementById("strip-hint");
+  const chipsEl = document.getElementById("chips");
+  const eventsEl = document.getElementById("events");
+  const hintEl = document.getElementById("hint");
+  const badgeEl = document.getElementById("badge");
+  const sheet = document.getElementById("sheet");
+  const scrim = document.getElementById("scrim");
+  const filterBtn = document.getElementById("filter-btn");
+
+  function chipMarkup(p, on) {
+    return (
+      '<span class="blob c-' + p.color + '" aria-hidden="true">' + p.name[0] + "</span>" +
+      "<span>" + p.name + "</span>" +
+      '<span class="check" aria-hidden="true">✓</span>'
+    );
+  }
+
+  // ---- Sheet chips (draft editing) — 02's component ----
+  function renderChips() {
+    chipsEl.innerHTML = "";
+    PLAYERS.forEach((p) => {
+      const b = document.createElement("button");
+      const on = draft.has(p.id);
+      b.className = "chip" + (on ? " sel" : "");
+      b.dataset.player = p.id;
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      b.innerHTML = chipMarkup(p, on);
+      b.addEventListener("click", () => {
+        if (draft.has(p.id)) draft.delete(p.id); else draft.add(p.id);
+        renderChips();
+        renderHint();
+      });
+      chipsEl.appendChild(b);
+    });
+  }
+
+  // ---- Active-filter strip (04) — one removable chip per committed player,
+  // in committed order, + a Clear ghost at the row end. Tapping a chip
+  // removes that player from the committed filter immediately (no
+  // confirmation); the whole chip is the tap target. Hidden at 0 committed.
+  function renderStrip() {
+    if (committed.size === 0) { stripEl.hidden = true; stripRow.innerHTML = ""; return; }
+    stripEl.hidden = false;
+    stripRow.innerHTML = "";
+    committed.forEach((id) => {
+      const p = byId[id];
+      const b = document.createElement("button");
+      b.className = "chip fchip";
+      b.dataset.player = id;
+      b.setAttribute("aria-label", "Remove " + p.name + " from filter");
+      b.innerHTML =
+        '<span class="blob c-' + p.color + '" aria-hidden="true">' + p.name[0] + "</span>" +
+        "<span>" + p.name + "</span>" +
+        '<span class="rm" aria-hidden="true">✕</span>';
+      b.addEventListener("click", () => {
+        committed.delete(id);
+        render();
+      });
+      stripRow.appendChild(b);
+    });
+    const clear = document.createElement("button");
+    clear.className = "clear";
+    clear.id = "strip-clear";
+    clear.setAttribute("aria-label", "Clear player filters");
+    clear.textContent = "Clear ✕";
+    clear.addEventListener("click", () => {
+      committed.clear();
+      render();
+    });
+    stripRow.appendChild(clear);
+    const n = committed.size;
+    const shown = replay().filter((e) => committed.has(e.player)).length;
+    stripHintEl.textContent =
+      n + (n === 1 ? " player" : " players") + " · " + shown + (shown === 1 ? " event" : " events");
+  }
+
+  function renderTimeline() {
+    const entries = replay();
+    const shown = committed.size ? entries.filter((e) => committed.has(e.player)) : entries;
+    eventsEl.innerHTML = "";
+    shown.forEach((e) => {
+      const p = byId[e.player];
+      const li = document.createElement("li");
+      li.className = "card history-item";
+      li.dataset.player = e.player;
+      li.dataset.seq = e.seq;
+      li.innerHTML =
+        '<div class="history-head">' +
+          '<span class="player-name"><span class="pdot c-' + p.color + '" aria-hidden="true"></span>' + p.name + "</span>" +
+          '<span class="history-delta">' + (e.delta >= 0 ? "+" + e.delta : e.delta) + "</span>" +
+        "</div>" +
+        '<div class="history-meta">' +
+          '<span class="history-kind">' + e.kind + "</span>" +
+          "<span>" + e.time + "</span>" +
+          '<span class="list-item-meta">total ' + e.totalAfter + "</span>" +
+        "</div>";
+      eventsEl.appendChild(li);
+    });
+  }
+
+  // Sheet hint reflects the DRAFT while the sheet is open (what Apply would
+  // commit). The strip hint (renderStrip) always reflects the committed set.
+  function renderHint() {
+    const src = sheet.classList.contains("open") ? draft : committed;
+    const n = src.size || PLAYERS.length;
+    const shown = src.size ? replay().filter((e) => src.has(e.player)).length : EVENTS.length;
+    hintEl.textContent =
+      n + (n === 1 ? " player" : " players") + " · " + shown + (shown === 1 ? " event" : " events");
+  }
+
+  function renderBadge() {
+    badgeEl.hidden = committed.size === 0;
+    badgeEl.textContent = committed.size;
+  }
+
+  function render() { renderChips(); renderStrip(); renderTimeline(); renderHint(); renderBadge(); }
+
+  function openSheet() {
+    draft = new Set(committed); // seed the draft from the committed set
+    renderChips(); renderHint();
+    sheet.classList.add("open");
+    scrim.classList.add("show");
+    filterBtn.setAttribute("aria-expanded", "true");
+  }
+  function closeSheet() {
+    sheet.classList.remove("open");
+    scrim.classList.remove("show");
+    filterBtn.setAttribute("aria-expanded", "false");
+    renderHint();
+  }
+
+  filterBtn.addEventListener("click", openSheet);
+  scrim.addEventListener("click", closeSheet); // cancel: discard draft
+  document.getElementById("apply").addEventListener("click", () => {
+    committed = new Set(draft);
+    closeSheet();
+    render();
+  });
+  document.getElementById("sheet-clear").addEventListener("click", () => {
+    draft.clear();
+    renderChips(); renderHint();
+  });
+
+  render();
+  if (location.hash === "#open") openSheet(); // screenshot hook
+</script>
+</body>
+</html>

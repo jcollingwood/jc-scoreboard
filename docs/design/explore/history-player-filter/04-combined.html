@@ -128,7 +128,7 @@
      Quick-pick convention (D-16/D-21): unselected = 2.5px dashed muted
      ghost; selected = solid ink border + accent fill + white text +
      shadow-1. The initials blob keeps player identity decorative. */
-  .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  .chips { display: flex; flex-wrap: wrap; gap: var(--space-3); } /* 12px row gap: selected chips carry --shadow-1, so the sticker-shadow clear-space rule needs ≥12px between wrapped rows (adoption ruling, notes.md N4) */
   .chip {
     display: inline-flex; align-items: center; gap: var(--space-2);
     min-height: var(--tap-target); padding: 0 var(--space-3) 0 var(--space-2);
@@ -162,7 +162,7 @@
      whole chip is the tap target (tap = remove immediately). */
   .fstrip { flex: none; padding: var(--space-2) var(--space-4) var(--space-3); }
   .fstrip[hidden] { display: none; }
-  .fstrip-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .fstrip-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); } /* 12px: same clear-space ruling as .chips (N4) */
   .fchip {
     border-style: solid; border-color: var(--color-border);
     background: var(--color-accent); color: #fff; box-shadow: var(--shadow-1);

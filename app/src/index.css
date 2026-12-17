@@ -1105,6 +1105,219 @@ input::placeholder {
   font-weight: var(--weight-bold);
 }
 
+/* ---------- history-player-filter (DESIGN.md v1.5, D-22) ---------- */
+
+/* Title row: centers the title and anchors the Filter pill at the right
+   edge (04-combined.html header). */
+.title-row {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+
+/* Filter pill — slim header control, absolutely pinned right of the
+   centered title. */
+.filter-btn {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-target);
+  padding: 0 var(--space-3);
+  font: var(--weight-bold) var(--text-md)/1 var(--font-display);
+}
+
+.filter-btn:active:not(:disabled) {
+  transform: translateY(-50%) translate(1px, 2px);
+  box-shadow: 1px 1px 0 rgba(43, 49, 56, 0.85);
+}
+
+/* Active-count badge: 22px circle, accent fill, white tabular number,
+   2px ink border, pinned top-right of the pill — a decorative overlay,
+   not a separate target; hidden at 0 (the count lives in the pill's
+   accessible label — review follow-up N1). */
+.filter-badge {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  background: var(--color-accent);
+  color: #fff;
+  border: 2px solid var(--color-border);
+  border-radius: 50%;
+  font: var(--weight-display) var(--text-xs)/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.filter-badge[hidden] {
+  display: none;
+}
+
+/* Player filter-chip rows: 12px gaps — the sticker-shadow clear-space
+   rule applies to shadowed chips (D-22 adoption ruling, notes.md N4). */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* Player filter-chip (sheet + strip): quick-pick states (D-16/D-21) +
+   a 26px initials blob. Unselected = 2.5px dashed muted ghost; selected =
+   solid ink border + accent fill + white text + shadow-1 + ✓ — selection
+   is shape+fill+glyph, never color alone. */
+.fchip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-target);
+  padding: 0 var(--space-3) 0 var(--space-2);
+  font: var(--weight-bold) var(--text-md)/1 var(--font-display);
+  border: 2.5px dashed var(--color-text-muted);
+  border-radius: var(--radius-md);
+  background: none;
+  box-shadow: none;
+  color: var(--color-text-muted);
+}
+
+.fchip.sel {
+  border-style: solid;
+  border-color: var(--color-border);
+  background: var(--color-accent);
+  color: #fff;
+  box-shadow: var(--shadow-1);
+}
+
+/* ✓ glyph (sheet chips): shown only in the selected state. */
+.fchip .fchip-check {
+  display: none;
+  font-weight: var(--weight-display);
+}
+
+.fchip.sel .fchip-check {
+  display: inline;
+}
+
+/* ✕ glyph (strip chips): the removal affordance, always shown. */
+.fchip .fchip-rm {
+  font-weight: var(--weight-display);
+}
+
+/* Reserved-dimension placeholder chip: non-interactive ghost. */
+.fchip.soon {
+  cursor: default;
+  border-style: dashed;
+}
+
+/* 26px initials blob: wobbly avatar radius, crayon fill via the inherited
+   --crayon custom property (c-* classes), 2px ink border, white initial. */
+.fchip-blob {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--color-border);
+  border-radius: 47% 53% 45% 55% / 52% 46% 54% 48%;
+  background: var(--crayon, var(--color-text-muted));
+  color: #fff;
+  font: var(--weight-display) var(--text-xs)/1 var(--font-display);
+}
+
+/* Filter sheet internals (.sheet-title reuses the shared rule above). */
+.filter-sheet .group + .group {
+  margin-top: var(--space-5); /* ≥24px between groups — room to grow */
+}
+
+.sheet-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+/* Dashed ghost action (sheet Clear) — quiet variant of the sticker button. */
+.btn-ghost {
+  background: none;
+  box-shadow: none;
+  border-style: dashed;
+  border-color: var(--color-text-muted);
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
+}
+
+.btn-ghost:active:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+
+/* Active-filter strip: pinned chrome between header and timeline, visible
+   only when ≥1 player is committed (hidden at zero — the layout reclaims
+   the space). Strip chips are always in the selected state (they ARE the
+   active filter); ✕ replaces the sheet's ✓ as the removal affordance and
+   the whole chip is the tap target. */
+.fstrip {
+  padding: var(--space-2) 0 var(--space-3);
+}
+
+.fstrip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3); /* 12px: shadowed chips — same ruling as .chips */
+}
+
+/* Dashed Clear ✕ ghost at the row end — removes ALL committed players. */
+.fstrip-clear {
+  flex: none;
+  min-height: var(--tap-target);
+  padding: 0 var(--space-3);
+  font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
+  background: none;
+  box-shadow: none;
+  border: 2.5px dashed var(--color-text-muted);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+}
+
+.fstrip-clear:active:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+
+/* Result-hint row: ≥12px below the shadowed chips (sticker rule). */
+.strip-hint {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+/* Crayon dot before the player name on history cards (D-22): 10px
+   decorative identity dot, never the sole signal. The c-* class sets
+   --crayon; unknown/legacy players without a resolved color fall back to
+   the muted ink. */
+.pdot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 6px;
+  background: var(--crayon, var(--color-text-muted));
+}
+
+/* Running totals use tabular numerals (DESIGN.md: scores/totals always;
+   review follow-up N3). Scoped to history cards so other
+   .list-item-meta usages are untouched. */
+.history-item .list-item-meta {
+  font-variant-numeric: tabular-nums;
+}
+
 /* ---------- Install-to-home-screen hint (see src/InstallHint.tsx) ---------- */
 
 .install-hint {

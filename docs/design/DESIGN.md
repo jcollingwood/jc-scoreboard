@@ -172,6 +172,30 @@ read as "no padding" once the shadow overlaps them.
 - **Read-only mini chips:** compact non-tappable value chips for summaries
   — min 40×32px, 2px `--color-border`, `--radius-sm`, display-font
   `--text-sm`; positive = `--color-accent` fill + white text (D-21).
+- **History player filter (D-22):** filtering the history timeline is
+  modal-first. A slim **Filter pill** in the header carries a 22px
+  **active-count badge** (accent fill, white tabular number, 2px ink
+  border, pinned top-right as a decorative overlay — not a separate
+  target; hidden at 0). Tapping raises a **filter sheet** (D-18
+  adjustment-sheet mechanics): multi-select **player filter-chips** —
+  quick-pick states (D-16/D-21) plus a 26px initials blob (wobble radius
+  `47% 53% 45% 55% / 52% 46% 54% 48%`, crayon fill, white initial, 2px
+  ink border) — under a labeled group, with a **reserved filter group**
+  (dashed ghost placeholder chip + muted hint, ≥24px between groups)
+  pre-placing future dimensions. Chips edit a **draft**; **Apply**
+  commits + closes, **Clear** resets the draft (sheet stays open),
+  scrim-tap cancels. A committed filter surfaces in a pinned
+  **active-filter strip** visible only when ≥1 filter is active:
+  **removable chips** (selected-state chip + ✕ glyph in place of the ✓;
+  the whole chip is the tap target; tapping removes that player
+  immediately, no confirmation) + a dashed **Clear ✕** ghost + a
+  plural-aware **result-hint row** (`--text-sm` muted, "N players · M
+  events", ≥12px below shadowed chips). Chip-group rows use `--space-3`
+  (12px) gaps — the sticker-shadow clear-space rule applies (shadowed
+  chips; the flat-control exemption does not cover them). A 10px
+  decorative **crayon dot** precedes each player name on history cards
+  (identity only, no state meaning). Default = no filter = full
+  timeline, strip hidden.
 
 ## Iconography
 
@@ -182,6 +206,12 @@ hand-drawn leader star (inline SVG, `--star` fill, `1.6` stroke
 
 ## Change log
 
+- 2026-12-16 — v1.5 (D-22): `history-player-filter` exploration adopted —
+  history player-filter conventions: Filter pill + active-count badge,
+  draft/Apply/Clear filter sheet with a reserved second filter group,
+  active-only removable-chip strip + result-hint row, player filter-chips
+  with initials blobs, crayon dots on history cards. Chip-group rows use
+  `--space-3` (12px) gaps (sticker-shadow ruling for shadowed chips).
 - 2026-12-16 — v1.4 (D-21): `game-config` exploration adopted — New Game
   page conventions: card label → input gap ≥ 12px, dashed "+" add card at
   the end of the roster, flat segmented control, color swatch picker (ink

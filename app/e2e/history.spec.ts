@@ -48,6 +48,24 @@ async function seedBackdatedEvent(page: Page): Promise<number> {
   });
 }
 
+/** Standard filter fixture (history-player-filter e2e): game with Alice +
+ * Bob and three interleaved events — Alice +5 (seq 1), Bob +10 (seq 2),
+ * Alice +5 (seq 3) — landed on the history screen. */
+async function createFilterFixture(page: Page): Promise<void> {
+  await createStartedGame(page, "Filter Night", ["Alice", "Bob"]);
+  await openPlayerCard(page, "Alice");
+  await page.getByTestId("chip-Alice-5").click();
+  await closePlayerCard(page);
+  await openPlayerCard(page, "Bob");
+  await page.getByTestId("chip-Bob-10").click();
+  await closePlayerCard(page);
+  await openPlayerCard(page, "Alice");
+  await page.getByTestId("chip-Alice-5").click();
+  await closePlayerCard(page);
+  await page.getByTestId("history-button").click();
+  await expect(page.getByTestId("history-view")).toBeVisible();
+}
+
 test.describe("history", () => {
   test("is reachable from the game screen", async ({ page }) => {
     await createStartedGame(page, "History Nav", ["Alice"]);
@@ -195,5 +213,321 @@ test.describe("history", () => {
       return `${d.toLocaleDateString()} ${d.toLocaleTimeString()}`;
     }, oldTs);
     await expect(page.getByTestId("event-ts-99")).toHaveText(expected);
+  });
+
+  // ---- history-player-filter (D-22): filter pill + sheet ----
+
+  test("filter: default view is the full timeline with no strip or badge", async ({
+    page,
+  }) => {
+    await createFilterFixture(page);
+    await expect(page.getByTestId(/^event-item-/)).toHaveCount(3);
+    await expect(page.getByTestId("filter-strip")).toHaveCount(0);
+    await expect(page.getByTestId("filter-badge")).toBeHidden();
+    await expect(page.getByTestId("filter-button")).toHaveAttribute(
+      "aria-label",
+      "Filter events",
+    );
+  });
+
+  test("filter: sheet opens from the pill; Apply commits the draft and filters the timeline + badge", async ({
+    page,
+  }) => {
+    await createFilterFixture(page);
+
+    await page.getByTestId("filter-button").click();
+    const sheet = page.getByTestId("filter-sheet");
+    await expect(sheet).toBeVisible();
+    await expect(page.getByTestId("filter-button")).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+
+    // Draft starts from the committed set (empty): every chip unpressed,
+    // hint describes the full timeline.
+    await expect(page.getByTestId("filter-chip-Alice")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    await expect(page.getByTestId("filter-chip-Bob")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    await expect(page.getByTestId("filter-hint")).toHaveText(
+      "2 players · 3 events",
+    );
+
+    // Select Bob only; the in-sheet hint reflects the draft, but the
+    // committed view behind the scrim is untouched until Apply.
+    await page.getByTestId("filter-chip-Bob").click();
+    await expect(page.getByTestId("filter-chip-Bob")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(page.getByTestId("filter-hint")).toHaveText(
+      "1 player · 1 event",
+    );
+    await expect(page.getByTestId(/^event-item-/)).toHaveCount(3);
+
+    await page.getByTestId("filter-apply").click();
+    await expect(sheet).toHaveCount(0); // unmounts after the slide-out
+
+    // Timeline filtered to Bob's events; the running total is preserved
+    // from the FULL replay (Bob: 10 after his seq-2 event).
+    const items = page.getByTestId(/^event-item-/);
+    await expect(items).toHaveCount(1);
+    await expect(items.nth(0)).toContainText("Bob");
+    await expect(items.nth(0)).toContainText("total 10");
+    await expect(page.getByTestId("event-delta-2")).toBeVisible();
+    await expect(page.getByTestId("event-delta-1")).toHaveCount(0);
+
+    // Badge shows the committed count; the pill's accessible label folds
+    // the count in (review follow-up N1).
+    await expect(page.getByTestId("filter-badge")).toBeVisible();
+    await expect(page.getByTestId("filter-badge")).toHaveText("1");
+    await expect(page.getByTestId("filter-button")).toHaveAttribute(
+      "aria-label",
+      "Filter events — 1 active filter",
+    );
+    await expect(page.getByTestId("filter-button")).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+  });
+
+  test("filter: Clear resets the draft (sheet stays open); scrim tap cancels", async ({
+    page,
+  }) => {
+    await createFilterFixture(page);
+
+    await page.getByTestId("filter-button").click();
+    await page.getByTestId("filter-chip-Alice").click();
+    await page.getByTestId("filter-chip-Bob").click();
+    await expect(page.getByTestId("filter-hint")).toHaveText(
+      "2 players · 3 events",
+    );
+
+    // Clear resets the draft — the sheet stays open.
+    await page.getByTestId("filter-sheet-clear").click();
+    await expect(page.getByTestId("filter-sheet")).toBeVisible();
+    await expect(page.getByTestId("filter-chip-Alice")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    await expect(page.getByTestId("filter-chip-Bob")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    await expect(page.getByTestId("filter-hint")).toHaveText(
+      "2 players · 3 events",
+    );
+
+    // Scrim tap cancels: discards the draft, closes, nothing committed.
+    await page.getByTestId("filter-chip-Alice").click();
+    await page
+      .getByTestId("filter-scrim")
+      .click({ position: { x: 10, y: 10 } });
+    await expect(page.getByTestId("filter-sheet")).toHaveCount(0);
+    await expect(page.getByTestId(/^event-item-/)).toHaveCount(3);
+    await expect(page.getByTestId("filter-badge")).toBeHidden();
+
+    // Reopening seeds the draft from the committed set (empty) — the
+    // cancelled draft selection is gone.
+    await page.getByTestId("filter-button").click();
+    await expect(page.getByTestId("filter-chip-Alice")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
+
+  test("filter: Escape closes the sheet and restores focus to the pill", async ({
+    page,
+  }) => {
+    await createFilterFixture(page);
+
+    await page.getByTestId("filter-button").click();
+    await expect(page.getByTestId("filter-sheet")).toBeVisible();
+    // Focus follows the sheet in (review follow-up N2).
+    await expect(page.getByTestId("filter-sheet")).toBeFocused();
+
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("filter-sheet")).toHaveCount(0);
+    // Focus returns to the pill that opened the dialog.
+    await expect(page.getByTestId("filter-button")).toBeFocused();
+  });
+
+  test("filter: strip shows removable chips in committed order; tap removes immediately", async ({
+    page,
+  }) => {
+    await createFilterFixture(page);
+
+    // Commit Alice → strip appears with one removable chip.
+    await page.getByTestId("filter-button").click();
+    await page.getByTestId("filter-chip-Alice").click();
+    await page.getByTestId("filter-apply").click();
+
+    const strip = page.getByTestId("filter-strip");
+    await expect(strip).toBeVisible();
+    await expect(strip).toHaveAttribute("aria-label", "Active player filters");
+    await expect(page.getByTestId("strip-chip-Alice")).toBeVisible();
+    await expect(page.getByTestId("strip-chip-Alice")).toHaveAttribute(
+      "aria-label",
+      "Remove Alice from filter",
+    );
+    await expect(page.getByTestId("filter-badge")).toHaveText("1");
+    await expect(page.getByTestId("strip-hint")).toHaveText("1 player · 2 events");
+    await expect(page.getByTestId(/^event-item-/)).toHaveCount(2);
+
+    // Commit Bob on top (draft seeds from committed; Bob appends after).
+    await page.getByTestId("filter-button").click();
+    await expect(page.getByTestId("filter-chip-Alice")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    ); // draft seeded from the committed set
+    await page.getByTestId("filter-chip-Bob").click();
+    await page.getByTestId("filter-apply").click();
+
+    // Both chips, in committed order (Alice first).
+    const chips = strip.locator(".fchip");
+    await expect(chips).toHaveCount(2);
+    await expect(chips.nth(0)).toHaveAttribute(
+      "data-testid",
+      "strip-chip-Alice",
+    );
+    await expect(chips.nth(1)).toHaveAttribute(
+      "data-testid",
+      "strip-chip-Bob",
+    );
+    await expect(page.getByTestId("filter-badge")).toHaveText("2");
+    await expect(page.getByTestId("strip-hint")).toHaveText("2 players · 3 events");
+
+    // Tapping a chip removes that player immediately — no confirmation —
+    // and updates timeline + badge + hint in one step.
+    await page.getByTestId("strip-chip-Alice").click();
+    await expect(chips).toHaveCount(1);
+    await expect(chips.nth(0)).toHaveAttribute(
+      "data-testid",
+      "strip-chip-Bob",
+    );
+    await expect(page.getByTestId("filter-badge")).toHaveText("1");
+    await expect(page.getByTestId("strip-hint")).toHaveText("1 player · 1 event");
+    const items = page.getByTestId(/^event-item-/);
+    await expect(items).toHaveCount(1);
+    await expect(items.nth(0)).toContainText("Bob");
+  });
+
+  test("filter: strip hides at zero committed; Clear ghost clears all", async ({
+    page,
+  }) => {
+    await createFilterFixture(page);
+
+    // One committed player → strip visible.
+    await page.getByTestId("filter-button").click();
+    await page.getByTestId("filter-chip-Bob").click();
+    await page.getByTestId("filter-apply").click();
+    await expect(page.getByTestId("filter-strip")).toBeVisible();
+
+    // Removing the LAST player hides the strip and reclaims the space.
+    await page.getByTestId("strip-chip-Bob").click();
+    await expect(page.getByTestId("filter-strip")).toHaveCount(0);
+    await expect(page.getByTestId("filter-badge")).toBeHidden();
+    await expect(page.getByTestId(/^event-item-/)).toHaveCount(3);
+    await expect(page.getByTestId("filter-button")).toHaveAttribute(
+      "aria-label",
+      "Filter events",
+    );
+
+    // Commit again, then Clear-all via the dashed ghost.
+    await page.getByTestId("filter-button").click();
+    await page.getByTestId("filter-chip-Bob").click();
+    await page.getByTestId("filter-apply").click();
+    await expect(page.getByTestId("filter-strip")).toBeVisible();
+    await expect(page.getByTestId("strip-clear")).toHaveAttribute(
+      "aria-label",
+      "Clear player filters",
+    );
+
+    await page.getByTestId("strip-clear").click();
+    await expect(page.getByTestId("filter-strip")).toHaveCount(0);
+    await expect(page.getByTestId("filter-badge")).toBeHidden();
+    await expect(page.getByTestId(/^event-item-/)).toHaveCount(3);
+  });
+
+  test("filter: reserved Round group is present and non-interactive", async ({
+    page,
+  }) => {
+    await createFilterFixture(page);
+    await page.getByTestId("filter-button").click();
+
+    const soon = page.getByTestId("filter-sheet").locator("span.soon");
+    await expect(soon).toHaveText("Round — soon");
+    await expect(soon).toHaveAttribute("aria-disabled", "true");
+    // Non-interactive: a plain span, not a button — and not focusable.
+    await expect(
+      page.getByTestId("filter-sheet").locator("button", { hasText: "Round" }),
+    ).toHaveCount(0);
+    await expect(
+      page
+        .getByTestId("filter-sheet")
+        .getByText("A second filter group is coming later"),
+    ).toBeVisible();
+  });
+
+  // ---- history-player-filter: conformance polish (DESIGN.md v1.5) ----
+
+  test("history cards carry a decorative crayon dot and tabular running totals", async ({
+    page,
+  }) => {
+    await createFilterFixture(page);
+
+    const item = page.getByTestId(/^event-item-/).nth(0);
+    // 10px decorative crayon dot precedes the player name, carrying a
+    // crayon identity class (decorative only — aria-hidden).
+    const dot = item.locator(".player-name .pdot");
+    await expect(dot).toBeVisible();
+    await expect(dot).toHaveAttribute("aria-hidden", "true");
+    const dotClass = (await dot.getAttribute("class")) ?? "";
+    expect(dotClass).toMatch(/(^|\s)c-(red|blue|green|purple)(\s|$)/);
+
+    // "total N" renders with tabular numerals (review follow-up N3).
+    const totalSpan = item.locator(".list-item-meta");
+    await expect(totalSpan).toContainText("total ");
+    const variant = await totalSpan.evaluate((el) =>
+      getComputedStyle(el).fontVariantNumeric,
+    );
+    expect(variant).toContain("tabular-nums");
+  });
+
+  test("a selection with no events shows a filtered-empty message, not a blank list", async ({
+    page,
+  }) => {
+    // Zed is in the roster but never scores.
+    await createStartedGame(page, "Zed Game", ["Alice", "Zed"]);
+    await openPlayerCard(page, "Alice");
+    await page.getByTestId("chip-Alice-5").click();
+    await closePlayerCard(page);
+    await page.getByTestId("history-button").click();
+    await expect(page.getByTestId("history-view")).toBeVisible();
+
+    // Filter to Zed only → no events match.
+    await page.getByTestId("filter-button").click();
+    await page.getByTestId("filter-chip-Zed").click();
+    await page.getByTestId("filter-apply").click();
+
+    await expect(page.getByTestId(/^event-item-/)).toHaveCount(0);
+    await expect(page.getByTestId("history-empty")).toHaveCount(0);
+    const emptyMsg = page.getByTestId("history-filter-empty");
+    await expect(emptyMsg).toBeVisible();
+    await expect(emptyMsg).toHaveText("No events match the selected players.");
+    await expect(page.getByTestId("strip-hint")).toHaveText(
+      "1 player · 0 events",
+    );
+    await expect(page.getByTestId("filter-badge")).toHaveText("1");
+
+    // Clearing restores the unfiltered timeline and the plain empty state
+    // logic stays intact for games without events.
+    await page.getByTestId("strip-clear").click();
+    await expect(page.getByTestId("history-filter-empty")).toHaveCount(0);
+    await expect(page.getByTestId(/^event-item-/)).toHaveCount(1);
   });
 });
