@@ -637,7 +637,10 @@ export default function HistoryScreen({ gameId }: Props) {
                 type="button"
                 data-testid="filter-sheet-clear"
                 className="btn-ghost"
-                onClick={() => setDraft(new Set())}
+                onClick={() => {
+                  setDraft(new Set());
+                  setDraftRounds(new Set());
+                }}
               >
                 Clear
               </button>

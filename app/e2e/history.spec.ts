@@ -303,11 +303,12 @@ test.describe("history", () => {
     await page.getByTestId("filter-button").click();
     await page.getByTestId("filter-chip-Alice").click();
     await page.getByTestId("filter-chip-Bob").click();
+    await page.getByTestId("filter-chip-round-1").click();
     await expect(page.getByTestId("filter-hint")).toHaveText(
-      "2 players · 3 events",
+      "2 players · 1 round · 3 events",
     );
 
-    // Clear resets the draft — the sheet stays open.
+    // Clear resets the draft — BOTH dimensions — the sheet stays open.
     await page.getByTestId("filter-sheet-clear").click();
     await expect(page.getByTestId("filter-sheet")).toBeVisible();
     await expect(page.getByTestId("filter-chip-Alice")).toHaveAttribute(
@@ -315,6 +316,10 @@ test.describe("history", () => {
       "false",
     );
     await expect(page.getByTestId("filter-chip-Bob")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    await expect(page.getByTestId("filter-chip-round-1")).toHaveAttribute(
       "aria-pressed",
       "false",
     );
