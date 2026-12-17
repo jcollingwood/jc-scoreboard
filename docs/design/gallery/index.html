@@ -34,6 +34,69 @@
      Group by topic in <section> blocks; keep newest topics on top. -->
 
 <section>
+  <h2>rounds — a "Round" dimension for scoring + history filtering</h2>
+  <p class="meta">Adds an optional <strong>Round</strong> to a game: every scoring event is stamped with the round it was recorded in, and Round becomes the second history-filter dimension (activating the "Round — soon" group reserved by history-player-filter, D-22). Two questions, two variant pairs. <strong>Q1 — where does the round control live?</strong> 01 puts a dedicated round strip under the slim header; 02 folds a compact chip into the 56px header bar. <strong>Q2 — how does history present rounds?</strong> 03 groups the timeline by round with sticker headers; 04 keeps today's flat list and tags each card. <strong>After review (2026-12-17): 02 chosen for Q1 — with "End Game" moved out of the bar and into the round sheet, now a game <em>lifecycle</em> modal (round rows + Start next round + End game); the freed slot keeps the game name fully readable. 03 chosen for Q2; 04 is a frozen reference. 01's back-recording treatment (dashed-ghost chip + quiet hint) approved and ported into 02.</strong> Rounds are <strong>always-on</strong> (no "Use rounds?" toggle — a game that never advances just stays on Round 1; history shows round chrome only once ≥2 rounds exist). Backward jumps via the picker sheet; "Next round" has no confirmation. Undos/corrections stamp into the round they happen in. Mock: game "Game Night", players Alice/Bob/Cara/Dev, 14 events across 3 rounds incl. a cross-round undo and a correct. Interactive: tap chips/buttons; hooks mirror the filter prototypes. <a href="../explore/rounds/notes.md">notes</a></p>
+  <div class="row">
+    <figure>
+      <div class="frame"><iframe src="../explore/rounds/01-strip-below-header.html" title="01 — round strip below header"></iframe></div>
+      <figcaption>01 · strip below header (default) — dedicated round strip: "Round 3 ▾" chip + "Next round →" button, above the player grid</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/rounds/01-strip-below-header.html#open" title="01 — round picker sheet"></iframe></div>
+      <figcaption>01 · picker sheet (#open) — every round is a jump target (backward jumps allowed, no confirmation); current round marked</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/rounds/01-strip-below-header.html#past" title="01 — back-recording a past round"></iframe></div>
+      <figcaption>01 · back-recording (#past) — jumping to a past round: chip goes dashed-ghost + a quiet "new scores land in Round 2" hint</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/rounds/02-in-header.html" title="02 — round chip in the header bar"></iframe></div>
+      <figcaption>02 · in-header chip (default) · chosen direction — compact "R3 ▾" in the 56px bar; with End Game moved into the lifecycle sheet, "Game Night" reads in full</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/rounds/02-in-header.html#open" title="02 — game lifecycle sheet"></iframe></div>
+      <figcaption>02 · lifecycle sheet (#open) — round rows + primary "Start next round →" + a quiet "End game" (moved out of the header bar 2026-12-17)</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/rounds/02-in-header.html#confirm" title="02 — end-game confirmation step"></iframe></div>
+      <figcaption>02 · end-game confirm (#confirm) — the app's two-step finish-confirm kept inside the sheet: message + danger-filled "Confirm end" + "Cancel"; only Confirm ends the game</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/rounds/02-in-header.html#past" title="02 — back-recording a past round"></iframe></div>
+      <figcaption>02 · back-recording (#past) — chip takes the dashed-ghost treatment + a slim "new scores land in Round 2" hint (01's approved treatment, ported)</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/rounds/02-in-header.html#finished" title="02 — game finished"></iframe></div>
+      <figcaption>02 · finished (#finished) — after End game: the chip swaps for a quiet "Finished" tag and scoring locks</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/rounds/03-history-grouped.html" title="03 — history grouped by round"></iframe></div>
+      <figcaption>03 · grouped by round (default, recommended) — newest-first round groups with sticker headers "Round 3 · 4 events"; events newest-first within a group</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/rounds/03-history-grouped.html#open" title="03 — filter sheet with live Round group"></iframe></div>
+      <figcaption>03 · filter sheet (#open) — the reserved "Round — soon" group is now LIVE: multi-select R1/R2/R3 chips, AND-ed with the player filter</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/rounds/03-history-grouped.html?f=dev" title="03 — player filter omits empty round groups"></iframe></div>
+      <figcaption>03 · player filter (?f=dev) — Dev has no Round-2 events, so the Round 2 group is omitted entirely (groups are never empty)</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/rounds/03-history-grouped.html?r=2" title="03 — round filter"></iframe></div>
+      <figcaption>03 · round filter (?r=2) — only Round 2's 4 events, under its header; combos AND with players (?f=dev&amp;r=3)</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/rounds/04-history-flat-tags.html" title="04 — flat timeline with round tags"></iframe></div>
+      <figcaption>04 · flat + tags (A/B against 03) — today's flat newest-first timeline, each card tagged with a read-only "R2" mini-chip; no headers</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/rounds/04-history-flat-tags.html#open" title="04 — filter sheet"></iframe></div>
+      <figcaption>04 · filter sheet (#open) — same live Round filter group as 03; only the timeline presentation differs from 03</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section>
   <h2>history-player-filter — filtering the game history by player</h2>
   <p class="meta">Directions for multi-select player filtering on the per-game history timeline (default = no selection = all events). Same mock in all: game "Game Night", players Alice/Bob/Cara/Dev, 14 events incl. an undo and a correct, with per-player running totals. A future follow-up adds "Round" as a second filter dimension — 02/04 visibly reserve its spot. <strong>04 — combined is the user-chosen consolidation direction (2026-12-16 feedback, Option 2): 02's Filter pill + sheet as the ONLY place to edit the filter, plus an active-filter strip of removable chips (tap to remove) that appears only while a filter is active; no totals strip.</strong> Still nothing adopted. Interactive: tap chips to filter. Hooks: <code>?f=alice,bob</code> preselects, <code>#open</code> opens the sheet (02, 04 — they combine). <a href="../explore/history-player-filter/notes.md">notes</a></p>
   <div class="row">

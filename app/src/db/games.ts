@@ -73,6 +73,22 @@ export class GamesRepository {
     await this.db.games.update(gameId, { started });
   }
 
+  /** Active round label for a game (D-23 rounds). Resolves to 1 when the
+   * row (or the field) is absent — legacy rows and unknown ids alike — so
+   * callers never deal with `undefined`. */
+  async getCurrentRound(gameId: string): Promise<number> {
+    const game = await this.db.games.get(gameId);
+    return game?.current_round ?? 1;
+  }
+
+  /** Set the active round label (D-23). A plain mutable set: jumping to any
+   * round — backward (back-recording) or forward — is the same write; the
+   * UI decides what jumps mean. No-op-safe on missing rows (Dexie update on
+   * a missing key affects zero rows), matching finishGame/touchGame. */
+  async setCurrentRound(gameId: string, round: number): Promise<void> {
+    await this.db.games.update(gameId, { current_round: round });
+  }
+
   /** Record scoring activity so the "last in-progress game" can be found
    * after app close/reopen (task 7 resume). */
   async touchGame(gameId: string): Promise<void> {

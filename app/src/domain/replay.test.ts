@@ -75,3 +75,33 @@ describe("replay", () => {
     expect(second).toEqual(first);
   });
 });
+
+// Rounds (D-23) are a display dimension: replay must stay round-agnostic.
+// These lock the contract the history projection (domain/historyFilter.ts)
+// builds on — round rides through untouched, never defaulted, never reordered.
+describe("replay — round is display-only (D-23)", () => {
+  it("sums deltas across rounds in seq order and carries round through", () => {
+    const result = replay([
+      ev({ player_id: "a", delta: 5, seq: 1, round: 1 }),
+      ev({ player_id: "a", delta: 3, seq: 2, round: 2 }),
+      ev({ player_id: "b", delta: -5, kind: "undo", seq: 3, round: 2 }),
+    ]);
+    expect(result.totals).toEqual({ a: 8, b: -5 });
+    expect(result.timeline.map((t) => t.event.round)).toEqual([1, 2, 2]);
+  });
+
+  it("does not reorder events by round (back-recorded events keep their seq position)", () => {
+    const result = replay([
+      ev({ player_id: "a", delta: 5, seq: 1, round: 1 }),
+      ev({ player_id: "a", delta: 2, seq: 2, round: 2 }),
+      ev({ player_id: "a", delta: 1, seq: 3, round: 1 }), // back-recording
+    ]);
+    expect(result.timeline.map((t) => t.event.seq)).toEqual([1, 2, 3]);
+    expect(result.totals.a).toBe(8);
+  });
+
+  it("never fills in a default round — legacy events stay without the field", () => {
+    const result = replay([ev({ player_id: "a", delta: 1, seq: 1 })]);
+    expect(result.timeline[0].event).not.toHaveProperty("round");
+  });
+});

@@ -287,6 +287,61 @@ describe("GamesRepository", () => {
     await repo.finishGame(older.id);
     await expect(repo.lastStartedGame()).resolves.toBeUndefined();
   });
+
+  // --- current_round (D-23 rounds): mutable label on the games row ---
+
+  it("current_round: new games are born without the field; getCurrentRound resolves 1", async () => {
+    const repo = new GamesRepository(freshDb());
+    const game = await repo.createStartedGame("Darts", [1, 5], [], "high");
+    // Rounds are always on but not necessarily stored: a fresh row simply
+    // lacks current_round and the reader resolves the default.
+    expect(game).not.toHaveProperty("current_round");
+    await expect(repo.getCurrentRound(game.id)).resolves.toBe(1);
+  });
+
+  it("current_round: setCurrentRound writes the label and getCurrentRound reads it back", async () => {
+    const repo = new GamesRepository(freshDb());
+    const game = await repo.createStartedGame("Darts", [1, 5], [], "high");
+
+    await repo.setCurrentRound(game.id, 3);
+    await expect(repo.getCurrentRound(game.id)).resolves.toBe(3);
+    expect((await repo.getGame(game.id))?.current_round).toBe(3);
+  });
+
+  it("current_round: backward jumps are plain sets (back-recording is a UI concept)", async () => {
+    const repo = new GamesRepository(freshDb());
+    const game = await repo.createStartedGame("Darts", [1, 5], [], "high");
+
+    await repo.setCurrentRound(game.id, 4);
+    await repo.setCurrentRound(game.id, 2); // jump backward
+    await expect(repo.getCurrentRound(game.id)).resolves.toBe(2);
+    // Other row fields are untouched by the round setter.
+    const fetched = await repo.getGame(game.id);
+    expect(fetched).toMatchObject({ name: "Darts", started: true });
+  });
+
+  it("current_round: legacy row without the field resolves to 1", async () => {
+    const db = freshDb();
+    const repo = new GamesRepository(db);
+    // Legacy row seeded raw — pre-dates the current_round field entirely.
+    await db.games.add({
+      id: "legacy-rounds",
+      name: "Old game",
+      started: true,
+      created_at: Date.now(),
+    });
+
+    await expect(repo.getCurrentRound("legacy-rounds")).resolves.toBe(1);
+    // Setting it materializes the field on the legacy row.
+    await repo.setCurrentRound("legacy-rounds", 2);
+    await expect(repo.getCurrentRound("legacy-rounds")).resolves.toBe(2);
+  });
+
+  it("current_round: unknown ids are no-op-safe (read resolves 1, write affects zero rows)", async () => {
+    const repo = new GamesRepository(freshDb());
+    await expect(repo.getCurrentRound("no-such-game")).resolves.toBe(1);
+    await expect(repo.setCurrentRound("no-such-game", 2)).resolves.toBeUndefined();
+  });
 });
 
 describe("createRepository (existing factory still works with v2 schema)", () => {

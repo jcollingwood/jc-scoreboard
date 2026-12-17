@@ -303,11 +303,12 @@ test.describe("history", () => {
     await page.getByTestId("filter-button").click();
     await page.getByTestId("filter-chip-Alice").click();
     await page.getByTestId("filter-chip-Bob").click();
+    await page.getByTestId("filter-chip-round-1").click();
     await expect(page.getByTestId("filter-hint")).toHaveText(
-      "2 players · 3 events",
+      "2 players · 1 round · 3 events",
     );
 
-    // Clear resets the draft — the sheet stays open.
+    // Clear resets the draft — BOTH dimensions — the sheet stays open.
     await page.getByTestId("filter-sheet-clear").click();
     await expect(page.getByTestId("filter-sheet")).toBeVisible();
     await expect(page.getByTestId("filter-chip-Alice")).toHaveAttribute(
@@ -315,6 +316,10 @@ test.describe("history", () => {
       "false",
     );
     await expect(page.getByTestId("filter-chip-Bob")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    await expect(page.getByTestId("filter-chip-round-1")).toHaveAttribute(
       "aria-pressed",
       "false",
     );
@@ -368,7 +373,7 @@ test.describe("history", () => {
 
     const strip = page.getByTestId("filter-strip");
     await expect(strip).toBeVisible();
-    await expect(strip).toHaveAttribute("aria-label", "Active player filters");
+    await expect(strip).toHaveAttribute("aria-label", "Active filters");
     await expect(page.getByTestId("strip-chip-Alice")).toBeVisible();
     await expect(page.getByTestId("strip-chip-Alice")).toHaveAttribute(
       "aria-label",
@@ -444,7 +449,7 @@ test.describe("history", () => {
     await expect(page.getByTestId("filter-strip")).toBeVisible();
     await expect(page.getByTestId("strip-clear")).toHaveAttribute(
       "aria-label",
-      "Clear player filters",
+      "Clear all filters",
     );
 
     await page.getByTestId("strip-clear").click();
@@ -453,24 +458,35 @@ test.describe("history", () => {
     await expect(page.getByTestId(/^event-item-/)).toHaveCount(3);
   });
 
-  test("filter: reserved Round group is present and non-interactive", async ({
+  test("filter: Round group is live with a chip per round present in the log", async ({
     page,
   }) => {
+    // The reserved "Round — soon" group from D-22 is LIVE (D-23): one
+    // compact quick-pick chip per round present in the log. This fixture
+    // is entirely Round 1, so a single R1 chip is offered.
     await createFilterFixture(page);
     await page.getByTestId("filter-button").click();
 
-    const soon = page.getByTestId("filter-sheet").locator("span.soon");
-    await expect(soon).toHaveText("Round — soon");
-    await expect(soon).toHaveAttribute("aria-disabled", "true");
-    // Non-interactive: a plain span, not a button — and not focusable.
+    const roundChip = page.getByTestId("filter-chip-round-1");
+    await expect(roundChip).toBeVisible();
+    await expect(roundChip).toContainText("R1");
+    await expect(roundChip).toHaveAttribute("aria-pressed", "false");
+    await roundChip.click();
+    await expect(roundChip).toHaveAttribute("aria-pressed", "true");
+
+    // The reserved placeholder is gone.
     await expect(
-      page.getByTestId("filter-sheet").locator("button", { hasText: "Round" }),
+      page.getByTestId("filter-sheet").locator("span.soon"),
     ).toHaveCount(0);
-    await expect(
-      page
-        .getByTestId("filter-sheet")
-        .getByText("A second filter group is coming later"),
-    ).toBeVisible();
+
+    // Applying the only round keeps the full timeline (every event is R1).
+    await page.getByTestId("filter-apply").click();
+    await expect(page.getByTestId(/^event-item-/)).toHaveCount(3);
+    await expect(page.getByTestId("filter-badge")).toHaveText("1");
+    await expect(page.getByTestId("strip-chip-round-1")).toBeVisible();
+    await expect(page.getByTestId("strip-hint")).toHaveText(
+      "1 round · 3 events",
+    );
   });
 
   // ---- history-player-filter: conformance polish (DESIGN.md v1.5) ----
@@ -518,7 +534,9 @@ test.describe("history", () => {
     await expect(page.getByTestId("history-empty")).toHaveCount(0);
     const emptyMsg = page.getByTestId("history-filter-empty");
     await expect(emptyMsg).toBeVisible();
-    await expect(emptyMsg).toHaveText("No events match the selected players.");
+    await expect(emptyMsg).toHaveText(
+      "No events match the selected filters.",
+    );
     await expect(page.getByTestId("strip-hint")).toHaveText(
       "1 player · 0 events",
     );

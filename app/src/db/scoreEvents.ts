@@ -51,7 +51,10 @@ export class ScoreEventsRepository {
   }
 
   /** Append one event; assigns a unique client-generated `id` and the next
-   * per-game monotonic `seq` inside one transaction. */
+   * per-game monotonic `seq` inside one transaction. An optional `round`
+   * (D-23) on the input is persisted verbatim — the repository stamps
+   * nothing itself; callers pass the game's active round (absent it, the
+   * stored row keeps the legacy shape with no `round` field). */
   async append(input: NewScoreEvent): Promise<ScoreEvent> {
     const event: ScoreEvent = {
       id: crypto.randomUUID(),
@@ -61,6 +64,7 @@ export class ScoreEventsRepository {
       kind: input.kind,
       seq: 0, // replaced below inside the transaction
       ts: input.ts ?? Date.now(),
+      ...(input.round !== undefined ? { round: input.round } : {}),
     };
     return this.db.transaction("rw", this.db.score_events, async () => {
       const table = this.db.score_events;
