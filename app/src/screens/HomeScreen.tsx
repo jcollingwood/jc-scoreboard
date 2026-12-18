@@ -1,19 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { navigate } from "../router";
-import { gamesRepo, settingsRepo } from "../state/repos";
-import { QUICK_PICK_INCREMENT_DEFAULTS } from "../domain/quickPick";
+import { gamesRepo } from "../state/repos";
 import type { Game } from "../db/games";
 
 export default function HomeScreen() {
   const [games, setGames] = useState<Game[] | null>(null);
   const [resumable, setResumable] = useState<Game | null>(null);
-  // Quick-picks summary (PLAN §3): read-only chips + Change link into the
-  // Settings screen. Defaults are the fallback until the stored value loads
-  // once on mount.
-  const [quickPicks, setQuickPicks] = useState<number[]>([
-    ...QUICK_PICK_INCREMENT_DEFAULTS,
-  ]);
   // Which finished game's row is showing its inline delete confirm (task 5).
   const [deleteConfirmName, setDeleteConfirmName] = useState<string | null>(null);
 
@@ -34,17 +27,6 @@ export default function HomeScreen() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
-
-  // Load the stored quick-pick increments once on mount.
-  useEffect(() => {
-    let cancelled = false;
-    void settingsRepo.getQuickPicks().then((values) => {
-      if (!cancelled) setQuickPicks(values);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   /** Delete a finished game (row + players + events, one transaction). */
   async function confirmDelete(game: Game) {
@@ -72,31 +54,22 @@ export default function HomeScreen() {
             New Game
           </button>
         </section>
-        <section
-          className="card quick-picks-card"
-          aria-label="Quick picks"
-          data-testid="quick-picks-card"
+        {/* Game templates entry (D-25 option A, prototype 05): a peer menu
+            row — the WHOLE row is the tap surface (label left, muted caret
+            right). Second card in the stack: management is a utility, not a
+            per-game action, and the stateful Resume card stays last. Task 6
+            removes the quick-picks card below, leaving this as card #2. */}
+        <button
+          className="card tentry"
+          data-testid="templates-entry"
+          aria-label="Game templates — manage the template library"
+          onClick={() => navigate("/templates")}
         >
-          <div className="row">
-            <span className="list-item-name">Quick picks</span>
-            <span className="row qp-chips">
-              {quickPicks.map((value) => (
-                <button
-                  key={value}
-                  data-testid={`qp-chip-${value}`}
-                  className="primary qp-chip"
-                  disabled
-                  aria-label={`Quick pick ${value}`}
-                >
-                  {value > 0 ? `+${value}` : value}
-                </button>
-              ))}
-            </span>
-            <button data-testid="settings-link" onClick={() => navigate("/settings")}>
-              Change
-            </button>
-          </div>
-        </section>
+          <span className="row-name">Game templates</span>
+          <span className="caret" aria-hidden="true">
+            ▾
+          </span>
+        </button>
         {resumable && (
           <section
             className="card resume-card"

@@ -81,6 +81,14 @@ export interface Game {
    * Non-indexed — no Dexie version bump (D-16 quick_picks precedent);
    * legacy rows lack it and resolve to "high" via effectiveLeaderRule. */
   leader_rule?: LeaderRule;
+  /** Provenance only (game-templates, D-25): the id of the USER template
+   * this game was started from. Written once at creation when started from
+   * an unmodified user-template selection; ABSENT for Custom drafts, for
+   * preset selections (presets are code-shipped, not rows), and for every
+   * legacy game. Never used to resolve config — the quick_picks/leader_rule
+   * on this row are the immutable snapshot. Non-indexed — no Dexie version
+   * bump (D-16 precedent). */
+  template_id?: string;
   /** Active round label for this game (D-23 rounds). Mutable config on the
    * games row — NOT an event: a round is a record-time label, not a score
    * change (D-15 reasoning). Non-indexed — no Dexie version bump (D-16
@@ -100,9 +108,36 @@ export interface Player {
   color?: CrayonColor;
 }
 
-/** Key-value app setting (Dexie `settings` table, v3). */
+/** A reusable game-format template (game-templates feature, PLAN §1): the
+ * two per-game config primitives a game varies at creation — quick picks
+ * (incl. negatives) and the leader rule. Stored rows are user-created by
+ * construction; the code-shipped presets (domain/templates.ts) never enter
+ * the table, so there is no `source` column. Games snapshot a template's
+ * values at creation, so editing/deleting a template never touches game
+ * history. `id` is the table keyPath (crypto.randomUUID()); `name` is NOT
+ * unique. Future additive fields (roster defaults, target-score modes, tags)
+ * are optional non-indexed fields on this row (D-16/D-21/D-23 pattern) — no
+ * migration needed. */
+export interface GameTemplate {
+  /** crypto.randomUUID() — table keyPath. */
+  id: string;
+  /** Non-empty after trim; NOT unique (ids are). */
+  name: string;
+  /** Non-zero ints incl. negatives (isValidPickList). */
+  quick_picks: number[];
+  leader_rule: LeaderRule;
+  created_at: number;
+  /** Set on every edit; initialized to created_at. Indexed for future
+   * "recently edited" ordering / sync-delta scans (unused in v1). */
+  updated_at: number;
+}
+
+/** Key-value app setting (Dexie `settings` table, v3). The table survives
+ * the game-templates migration (D-15/D-25) ONLY as the legacy quick_picks
+ * migration source — no runtime code reads or writes it once the boot
+ * migration has deleted that row. */
 export interface Setting {
   key: string;
-  /** JSON-serialized value (e.g. [1,5,10] for quick_picks). */
+  /** JSON-serialized value (e.g. '"keep"' for an arbitrary flag). */
   value: string;
 }

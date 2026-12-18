@@ -1,6 +1,6 @@
 // Per-game quick picks with negative penalties (PLAN §2): per-game chip sets,
-// legacy fallback to the app-level setting, penalty events with signed delta,
-// and the clamp invariant for negatives. See
+// legacy fallback to the built-in Classic default, penalty events with signed
+// delta, and the clamp invariant for negatives. See
 // docs/features/game-setup-and-settings/PLAN.md §2.
 import { expect, test, type Page } from "@playwright/test";
 
@@ -11,9 +11,10 @@ import {
   openPlayerCard,
 } from "./helpers";
 
-/** Create a started game whose pick set is [1, 5, -5]: switch to Custom on
- * #/new (game-config — quick picks live under Custom), toggle the default +10
- * off and add "-5" via the PickSelector custom-add row. */
+/** Create a started game whose pick set is [1, 5, -5]: select the Custom row
+ * in the template picker on #/new (game-templates §4 — manual controls live
+ * under Custom), toggle the default +10 off and add "-5" via the PickSelector
+ * custom-add row. */
 async function createPenaltyGame(
   page: Page,
   name: string,
@@ -22,7 +23,10 @@ async function createPenaltyGame(
   await page.goto("/");
   await page.getByTestId("new-game-button").click();
   await page.getByTestId("new-game-name-input").fill(name);
-  await page.getByTestId("game-type-custom").click();
+  await page.getByTestId("template-chooser-row").click();
+  await expect(page.getByTestId("template-sheet")).toBeVisible();
+  await page.getByTestId("template-row-custom").click();
+  await expect(page.getByTestId("template-sheet")).toHaveCount(0);
   await page.getByTestId("pick-toggle-10").click(); // off → [1, 5]
   await page.getByTestId("pick-add-input").fill("-5");
   await page.getByTestId("pick-add-button").click(); // → [1, 5, -5]
@@ -92,7 +96,7 @@ async function seedLegacyGame(page: Page, name: string): Promise<string> {
 }
 
 test.describe("per-game quick picks + penalties", () => {
-  test("a per-game set renders its own chips while a default game keeps the app set", async ({
+  test("a per-game set renders its own chips while a default game keeps the Classic set", async ({
     page,
   }) => {
     // Game A: [1, 5, -5] — explicit signs on every chip (in Alice's card).
@@ -104,7 +108,7 @@ test.describe("per-game quick picks + penalties", () => {
     await expect(page.getByTestId("chip-Alice-10")).toHaveCount(0);
     await closePlayerCard(page);
 
-    // Game B (side by side in the same DB): untouched draft = app default.
+    // Game B (side by side in the same DB): default selection = Classic preset.
     await page.getByTestId("back-button").click();
     await createStartedGame(page, "Default Night", ["Bob"]);
     await openPlayerCard(page, "Bob");
@@ -115,7 +119,7 @@ test.describe("per-game quick picks + penalties", () => {
     await closePlayerCard(page);
   });
 
-  test("a legacy row without quick_picks renders the app-level chips", async ({
+  test("a legacy row without quick_picks renders the built-in Classic chips", async ({
     page,
   }) => {
     await page.goto("/"); // IDB access requires the app origin

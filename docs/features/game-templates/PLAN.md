@@ -185,53 +185,56 @@ deleted after its v2→v3 upgrade test moves into `db/migrate.test.ts`.
 game-type card.** Rationale: "Classic" IS a built-in preset ([1,5,10]/high)
 and "Custom" IS free-form composition — keeping both concepts alongside the
 library is redundant vocabulary. The library absorbs both: built-in presets
-are the one-tap formats, and **Custom survives as a pinned picker choice**
-(dashed-card treatment, D-21 add-card convention) that reveals today's manual
-controls verbatim (PickSelector + Highest/Lowest/Off segmented control +
-hint line).
+are the one-tap formats, and **Custom survives as the sheet's LAST row**
+(same selectable treatment as the other templates) whose viewing state
+reveals today's manual controls verbatim (PickSelector + Highest/Lowest/Off
+segmented control + hint line).
 
-**Card-vs-picker threshold (the user's scaling question).** Let library size
-= presets + user templates (Custom is pinned separately and never counted):
-- **≤ 6 templates:** inline **2-column grid of selectable template cards**
-  inside the Scoring card — one tap, no modal. At 390px portrait a 2-column
-  grid of ~72px rows fits ~3 rows without crowding; that covers all 5 presets
-  plus up to 1–2 user templates.
-- **≥ 7 templates:** the grid collapses to a single "Choose template…" row
-  (showing the current selection) that opens a **bottom sheet** (D-18
-  mechanics: scrim, sticker card, translateY + `--ease-standard`) containing
-  a name-filter **search input** (label above, ≥ 12px gap) + the template
-  list (presets first, then user templates alphabetical) with rows ≥ 48px and
-  a "No templates match" hint when the filter empties the list. Search wins
-  over scrolling once the library outgrows a screenful.
-- Both layouts follow DESIGN.md conventions: selection is never color-alone
-  (2.5px ink ring + ✓ + `aria-pressed`, the swatch/segmented precedent),
-  targets ≥ 48px, ≥ 12px gaps below shadowed elements (sticker-shadow rule),
-  mini chips for pick summaries (D-21).
+**One pattern for all sizes: the sheet picker (D-25).** The original ≤6
+inline-grid / ≥7 sheet threshold was **RETIRED during design review**
+(2026-12-18): the approved 02 sheet pattern is canonical for ALL library
+sizes (the inline grid, prototype 01, is a frozen reference in the explore
+folder). The flow: a collapsed **"Choose template…" row** (the current
+selection's name + caret only) opens a **bottom sheet** (D-18 mechanics:
+scrim, sticker card, translateY + `--ease-standard`) with a name-filter
+**search input** (label above, ≥ 12px gap) + **name-only rows** ≥ 56px —
+presets first (quiet "Preset" tag), user templates alphabetical, **Custom
+LAST** — and a "No templates match" hint when the filter empties the list.
+Search wins over scrolling once the library outgrows a sheetful. DESIGN.md
+conventions apply: selection is never color-alone (2.5px ink ring + ✓ blob
+badge + `aria-pressed`, the swatch/segmented precedent), targets ≥ 48px,
+≥ 12px gaps below shadowed elements (sticker-shadow rule).
 
 **Flow states**
-- On mount: built-in **Classic is preselected**; the Scoring card shows its
-  read-only summary (name + mini chips + leader line with star glyph) — today's
-  Classic summary, generalized.
-- Tapping a template card/row selects it; the summary updates live. A quiet
-  **"Customize"** ghost under the summary copies the template's values into
-  the manual draft and switches to Custom controls (draft-retention rule
-  preserved: switching never resets edits).
-- **Custom** mode: the existing manual controls + a **"Save as template…"**
-  ghost opening a name-input sheet (D-18 mechanics) → creates a user template
-  from the current draft. This is the primary creation path ("what I'm doing
-  now is a format I'll repeat").
-- **Edit/delete are NOT offered inside the New Game flow** (recommended —
-  keeps creation surgical and avoids destructive actions near Start); they
-  live on the management screen (§5), reachable via a quiet "Manage
-  templates" link (below the grid inline; bottom row in the sheet).
+- On mount: built-in **Classic is preselected**; the collapsed row shows its
+  name, and the **bottom viewing section** under the row shows the selected
+  template's config.
+- The viewing section is the single place a template's config appears (row
+  names are identity, not config): **preset** = read-only summary (name +
+  mini chips + leader line with star glyph) — today's Classic summary,
+  generalized; **Custom** = the existing manual controls + a contextual
+  **"Save as template…"** ghost opening a name-input sheet (D-18 mechanics)
+  → creates a user template from the current draft. Save-as is contextual
+  to the Custom state, not persistent chrome. This is the primary creation
+  path ("what I'm doing now is a format I'll repeat").
+- Tapping a sheet row selects it (ring + ✓) and the viewing section updates
+  live. There is no "Customize" ghost — Custom is selected like any other
+  template (draft-retention rule preserved: switching never resets edits).
+- **Edit/delete are NOT offered inside the New Game flow** — they live on
+  the management screen (§5), reached from the Home-screen "Game templates"
+  entry (prototype 05). No management link inside the New Game flow.
 - **Start:** guards unchanged (name + ≥ 1 player); `createStartedGame`
-  additionally persists `template_id` when the game started from an untouched
-  template selection.
+  additionally persists `template_id` when the game started from an
+  untouched template selection.
 
 ### 5. Template management — dedicated `#/templates` screen
 
 A list screen in the Home-screen family (new `#/templates` branch in the
 `App.tsx` route matcher; Settings route removed per §3):
+- **Entry point (option A, prototype 05):** a "Game templates" row in the
+  Home-screen menu stack (second card — New Game → Game templates → Resume;
+  the removed Quick-picks card's slot) — label left + muted caret right,
+  full-row tap surface (DESIGN.md v1.7 Home menu entry row).
 - **Rows:** name (`--text-md` weight 800) + mini-chip pick summary + leader
   line. Built-ins carry a quiet "Preset" tag and offer ONLY "Duplicate" — no
   edit/delete by construction (they are code; there is no row to mutate).
@@ -262,20 +265,18 @@ All except Classic are explicitly example/placeholder content (per the
 feature request) — users duplicate and tune them into their own.
 
 ## Design reference
-**A design-iterate prototype pass is REQUIRED before implementing the New
-Game flow changes** (D-12). The picker introduces component vocabulary that
-does not exist yet: a selectable template card with an inline summary, its
-selected state, the searchable sheet list, the editor sheet, and management
-rows — and the ≤6/≥7 threshold behavior needs visual validation at 390px.
-Every prior New Game redesign (game-config, rounds) was gated on an
-exploration. TASKS.md task 1 runs the `design-iterate` skill on
-`docs/design/explore/template-picker/` (variants for inline grid vs. sheet
-picker, management list, editor sheet — 390×844), gallery review, then
-adoption: canonical prototype into this folder's `design/`, new conventions
-into DESIGN.md (v1.7) + a DECISIONS line. Until adoption this section links
-nothing; on adoption it must read:
-- Approved: `design/<file>.html` (canonical)
-- Must conform to `docs/design/DESIGN.md`
+The design-iterate pass (TASKS.md task 1) is DONE — explored, approved, and
+adopted 2026-12-18 (DESIGN.md v1.7, D-25). Approved prototypes (this
+folder's `design/`):
+- `design/02-sheet-picker.html` — CANONICAL template picker: the sheet
+  pattern is the single flow for ALL library sizes (the ≤6/≥7 inline-grid
+  threshold was retired during review)
+- `design/03-manage.html` — `#/templates` management list + two-step delete
+- `design/04-editor-sheet.html` — template editor / save-as sheet
+- `design/05-home-entry.html` — Home-screen "Game templates" entry (option A)
+All must conform to `docs/design/DESIGN.md` v1.7. `01-inline-grid.html` is a
+frozen reference (not adopted — superseded by the sheet pattern) and stays
+in `docs/design/explore/template-picker/` with the exploration record.
 
 ## Out of scope
 - Sharing/exporting templates (file export, share links) and any server sync
@@ -294,19 +295,24 @@ nothing; on adoption it must read:
 
 ## Acceptance criteria
 - [ ] Matches the approved prototype in `design/` and conforms to DESIGN.md
-      (incl. conventions added by the task-1 adoption pass).
-- [ ] Picker threshold: ≤ 6 library templates render as the inline card grid;
-      ≥ 7 collapse to the sheet picker with a working name filter (empty
-      result shows the "no match" hint); selection works identically in both.
+      v1.7 (incl. conventions added by the task-1 adoption pass).
+- [ ] Picker (single sheet pattern, all library sizes): the collapsed
+      "Choose template…" row opens the sheet with a working name filter
+      (empty result shows the "no match" hint); rows are name-only;
+      selection is ring + ✓ (never color-alone); Custom is the last row and
+      its viewing state carries the manual controls + contextual Save-as.
 - [ ] Presets are immutable: no edit/delete affordance exists for built-ins;
       Duplicate produces an editable, deletable user copy pre-filled with the
       preset's values; preset content is code-shipped (survives any DB state).
-- [ ] Save as template: from Custom mode, "Save as template…" with a name
-      creates a user template persisted in the `templates` table; it appears
-      in the picker and on `#/templates` and survives reload.
+- [ ] Save as template: from the Custom viewing state, "Save as template…"
+      with a name creates a user template persisted in the `templates`
+      table; it appears in the picker and on `#/templates` and survives
+      reload.
 - [ ] Management screen: create (dashed add card), edit (sheet), duplicate,
       and delete (two-step confirm) work for user templates; invalid names or
       empty pick lists are rejected with a visible cue and persist nothing.
+- [ ] Home screen: a "Game templates" entry row (label left + muted caret
+      right, full-row tap) opens `#/templates`, per prototype 05.
 - [ ] Snapshot invariant: a game created from a template keeps its own
       picks/leader values after the source template is edited or deleted —
       replay, summary chips, and leader marks are unchanged (e2e-proven).
@@ -338,10 +344,16 @@ nothing; on adoption it must read:
   games already records provenance; a default-template flag is one more
   optional field or settings key.
 
-## Proposed DECISIONS.md entry (D-25 — for user approval; not yet recorded)
-*Draft note: the date below is the actual approval/recording date (2026-12-18
-or later, not the draft date 2026-12-17); update it if recording slips.*
-`- D-25 2026-12-18 — Game templates adopted (closes D-4's deferred template layer; builds on D-16/D-21): a per-user local game-format library — new Dexie templates table (version-4 bump, full schema restated per the v3 precedent) holding user templates {name, quick_picks incl. negatives, leader_rule}; immutable code-shipped presets (Classic [1,5,10]/high, Cornhole, Basketball, Golf/low, Penalty) with duplicate-to-edit copy-on-edit; the New Game game-type card is REPLACED by a template picker (inline card grid ≤ 6 templates, searchable bottom-sheet picker ≥ 7; "Custom" pinned as the free-form choice); a #/templates screen manages user templates (two-step delete); the app-level quick_picks setting is retired — migrated to a "My picks" user template + settings row deleted at boot (idempotent), SettingsScreen/Home quick-picks card removed, legacy games resolve to the Classic default instead (no backfill). Games snapshot template values at creation; games.template_id is provenance only — editing/deleting templates never touches game history. Rejected: settings key-value storage (no per-row CRUD/sync semantics), DB-seeded presets (seed-flag + restore + update-migration hazards), backfilling legacy games (breaks the no-backfill precedent). Deferred: sharing/export, sync, categories/tags, roster defaults, target-score modes, configurable default template.`
+## DECISIONS.md entry — recorded as D-25 (2026-12-18)
+The draft entry was revised to the final approved design and recorded in
+`docs/DECISIONS.md` as **D-25**. Revisions from the draft: the sheet picker
+is the canonical template-selection pattern for ALL library sizes (the
+≤6/≥7 inline-grid threshold was retired during review — prototype 01 stays
+a frozen reference); rows are name-only; the selected template's config
+appears in a bottom viewing section (preset: read-only summary; Custom:
+manual controls + contextual "Save as template…"); Custom is the sheet's
+LAST row; management is reached from a Home-screen "Game templates" entry
+(option A) instead of a link inside the New Game flow.
 
 ## Open questions (recommendations above are the defaults if unanswered)
 1. **Settings route removal** — removing `#/settings` + SettingsScreen

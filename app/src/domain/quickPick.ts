@@ -1,6 +1,9 @@
 // Quick-pick increment defaults (PLAN: single-tap chips sized for thumb use).
-// Configurable per app via the settings table; these constants are the
-// fallback/default when no valid stored value exists.
+// These ARE the Classic template's values (domain/templates.ts references
+// them as the single source of truth) and the fallback for legacy games whose
+// rows predate the snapshot columns (effectiveQuickPicks). The per-app
+// settings store that used to hold them is retired (game-templates D-25);
+// the `settings` table survives only as the boot-migration source.
 
 export const QUICK_PICK_INCREMENT_DEFAULTS: readonly number[] = [1, 5, 10];
 
