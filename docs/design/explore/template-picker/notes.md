@@ -156,3 +156,19 @@ above is the verification; please glance at `shots/` before reviewing.
   sheet rows; Custom added as the sheet's final row in 02 so the ≥7 case
   keeps Custom reachable (same placement rule as 01). Supersedes the
   "Custom survives as a pinned dashed picker choice" line above.
+- 2026-12-18 — user initially misread 02; on re-reading, now prefers 02
+  exactly as revised OVER 01 → preference switched: the 02 sheet picker
+  becomes the CANONICAL template-selection flow for ALL library sizes; the
+  ≤6/≥7 threshold is RETIRED (single pattern). 01 becomes a frozen
+  reference (rounds-topic precedent: "04 is a frozen reference"). The
+  02/03/04 HTML files are NOT changed — 02 is approved as-is.
+- 2026-12-18 — management entry point: user chose option A — the Home
+  screen gains a "Game templates" entry (rather than a management-only
+  route or a picker-footer link) → new prototype `05-home-entry.html`
+  mocks the 390×844 Home screen with the entry integrated.
+- 2026-12-18 — orchestrator correction: 05 initially mirrored the CURRENT
+  Home screen (Quick picks card included), but game-templates REMOVES that
+  card (user-approved open question #2) → 05 re-mocked as the POST-CHANGE
+  Home: entry is now the 2nd card (New Game → Game templates → Resume);
+  harness assertion updated to prove the Quick picks card is absent;
+  73/73 assertions pass.

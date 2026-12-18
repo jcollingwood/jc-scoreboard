@@ -3,6 +3,9 @@
 // Checks: 390px overflow, tap targets, shadow clearance, chip metrics,
 // sheet z-order, review hooks — plus the NEW structure: name-only tiles,
 // bottom viewing section, removed controls absent, Custom state wiring.
+// Round 3 (2026-12-18): 02 approved as the canonical selection flow for ALL
+// library sizes (threshold retired); added the 05 Home-screen entry block
+// (generic checks + menu placement + read).
 import { chromium } from 'playwright';
 
 const base = 'file:///home/joel/workspaces/jc-scoreboard/docs/design/explore/template-picker';
@@ -365,6 +368,33 @@ async function generic(page, label) {
   ok('04: segmented Highest selected', st.segPressed === 'Highest=true,Lowest=false,Off=false', st.segPressed);
   ok('04: name label >=12px above input', st.nameGap >= 11.5, st.nameGap.toFixed(1) + 'px');
   ok('04: sheet inside frame, chips single row (>=48px)', st.sheetInFrame && st.chipsRowH >= 48 && st.chipsRowH <= 60, st.chipsRowH + 'px');
+  await page.close();
+}
+
+// ---- 05 (Home-screen Game templates entry, option A) ----
+{
+  const page = await newPage(`${base}/05-home-entry.html`);
+  await generic(page, '05');
+  const st = await page.evaluate(() => {
+    const menu = document.querySelector('.home-menu');
+    const kids = Array.from(menu.children);
+    const entry = menu.querySelector('.tentry');
+    const er = entry.getBoundingClientRect();
+    return {
+      h1: document.querySelector('h1').textContent,
+      menuOrder: kids.map(k => k.dataset.slot).join(','),
+      entryTag: entry.tagName,
+      entryH: Math.round(er.height),
+      entryText: entry.textContent.replace(/\s+/g, ' ').trim(),
+      games: Array.from(document.querySelectorAll('.list-item-name')).map(n => n.textContent).join(','),
+      metas: Array.from(document.querySelectorAll('.list-item-meta')).map(n => n.textContent).join(','),
+      qpCardPresent: !!document.querySelector('.qp-card'),
+    };
+  });
+  ok('05: home shell intact (h1 + saved game "Game Night", in progress)', st.h1 === 'JC Scoreboard' && st.games === 'Game Night' && st.metas === 'In progress', `${st.h1} / ${st.games} (${st.metas})`);
+  ok('05: menu order = New Game, Game templates, Resume (post-change home; entry before stateful Resume)', st.menuOrder === 'new,templates,resume', st.menuOrder);
+  ok('05: entry = full-width >=56px button row reading "Game templates" + caret', st.entryTag === 'BUTTON' && st.entryH >= 55.5 && /^Game templates ▾$/.test(st.entryText), `${st.entryH}px "${st.entryText}"`);
+  ok('05: Quick picks card ABSENT (removed by game-templates, user-approved 2026-12-18)', st.qpCardPresent === false, String(st.qpCardPresent));
   await page.close();
 }
 
