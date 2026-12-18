@@ -19,11 +19,18 @@ ARG BUILD_VERSION
 RUN npm run build
 
 # --- serve stage ---
-FROM nginx:1.27-alpine
+# nginx 1.30-alpine (D-24): 1.27-alpine is EOL/frozen (no patches since
+# 2025-04, ~36 unpatched CVEs since incl. the Dec-2026 batch); 1.30 is current
+# stable. The node:24-alpine build stage above is left as-is (not exposed).
+FROM nginx:1.30-alpine
 # SPA fallback: index.html for every path nginx can't find on disk (the app
 # itself hash-routes, so this covers reloads/deep links); long cache for the
 # content-hashed /assets/* bundle; never cache index.html or sw.js so a new
 # deploy is picked up and the service worker can update.
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Shared security response headers, `include`d by every location that sets its
+# own add_header (nginx doesn't inherit server-level add_header into those).
+# See app/nginx-security-headers.conf + D-24.
+COPY nginx-security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80
