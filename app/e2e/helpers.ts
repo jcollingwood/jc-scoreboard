@@ -48,8 +48,9 @@ export async function finishGameViaLifecycleSheet(
 }
 
 /** Create a started game with the given players via the New Game page (#/new)
- * and land on its scoring screen. Quick picks are left at the app default and
- * the game type stays Classic (leader rule "high"). */
+ * and land on its scoring screen. The template selection stays on the default
+ * Classic preset: quick picks [1,5,10], leader rule "high" (game-templates
+ * D-25 — preset values snapshot verbatim; no template_id is recorded). */
 export async function createStartedGame(
   page: Page,
   gameName: string,

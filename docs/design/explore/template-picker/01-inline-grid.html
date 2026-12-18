@@ -1,0 +1,422 @@
+<!-- template-picker exploration — 01: inline 2-column grid (the ≤6-template
+     case), rev. 2026-12-18 per user feedback: the template picker REPLACES
+     the Classic/Custom game-type card (game-templates PLAN §4). Tiles are
+     NAME ONLY — no mini chips, no leader line on tiles; a template's config
+     belongs to the bottom viewing section, shown for the SELECTED template
+     only (this pattern scales as the library grows). "Custom" is just
+     another tile in the grid (same treatment, last position). Selection =
+     2.5px ink ring + ✓ badge (never color alone; swatch/segmented
+     precedent). Classic is preselected on mount. Mock: 6 library templates
+     (5 presets + "My picks") + the Custom tile. Interactive: tap a tile to
+     select — the bottom viewing section updates (preset: read-only config;
+     Custom: manual controls + a contextual "Save as template…" ghost).
+     Base: DESIGN.md v1.6 "Crayon Box" (D-16/D-18/D-19/D-21 conventions). -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>01 — Inline template grid (New Game, ≤6 templates)</title>
+<style>
+  /* Tokens: DESIGN.md v1.6 "Crayon Box" (canonical values copied verbatim).
+     PROPOSED (see notes.md): selectable template card (ink ring + ✓ badge),
+     negative mini-chip variant (danger fill). */
+  :root {
+    --color-bg: #eef6fc;
+    --color-surface: #ffffff;
+    --color-text: #2b3138;
+    --color-text-muted: #5c6672;
+    --color-accent: #1864ab;
+    --color-danger: #e03131;
+    --color-success: #2b8a3e;
+    --color-border: #2b3138;
+    --scrim: rgba(43, 49, 56, 0.35);
+    --star: #ffd43b;
+
+    --crayon-red: #e03131;
+    --crayon-blue: #1971c2;
+    --crayon-green: #2f7a33;
+    --crayon-purple: #9c36b5;
+
+    --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-display: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --text-xs: 11px; --text-sm: 13px; --text-md: 15px; --text-lg: 18px;
+    --text-xl: 24px; --text-2xl: 32px; --text-3xl: 42px;
+    --weight-regular: 400; --weight-bold: 700; --weight-display: 800;
+
+    --space-1: 4px; --space-2: 8px; --space-3: 12px;
+    --space-4: 16px; --space-5: 24px; --space-6: 32px;
+    --radius-sm: 10px 14px 11px 15px / 14px 10px 15px 11px;
+    --radius-md: 16px 20px 17px 21px / 20px 16px 21px 17px;
+    --radius-lg: 20px 26px 22px 27px / 26px 20px 27px 22px;
+    --tap-target: 48px;
+
+    --shadow-1: 3px 4px 0 rgba(43, 49, 56, 0.85);
+    --motion-fast: 120ms; --motion-base: 240ms;
+    --ease-standard: cubic-bezier(0.34, 1.4, 0.64, 1);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh; overflow-x: hidden;
+    /* Review scaffolding only (neutral surround — explore/README). */
+    background: #e9edf1;
+    font: var(--weight-regular) var(--text-md)/1.45 var(--font-body);
+    color: var(--color-text);
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+  input:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+
+  /* ---------- 390×844 phone frame ---------- */
+  .phone {
+    position: relative;
+    width: 390px; height: 844px; margin: 0 auto; overflow: hidden;
+    display: flex; flex-direction: column;
+    background:
+      repeating-linear-gradient(to bottom, transparent 0 27px, rgba(28,126,214,.10) 27px 28px),
+      var(--color-bg);
+    box-shadow: 0 4px 18px rgba(43, 49, 56, 0.18);
+  }
+  .screen { flex: 1; overflow-y: auto; padding: 0 var(--space-4) var(--space-6); }
+
+  /* ---------- page header ---------- */
+  .page-head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) 0; }
+  .back {
+    flex: none; width: var(--tap-target); height: var(--tap-target);
+    display: grid; place-items: center;
+    font: var(--weight-bold) var(--text-lg)/1 var(--font-display);
+    color: var(--color-text); background: var(--color-surface);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1);
+  }
+  .page-title { font: var(--weight-display) var(--text-2xl)/1.1 var(--font-display); }
+
+  /* ---------- sticker cards (D-19 language) ---------- */
+  .card {
+    background: var(--color-surface);
+    border: 2.5px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-1);
+    padding: var(--space-4);
+    margin-top: var(--space-4);
+  }
+  .card:nth-of-type(odd) { transform: rotate(-0.6deg); }
+  .card:nth-of-type(even) { transform: rotate(0.5deg); }
+  .card-label {
+    font: var(--weight-display) var(--text-lg)/1.2 var(--font-display);
+    margin-bottom: var(--space-3); /* D-21: label above field, ≥12px gap */
+  }
+  .card-hint { font: var(--weight-regular) var(--text-sm)/1.4 var(--font-body); color: var(--color-text-muted); margin: calc(-1 * var(--space-2)) 0 var(--space-3); }
+
+  .input {
+    width: 100%; min-height: var(--tap-target); padding: 0 var(--space-3);
+    font: var(--weight-regular) var(--text-md)/1.4 var(--font-body);
+    color: var(--color-text); background: var(--color-surface);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+  }
+
+  .field-label {
+    display: block;
+    font: var(--weight-bold) var(--text-sm)/1.2 var(--font-body);
+    color: var(--color-text-muted);
+    margin-bottom: var(--space-3); /* D-21: label above field, ≥12px gap */
+  }
+
+  /* ---------- read-only mini chips (D-21; negative variant PROPOSED) ---------- */
+  .minis { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
+  .mini {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 40px; height: 32px; padding: 0 var(--space-2);
+    border: 2px solid var(--color-border); border-radius: var(--radius-sm);
+    background: var(--color-accent); color: #fff;
+    font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
+    font-variant-numeric: tabular-nums;
+  }
+  .mini.neg { background: var(--color-danger); }
+
+  /* ---------- leader line: star glyph (sanctioned pictograph) ---------- */
+  .leader { display: inline-flex; align-items: center; gap: 6px; font: var(--weight-bold) var(--text-sm)/1 var(--font-display); color: var(--color-text-muted); }
+  .star { width: 16px; height: 16px; flex: none; transform: rotate(12deg); }
+
+  /* ---------- PROPOSED: selectable template card — NAME ONLY ----------
+     Tiles carry the name alone; a template's config lives in the bottom
+     viewing section for the selected template only. Selection = 2.5px ink
+     ring (offset, swatch precedent) + ✓ blob badge — shape + glyph, never
+     color alone. Grid cards stay flat (no rotation). "Custom" is an
+     ordinary tile here — no dashed treatment, no helper text. */
+  .tgrid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+  .tcard {
+    position: relative;
+    min-height: 64px; padding: var(--space-3);
+    display: flex; align-items: center;
+    text-align: left;
+    background: var(--color-surface);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1);
+    transition: transform var(--motion-fast) var(--ease-standard);
+  }
+  .tcard:active { transform: translate(1px, 2px); box-shadow: 1px 1px 0 rgba(43,49,56,.85); }
+  /* Selection ring: 2.5px ink at 2.5px offset — drawn as box-shadow spread
+     layers because Chrome snaps fractional `outline` widths to integers. */
+  .tcard[aria-pressed="true"] {
+    box-shadow: var(--shadow-1),
+      0 0 0 2.5px var(--color-surface),
+      0 0 0 5px var(--color-border);
+  }
+  .tcard[aria-pressed="true"]:active {
+    box-shadow: 1px 1px 0 rgba(43,49,56,.85),
+      0 0 0 2.5px var(--color-surface),
+      0 0 0 5px var(--color-border);
+  }
+  .tcard .tname {
+    max-width: 100%;
+    font: var(--weight-display) var(--text-md)/1.2 var(--font-display);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .tcard[aria-pressed="true"]::after {
+    content: "✓";
+    position: absolute; top: -10px; right: -8px;
+    width: 24px; height: 24px;
+    display: grid; place-items: center;
+    background: var(--color-accent); color: #fff;
+    border: 2px solid var(--color-border);
+    border-radius: 47% 53% 45% 55% / 52% 46% 54% 48%;
+    font: var(--weight-bold) var(--text-sm)/1 var(--font-body);
+  }
+
+  /* ---------- bottom viewing section: config of the SELECTED template ---------- */
+  .tview { margin-top: var(--space-4); /* ≥12px clear below shadowed tiles */ }
+  .tview .vname { font: var(--weight-display) var(--text-lg)/1.2 var(--font-display); margin-bottom: var(--space-3); }
+  .vrow { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
+  [hidden] { display: none !important; }
+
+  /* quick-pick chips + segmented control: 04-editor-sheet markup language */
+  .qchips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  .qchip {
+    min-width: var(--tap-target); min-height: var(--tap-target);
+    padding: 0 var(--space-3);
+    border: 2.5px dashed var(--color-text-muted); border-radius: var(--radius-md);
+    background: transparent; color: var(--color-text-muted);
+    font: var(--weight-bold) var(--text-lg)/1 var(--font-display);
+    font-variant-numeric: tabular-nums;
+  }
+  .qchip[aria-pressed="true"] {
+    border-style: solid; border-color: var(--color-border);
+    background: var(--color-accent); color: #fff;
+    box-shadow: var(--shadow-1);
+  }
+  .qchip.neg[aria-pressed="true"] { background: var(--color-danger); }
+
+  .group { margin-top: var(--space-4); } /* ≥12px clear below shadowed chips */
+
+  .addrow { display: flex; gap: var(--space-2); margin-top: var(--space-4); }
+  .addrow .input { flex: 1 1 auto; min-width: 0; }
+  .addbtn {
+    flex: none; min-width: 72px; min-height: var(--tap-target);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    background: var(--color-surface);
+    font: var(--weight-bold) var(--text-md)/1 var(--font-body);
+  }
+
+  .seg { display: flex; gap: var(--space-2); }
+  .seg button {
+    flex: 1; min-height: var(--tap-target);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    background: var(--color-surface);
+    font: var(--weight-bold) var(--text-md)/1 var(--font-body);
+  }
+  .seg button[aria-pressed="true"] { background: var(--color-accent); color: #fff; }
+
+  /* ---------- quiet ghosts (corrections language, D-14) ---------- */
+  .ghost {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: var(--tap-target); padding: 0 var(--space-4);
+    border: 2.5px dashed var(--color-text-muted); border-radius: var(--radius-md);
+    background: transparent; color: var(--color-text-muted);
+    font: var(--weight-bold) var(--text-md)/1 var(--font-body);
+  }
+  .ghost:hover { color: var(--color-text); border-color: var(--color-text); }
+  /* contextual "Save as template…" — Custom viewing state only */
+  .saveas-row { margin-top: var(--space-4); display: flex; justify-content: flex-end; }
+
+  /* ---------- dashed add card (D-21; players section only now) ---------- */
+  .addcard {
+    width: 100%; min-height: 56px;
+    display: flex; align-items: center; justify-content: center; gap: var(--space-2);
+    border: 2.5px dashed var(--color-text-muted); border-radius: var(--radius-lg);
+    background: transparent; color: var(--color-text-muted);
+    font: var(--weight-bold) var(--text-md)/1.2 var(--font-body);
+  }
+  .addcard .plus { color: var(--color-accent); font: var(--weight-display) var(--text-xl)/1 var(--font-display); }
+
+  /* ---------- players card (context; page scrolls past 844px) ---------- */
+  .prow { display: flex; align-items: center; gap: var(--space-3); min-height: 52px; }
+  .avatar {
+    flex: none; width: 44px; height: 44px;
+    display: grid; place-items: center;
+    border: 2px solid var(--color-border);
+    border-radius: 47% 53% 45% 55% / 52% 46% 54% 48%;
+    color: #fff; font: var(--weight-display) var(--text-lg)/1 var(--font-display);
+    transform: rotate(-4deg);
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="screen">
+
+    <div class="page-head">
+      <button class="back" aria-label="Back">←</button>
+      <div class="page-title">New Game</div>
+    </div>
+
+    <div class="card">
+      <label class="card-label" for="gamename">Game name</label>
+      <input id="gamename" class="input" type="text" value="Game Night">
+    </div>
+
+    <!-- Template picker REPLACES the game-type card (PLAN §4, option a) -->
+    <div class="card">
+      <div class="card-label">Template</div>
+      <div class="card-hint">Pick a format — it sets the score chips and who leads.</div>
+
+      <!-- NAME-ONLY tiles; "Custom" is just another tile (last) -->
+      <div class="tgrid" role="group" aria-label="Templates">
+        <button class="tcard" data-t="classic" aria-pressed="true">
+          <span class="tname">Classic</span>
+        </button>
+        <button class="tcard" data-t="cornhole" aria-pressed="false">
+          <span class="tname">Cornhole</span>
+        </button>
+        <button class="tcard" data-t="basketball" aria-pressed="false">
+          <span class="tname">Basketball</span>
+        </button>
+        <button class="tcard" data-t="golf" aria-pressed="false">
+          <span class="tname">Golf</span>
+        </button>
+        <button class="tcard" data-t="penalty" aria-pressed="false">
+          <span class="tname">Penalty</span>
+        </button>
+        <button class="tcard" data-t="mypicks" aria-pressed="false">
+          <span class="tname">My picks</span>
+        </button>
+        <button class="tcard" data-t="custom" aria-pressed="false">
+          <span class="tname">Custom</span>
+        </button>
+      </div>
+
+      <!-- Bottom viewing section: config of the SELECTED template only.
+           Preset state: name heading + read-only chips + leader line. -->
+      <div class="tview" id="tview" aria-live="polite">
+        <div id="view-preset">
+          <div class="vname" id="v-name">Classic</div>
+          <div class="vrow">
+            <span class="minis" id="v-chips"><span class="mini">1</span><span class="mini">5</span><span class="mini">10</span></span>
+            <span class="leader" id="v-leader"><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.9 8.6 21.5 9.4 16.6 13.9 18 20.4 12 17.1 6 20.4 7.4 13.9 2.5 9.4 9.1 8.6 Z" fill="var(--star)" stroke="var(--color-text)" stroke-width="1.6" stroke-linejoin="round"/></svg>High</span>
+          </div>
+        </div>
+
+        <!-- Custom state: manual controls (04-editor-sheet language) +
+             the ONE contextual "Save as template…" ghost. -->
+        <div id="view-custom" hidden>
+          <div class="vname">Custom</div>
+          <span class="field-label" id="picklabel">Quick picks</span>
+          <div class="qchips" role="group" aria-labelledby="picklabel">
+            <button class="qchip neg" aria-pressed="true">-1</button>
+            <button class="qchip" aria-pressed="true">1</button>
+            <button class="qchip" aria-pressed="false">3</button>
+            <button class="qchip" aria-pressed="true">5</button>
+            <button class="qchip" aria-pressed="false">10</button>
+          </div>
+          <div class="addrow">
+            <input class="input" type="text" placeholder="e.g. -5 or 20" aria-label="Custom quick pick value">
+            <button class="addbtn" type="button">Add</button>
+          </div>
+          <div class="group">
+            <span class="field-label" id="leaderlabel">Leader</span>
+            <div class="seg" role="group" aria-labelledby="leaderlabel">
+              <button aria-pressed="true">Highest</button>
+              <button aria-pressed="false">Lowest</button>
+              <button aria-pressed="false">Off</button>
+            </div>
+          </div>
+          <div class="saveas-row">
+            <button class="ghost saveas">Save as template…</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Context: the roster continues below the fold (page scrolls) -->
+    <div class="card">
+      <div class="card-label">Players</div>
+      <div class="prow"><span class="avatar" style="background: var(--crayon-red);">A</span> Alice</div>
+      <div class="prow"><span class="avatar" style="background: var(--crayon-blue);">B</span> Bob</div>
+      <div class="prow"><span class="avatar" style="background: var(--crayon-green);">C</span> Cara</div>
+      <button class="addcard" style="margin-top: var(--space-3);"><span class="plus">+</span> Add player</button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  // Mock library subset shown in the grid (5 presets + 1 user template) + Custom.
+  var T = {
+    classic:    { name: "Classic",    picks: [1, 5, 10],      leader: "high" },
+    cornhole:   { name: "Cornhole",   picks: [1, 3],          leader: "high" },
+    basketball: { name: "Basketball", picks: [1, 2, 3],       leader: "high" },
+    golf:       { name: "Golf",       picks: [1, 2, 3],       leader: "low"  },
+    penalty:    { name: "Penalty",    picks: [-1, -5, -10],   leader: "high" },
+    mypicks:    { name: "My picks",   picks: [-1, 1, 5],      leader: "high" }
+  };
+  var STAR = '<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.9 8.6 21.5 9.4 16.6 13.9 18 20.4 12 17.1 6 20.4 7.4 13.9 2.5 9.4 9.1 8.6 Z" fill="var(--star)" stroke="var(--color-text)" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+
+  function chipsHTML(picks) {
+    return picks.map(function (v) {
+      return '<span class="mini' + (v < 0 ? ' neg' : '') + '">' + v + '</span>';
+    }).join('');
+  }
+  function leaderHTML(leader) {
+    if (leader === 'off') return '';
+    return STAR + (leader === 'low' ? 'Low' : 'High');
+  }
+
+  var viewPreset = document.getElementById('view-preset');
+  var viewCustom = document.getElementById('view-custom');
+
+  var cards = Array.prototype.slice.call(document.querySelectorAll('.tcard'));
+  cards.forEach(function (card) {
+    card.addEventListener('click', function () {
+      cards.forEach(function (c) { c.setAttribute('aria-pressed', c === card ? 'true' : 'false'); });
+      var key = card.dataset.t;
+      if (key === 'custom') {
+        viewPreset.hidden = true;
+        viewCustom.hidden = false;
+        return;
+      }
+      viewCustom.hidden = true;
+      viewPreset.hidden = false;
+      var t = T[key];
+      document.getElementById('v-name').textContent = t.name;
+      document.getElementById('v-chips').innerHTML = chipsHTML(t.picks);
+      document.getElementById('v-leader').innerHTML = leaderHTML(t.leader);
+    });
+  });
+
+  // quick-pick chips + segmented control: draft toggling only (visual)
+  Array.prototype.forEach.call(document.querySelectorAll('.qchip'), function (chip) {
+    chip.addEventListener('click', function () {
+      chip.setAttribute('aria-pressed', chip.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.seg button'), function (btn) {
+    btn.addEventListener('click', function () {
+      Array.prototype.forEach.call(document.querySelectorAll('.seg button'), function (b) {
+        b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+      });
+    });
+  });
+</script>
+</body>
+</html>

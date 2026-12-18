@@ -1,5 +1,6 @@
 // Dedicated New Game page (#/new): form order, Start guards, atomic creation,
-// legacy unstarted rows. See docs/features/game-setup-and-settings/PLAN.md §1.
+// legacy unstarted rows. See docs/features/game-setup-and-settings/PLAN.md §1
+// and docs/features/game-templates/PLAN.md §4 (template picker).
 import { expect, test, type Page } from "@playwright/test";
 
 import { addPlayerViaSheet } from "./helpers";
@@ -53,7 +54,7 @@ async function seedLegacyUnstartedGame(page: Page, name: string): Promise<void> 
 }
 
 test.describe("new game", () => {
-  test("form shows Name → Game type → Scoring → Players → Start and the route survives reload", async ({
+  test("form shows Name → Template → Players → Start and the route survives reload", async ({
     page,
   }) => {
     await page.goto("/");
@@ -64,20 +65,22 @@ test.describe("new game", () => {
     // is just the "+" card — no placeholder, game-config).
     await addPlayerViaSheet(page, "Alice");
 
-    // Sections in order top-to-bottom (game-config layout).
+    // Sections in order top-to-bottom (game-templates §4 layout): the
+    // template card carries the collapsed chooser row + the bottom viewing
+    // section (picks/leader) — one card, not two.
     const y = async (testid: string) => {
       const box = (await page.getByTestId(testid).boundingBox())!;
       return box.y;
     };
     const nameY = await y("new-game-name-input");
-    const typeY = await y("game-type-card");
-    const picksY = await y("new-game-picks-card");
+    const templateY = await y("template-card");
+    const viewY = await y("template-view");
     const playersY = await y("player-list");
     const addY = await y("add-player-card");
     const startY = await y("start-game-button");
-    expect(nameY).toBeLessThan(typeY);
-    expect(typeY).toBeLessThan(picksY);
-    expect(picksY).toBeLessThan(playersY);
+    expect(nameY).toBeLessThan(templateY);
+    expect(templateY).toBeLessThan(viewY);
+    expect(viewY).toBeLessThan(playersY);
     expect(playersY).toBeLessThan(addY);
     expect(addY).toBeLessThan(startY);
 
@@ -124,9 +127,13 @@ test.describe("new game", () => {
     expect(games.filter((g) => g.name === "Atomic Start")).toHaveLength(1);
     const row = games.find((g) => g.id === gameId)!;
     expect(row.started).toBe(true);
-    // Untouched draft = app-level default; Classic stores leader_rule "high".
+    // Default selection = the Classic preset: values snapshot VERBATIM
+    // ([1,5,10], leader_rule "high"). Provenance (D-25): preset selections
+    // store NO template_id — only user templates carry one (asserted in
+    // templates.spec.ts, where a user-template game records it).
     expect(row.quick_picks).toEqual([1, 5, 10]);
     expect(row.leader_rule).toBe("high");
+    expect(row.template_id).toBeUndefined();
     // Sorted: the players table is keyed by random UUID, so raw getAll()
     // order is non-deterministic.
     expect(

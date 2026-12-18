@@ -226,7 +226,9 @@ test.describe("game lifecycle — finished meta + delete (HomeScreen)", () => {
     await page.getByTestId("dismiss-install-hint").click();
     await expect(page.getByTestId("install-hint")).toHaveCount(0);
 
-    const ids = ["new-game-card", "quick-picks-card", "resume-card"];
+    // The templates entry (button.card) took the quick-picks card's slot
+    // (game-templates task 6) — same three-card landscape row.
+    const ids = ["new-game-card", "templates-entry", "resume-card"];
     const boxes: Array<{ x: number; y: number; width: number }> = [];
     for (const id of ids) {
       const card = page.getByTestId(id);

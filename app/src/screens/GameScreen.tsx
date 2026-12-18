@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { navigate } from "../router";
-import { eventsRepo, gamesRepo, settingsRepo } from "../state/repos";
+import { eventsRepo, gamesRepo } from "../state/repos";
 import { replay } from "../domain/replay";
 import { buildCorrectEvent, buildUndoEvent } from "../domain/events";
 import {
@@ -91,9 +91,10 @@ export default function GameScreen({ gameId }: Props) {
   const [rows, setRows] = useState<RowState[]>([]);
   const [game, setGame] = useState<Game | undefined>();
   // Quick-pick increments: resolved ONCE on mount (not in refresh(), which
-  // re-runs after every mutation) as effectiveQuickPicks(game, appLevel) —
-  // the game's own set when valid, else the app-level setting. Defaults are
-  // the fallback until loaded.
+  // re-runs after every mutation) as effectiveQuickPicks(game, classic) —
+  // the game's own set when valid, else the built-in Classic default
+  // (D-25: the app-level setting is retired). Defaults are the fallback
+  // until loaded.
   const [increments, setIncrements] = useState<number[]>([
     ...QUICK_PICK_INCREMENT_DEFAULTS,
   ]);
@@ -182,14 +183,18 @@ export default function GameScreen({ gameId }: Props) {
   }, [refresh]);
 
   // Resolve this game's chip values once on mount (plan-review m1): a
-  // one-time fetch of BOTH the app-level setting and the game row, resolved
-  // via effectiveQuickPicks — not in refresh(), which re-runs after every
-  // mutation. Legacy rows without quick_picks fall back to the app level.
+  // one-time fetch of the game row, resolved via effectiveQuickPicks — not
+  // in refresh(), which re-runs after every mutation. Legacy rows without
+  // quick_picks fall back to the built-in Classic default (D-25).
   useEffect(() => {
     let cancelled = false;
-    void Promise.all([settingsRepo.getQuickPicks(), gamesRepo.getGame(gameId)])
-      .then(([appLevel, game]) => {
-        if (!cancelled) setIncrements(effectiveQuickPicks(game, appLevel));
+    void gamesRepo
+      .getGame(gameId)
+      .then((game) => {
+        if (!cancelled)
+          setIncrements(
+            effectiveQuickPicks(game, QUICK_PICK_INCREMENT_DEFAULTS),
+          );
       })
       .catch(() => undefined);
     return () => {

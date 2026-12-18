@@ -1,6 +1,6 @@
 import { createGamesRepo, getEventsRepo } from "../db/games";
-import { createSettingsRepo } from "../db/settings";
+import { createTemplatesRepo } from "../db/templates";
 
 export const gamesRepo = createGamesRepo();
 export const eventsRepo = getEventsRepo();
-export const settingsRepo = createSettingsRepo();
+export const templatesRepo = createTemplatesRepo();

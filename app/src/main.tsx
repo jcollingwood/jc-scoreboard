@@ -2,12 +2,22 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
+import { getSharedDb } from "./db/games";
+import { runBootMigration } from "./db/migrate";
 
-createRoot(document.getElementById("root") as HTMLElement).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+// Async bootstrap step (game-templates PLAN §3): the one-time legacy
+// quick-picks migration is awaited before the first render. runBootMigration
+// never throws — a throwing migration is caught + logged inside it so the app
+// still renders (no brick); the settings row remains and the idempotent
+// migration retries on the next boot. StrictMode's double-mount is safe for
+// the same idempotency reason: the migration runs once here, not per mount.
+void runBootMigration(getSharedDb()).then(() => {
+  createRoot(document.getElementById("root") as HTMLElement).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+});
 
 // PWA: register the service worker in production builds only. The dev server
 // serves unhashed modules that must never be SW-cached (see public/sw.js).

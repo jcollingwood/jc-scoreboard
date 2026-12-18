@@ -46,6 +46,26 @@ describe("GamesRepository", () => {
     expect(await db.players.count()).toBe(3);
   });
 
+  it("createStartedGame records optional template_id provenance (game-templates)", async () => {
+    const db = freshDb();
+    const repo = new GamesRepository(db);
+    const templated = await repo.createStartedGame(
+      "League", [1, 5], [{ name: "Alice" }], "high", "tpl-1",
+    );
+    expect(templated.template_id).toBe("tpl-1");
+    // Provenance survives the round trip…
+    expect((await repo.getGame(templated.id))?.template_id).toBe("tpl-1");
+    // …and the field stays ABSENT (not undefined-valued) when omitted —
+    // the 4-arg legacy-call shape.
+    const plain = await repo.createStartedGame(
+      "Casual", [1, 5], [{ name: "Bob" }], "high",
+    );
+    const storedPlain = await repo.getGame(plain.id);
+    expect(storedPlain !== undefined && "template_id" in storedPlain).toBe(
+      false,
+    );
+  });
+
   it("createStartedGame persists the leader rule and per-player colors (game-config)", async () => {
     const repo = new GamesRepository(freshDb());
     const game = await repo.createStartedGame(

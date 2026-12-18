@@ -1,10 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 
+import { useDialogSheet } from "../hooks/useDialogSheet";
 import { navigate } from "../router";
-import { gamesRepo, settingsRepo } from "../state/repos";
+import { gamesRepo, templatesRepo } from "../state/repos";
 import { PickSelector } from "../components/PickSelector";
 import { CRAYON_COLORS } from "../domain/gameConfig";
-import type { CrayonColor, LeaderRule } from "../domain/types";
+import {
+  BUILT_IN_TEMPLATES,
+  buildPickerRows,
+  filterPickerRows,
+  findPickerRow,
+  isValidTemplateInput,
+  type PickerRow,
+  type TemplateInput,
+} from "../domain/templates";
+import type { CrayonColor, GameTemplate, LeaderRule } from "../domain/types";
 
 /** A draft player before Start: no game row exists until createStartedGame. */
 interface DraftPlayer {
@@ -14,10 +24,6 @@ interface DraftPlayer {
   color: CrayonColor;
 }
 
-/** Game-type draft: Classic (default) or Custom. Only Custom reveals the
- * manual scoring controls; Classic always stores "high" at creation. */
-type GameTemplate = "classic" | "custom";
-
 /** Hint line under the leader rule control (prototype 04). */
 const LEADER_HINTS: Record<LeaderRule, string> = {
   high: "Star badge marks the top scorer.",
@@ -25,120 +31,87 @@ const LEADER_HINTS: Record<LeaderRule, string> = {
   off: "No leader mark shown.",
 };
 
-/** Dedicated New Game page (game-config PLAN): Name → Game type → Scoring
- * (Classic = read-only summary; Custom = manual quick picks + leader rule)
- * → Players roster → "+" add card → Start, one atomic creation point.
- * Drafts are ephemeral — a reload loses them and no game row exists until
- * Start is tapped. */
+/** Dedicated New Game page (game-templates D-25): Name → Template (picker
+ * sheet + bottom viewing section) → Players roster → "+" add card → Start,
+ * one atomic creation point. Drafts are ephemeral — a reload loses them and
+ * no game row exists until Start is tapped. The selected template's values
+ * are SNAPSHOT into the game row at creation (PLAN §2): later template
+ * edits/deletes never touch started games. */
 export default function NewGameScreen() {
   const [name, setName] = useState("");
-  // Quick-picks draft: seeded ONCE on mount from the app-level default — an
-  // untouched draft equals today's behavior (app default). Null until loaded.
-  const [picks, setPicks] = useState<number[] | null>(null);
   const [players, setPlayers] = useState<DraftPlayer[]>([]);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   // Shown when createStartedGame rejects — the only creation path must not
   // fail silently.
   const [startError, setStartError] = useState<string | null>(null);
-  // Game-config drafts: template + leader rule live here so switching
-  // Classic ↔ Custom retains edits (never reset).
-  const [template, setTemplate] = useState<GameTemplate>("classic");
-  const [leaderRule, setLeaderRule] = useState<LeaderRule>("high");
-  // Add-player sheet: mounted + slid-in flags — D-18 mechanics shared with
-  // the adjustment sheet (mount closed, gain `.open` two frames later).
-  const [sheetMounted, setSheetMounted] = useState(false);
-  const [sheetOpen, setSheetOpen] = useState(false);
-  // Bumped on EVERY open: closeSheet defers the unmount by 260ms, so a
-  // reopen inside that window finds the sheet already mounted — the token
-  // re-runs the slide-in effect, which the mount flag alone cannot re-trigger.
-  const [sheetOpenToken, setSheetOpenToken] = useState(0);
-  const [selectedColor, setSelectedColor] = useState<CrayonColor | null>(null);
-  // Uncontrolled inputs: value is read at submit time so rapid
-  // type+click sequences can't race React state updates.
-  const renameInput = useRef<HTMLInputElement>(null);
-  const sheetNameInput = useRef<HTMLInputElement>(null);
-  const sheetRef = useRef<HTMLElement | null>(null);
-  const addPromptRef = useRef<HTMLButtonElement | null>(null);
-  const openerRef = useRef<HTMLElement | null>(null);
-  const closeTimer = useRef<number | undefined>(undefined);
+  // In-flight guards (review minor): a double-tap must not create two
+  // templates / two games.
+  const [savingAs, setSavingAs] = useState(false);
+  const [starting, setStarting] = useState(false);
 
+  // Template library (game-templates, D-25). Presets are code-shipped
+  // (BUILT_IN_TEMPLATES — Classic pinned first, the default selection);
+  // user templates load from the templates table on mount.
+  const [userTemplates, setUserTemplates] = useState<GameTemplate[]>([]);
+  // The screen stores only the selected row's KEY; the row is re-derived
+  // (findPickerRow) so a stale key falls back to the first row safely.
+  const [selectionKey, setSelectionKey] = useState("preset:0");
+  // Custom draft: manual picks + leader rule live HERE (never on a row),
+  // so switching templates never resets manual edits (draft retention,
+  // TASKS 4). Seeded ONCE with the built-in Classic values.
+  const [picks, setPicks] = useState<number[]>(() => [
+    ...BUILT_IN_TEMPLATES[0].quick_picks,
+  ]);
+  const [leaderRule, setLeaderRule] = useState<LeaderRule>(
+    () => BUILT_IN_TEMPLATES[0].leader_rule,
+  );
+  // Picker sheet search query (reset on every open).
+  const [templateQuery, setTemplateQuery] = useState("");
+  // Save-as sheet (Custom draft → user template): name + validation cue.
+  const [saveName, setSaveName] = useState("");
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [selectedColor, setSelectedColor] = useState<CrayonColor | null>(null);
+
+  const rows = buildPickerRows(userTemplates);
+  const selectedRow = findPickerRow(rows, selectionKey) ?? rows[0];
+  const visibleRows = filterPickerRows(rows, templateQuery);
+
+  // Load user templates once on mount; a failure degrades the picker to
+  // presets + Custom and must never block starting a game (PLAN §7).
   useEffect(() => {
     let cancelled = false;
-    void settingsRepo.getQuickPicks().then((values) => {
-      if (!cancelled) setPicks(values);
+    void templatesRepo.list().then((list) => {
+      if (!cancelled) setUserTemplates(list);
     });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  // Slide-in: the sheet mounts with its closed transform; add `.open` two
-  // frames later so the transition has a starting style to animate from
-  // (same mechanics as the adjustment sheet, D-18). The open token also
-  // re-triggers it when a reopen lands inside the close-unmount window.
-  useEffect(() => {
-    if (!sheetMounted) return;
-    let inner = 0;
-    const outer = requestAnimationFrame(() => {
-      inner = requestAnimationFrame(() => setSheetOpen(true));
-    });
-    return () => {
-      cancelAnimationFrame(outer);
-      cancelAnimationFrame(inner);
-    };
-  }, [sheetMounted, sheetOpenToken]);
+  const pickerSheet = useDialogSheet();
+  const saveSheet = useDialogSheet();
+  const addSheet = useDialogSheet();
 
-  // Focus the name input as soon as the sheet mounts or reopens
-  // (keyboard-first).
-  useEffect(() => {
-    if (sheetMounted) sheetNameInput.current?.focus();
-  }, [sheetMounted, sheetOpenToken]);
+  // Uncontrolled inputs: value is read at submit time so rapid
+  // type+click sequences can't race React state updates.
+  const renameInput = useRef<HTMLInputElement>(null);
+  const sheetNameInput = useRef<HTMLInputElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const saveNameInputRef = useRef<HTMLInputElement>(null);
+  const addPromptRef = useRef<HTMLButtonElement | null>(null);
+  const chooserRowRef = useRef<HTMLButtonElement | null>(null);
+  const saveAsRef = useRef<HTMLButtonElement | null>(null);
 
-  // Clear any pending close-unmount when the screen goes away.
-  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
-
-  // Escape closes the sheet; Tab is trapped inside it while open (an
-  // aria-modal dialog must not leak focus — same handling as the
-  // adjustment sheet in GameScreen).
+  // Focus the field of whichever sheet mounts/reopens (keyboard-first).
   useEffect(() => {
-    if (!sheetMounted) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        closeSheet();
-        return;
-      }
-      if (event.key !== "Tab") return;
-      const sheet = sheetRef.current;
-      if (!sheet) return;
-      const focusables = Array.from(
-        sheet.querySelectorAll<HTMLElement>(
-          'button, input, [tabindex]:not([tabindex="-1"])',
-        ),
-      ).filter(
-        (el) => !el.hasAttribute("disabled") && el.offsetParent !== null,
-      );
-      if (focusables.length === 0) return;
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (!first || !last) return;
-      const active = document.activeElement;
-      if (!sheet.contains(active)) {
-        // Focus escaped the dialog — pull it back in.
-        event.preventDefault();
-        first.focus();
-        return;
-      }
-      if (event.shiftKey && active === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && active === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [sheetMounted]);
+    if (pickerSheet.mounted) searchInputRef.current?.focus();
+  }, [pickerSheet.mounted, pickerSheet.token]);
+  useEffect(() => {
+    if (saveSheet.mounted) saveNameInputRef.current?.focus();
+  }, [saveSheet.mounted, saveSheet.token]);
+  useEffect(() => {
+    if (addSheet.mounted) sheetNameInput.current?.focus();
+  }, [addSheet.mounted, addSheet.token]);
 
   /** First unused crayon for the sheet's default selection; repeats are
    * allowed (only 4 crayons), so the first color is the final fallback. */
@@ -147,29 +120,60 @@ export default function NewGameScreen() {
     return CRAYON_COLORS.find((c) => !used.has(c)) ?? CRAYON_COLORS[0];
   }
 
-  /** Open the add-player sheet: fresh color default + cleared input. The
-   * token bump re-triggers the slide-in when a reopen lands inside the
-   * close-unmount window (the sheet is still mounted, so `sheetMounted`
-   * alone would not re-run it). */
-  function openSheet() {
-    openerRef.current = addPromptRef.current;
-    window.clearTimeout(closeTimer.current);
+  function openAddPlayerSheet() {
     setSelectedColor(firstUnusedColor());
-    setSheetOpenToken((token) => token + 1);
-    setSheetMounted(true);
+    addSheet.openSheet(addPromptRef.current);
   }
 
-  /** Close: slide out, then unmount once the transition has played; focus
-   * returns to the "+" card that opened the dialog. */
-  function closeSheet() {
-    setSheetOpen(false);
-    window.clearTimeout(closeTimer.current);
-    closeTimer.current = window.setTimeout(
-      () => setSheetMounted(false),
-      260, // just over --motion-base (240ms)
-    );
-    openerRef.current?.focus();
-    openerRef.current = null;
+  function openPickerSheet() {
+    setTemplateQuery("");
+    pickerSheet.openSheet(chooserRowRef.current);
+  }
+
+  /** Tap a picker row: select it and close. The Custom draft (picks +
+   * leader rule) is untouched by the switch — draft retention (TASKS 4). */
+  function selectTemplate(row: PickerRow) {
+    setSelectionKey(row.key);
+    pickerSheet.closeSheet();
+  }
+
+  function openSaveAsSheet() {
+    setSaveName("");
+    setSaveError(null);
+    saveSheet.openSheet(saveAsRef.current);
+  }
+
+  /** Custom draft → user template (fail-fast, PLAN §5: an invalid draft
+   * writes NOTHING). On success the new template becomes the selection so
+   * the user sees its read-only summary right away. */
+  async function saveAsTemplate() {
+    if (savingAs) return;
+    const input: TemplateInput = {
+      name: saveName.trim(),
+      quick_picks: picks,
+      leader_rule: leaderRule,
+    };
+    if (!isValidTemplateInput(input)) {
+      setSaveError(
+        input.name.length === 0
+          ? "Enter a name for the template."
+          : "Quick picks must be non-zero whole numbers.",
+      );
+      return;
+    }
+    setSavingAs(true);
+    try {
+      const saved = await templatesRepo.save(input);
+      setUserTemplates(await templatesRepo.list());
+      setSelectionKey(`user:${saved.id}`);
+      saveSheet.closeSheet();
+    } catch (error) {
+      setSaveError(
+        error instanceof Error ? error.message : "Could not save the template",
+      );
+    } finally {
+      setSavingAs(false);
+    }
   }
 
   function confirmAddPlayer() {
@@ -188,7 +192,7 @@ export default function NewGameScreen() {
         color: selectedColor ?? firstUnusedColor(),
       },
     ]);
-    closeSheet();
+    addSheet.closeSheet();
   }
 
   function saveRename(playerId: string) {
@@ -207,22 +211,27 @@ export default function NewGameScreen() {
   }
 
   // Union of the two old guards: non-empty name (Home's create card) AND at
-  // least one player (SetupScreen) — unchanged by game-config.
+  // least one player (SetupScreen) — unchanged by game-templates.
   const canStart = name.trim() !== "" && players.length > 0;
 
   async function startGame() {
-    if (!canStart || !picks) return;
+    if (!canStart || starting) return;
+    setStarting(true);
     try {
       const game = await gamesRepo.createStartedGame(
         name.trim(),
-        picks,
+        // Snapshot semantics (PLAN §2): the row stores the selected
+        // template's values VERBATIM — later template edits/deletes never
+        // touch started games.
+        selectedRow.kind === "custom" ? picks : selectedRow.quick_picks,
         players.map(({ name: playerName, color }) => ({
           name: playerName,
           color,
         })),
-        // Classic stores "high" regardless of any Custom-mode state; Custom
-        // stores the chosen rule (game-config PLAN, D-16 mutation rule).
-        template === "custom" ? leaderRule : "high",
+        selectedRow.kind === "custom" ? leaderRule : selectedRow.leader_rule,
+        // Provenance only (D-25): user templates carry an id; preset
+        // selections and Custom drafts store none.
+        selectedRow.kind === "user" ? selectedRow.id : undefined,
       );
       navigate(`/game/${game.id}`);
     } catch (error) {
@@ -231,10 +240,10 @@ export default function NewGameScreen() {
       setStartError(
         error instanceof Error ? error.message : "Could not start the game",
       );
+    } finally {
+      setStarting(false);
     }
   }
-
-  if (picks === null) return <main className="screen">Loading…</main>;
 
   return (
     <main className="screen" data-testid="new-game-screen">
@@ -261,100 +270,117 @@ export default function NewGameScreen() {
           onChange={(event) => setName(event.target.value)}
         />
       </section>
-      <section className="card" data-testid="game-type-card" aria-label="Game type">
-        <span className="field-label">Game type</span>
-        <div className="seg" role="group" aria-label="Game type">
-          <button
-            type="button"
-            data-testid="game-type-classic"
-            className={`seg-btn${template === "classic" ? " sel" : ""}`}
-            aria-pressed={template === "classic"}
-            onClick={() => setTemplate("classic")}
-          >
-            Classic
-          </button>
-          <button
-            type="button"
-            data-testid="game-type-custom"
-            className={`seg-btn${template === "custom" ? " sel" : ""}`}
-            aria-pressed={template === "custom"}
-            onClick={() => setTemplate("custom")}
-          >
-            Custom
-          </button>
-        </div>
-      </section>
-      <section className="card" data-testid="new-game-picks-card" aria-label="Scoring">
-        <span className="field-label">Scoring</span>
-        {template === "classic" ? (
-          /* Classic: read-only summary seeded from the app-default picks —
-             no manual controls. Draft edits survive a Classic ↔ Custom
-             switch because the drafts live in parent state. */
-          <div data-testid="classic-summary">
-            <div className="sumrow">
-              <span className="sum-k">Chips</span>
-              <span className="sum-v" data-testid="summary-chips">
-                {picks.map((value) => (
-                  <span
-                    key={value}
-                    data-testid={`mini-chip-${value}`}
-                    className={`mini-chip${value > 0 ? " pos" : ""}`}
+      <section className="card" data-testid="template-card" aria-label="Template">
+        <span className="field-label">Template</span>
+        {/* Collapsed chooser row (D-25): selected template NAME + muted
+            caret; its sole expansion is the picker sheet. */}
+        <button
+          ref={chooserRowRef}
+          type="button"
+          data-testid="template-chooser-row"
+          className="chooserow"
+          aria-haspopup="dialog"
+          aria-label={`Template: ${selectedRow.name}. Choose a different template`}
+          onClick={openPickerSheet}
+        >
+          <span className="cname" data-testid="template-chooser-name">
+            {selectedRow.name}
+          </span>
+          <span className="caret" aria-hidden="true">
+            ▾
+          </span>
+        </button>
+        {/* Bottom viewing section (D-25): the selected template's config —
+            preset = read-only summary; Custom = manual controls + the
+            contextual "Save as template…" ghost. */}
+        <div className="tview" data-testid="template-view">
+          {selectedRow.kind === "custom" ? (
+            <div data-testid="custom-scoring">
+              <div className="vname">Custom</div>
+              <PickSelector label="Quick picks" value={picks} onChange={setPicks} />
+              <span className="sublabel">Leader</span>
+              <div
+                className="seg"
+                role="group"
+                aria-label="Leader rule"
+                data-testid="leader-rule-control"
+              >
+                {(["high", "low", "off"] as const).map((rule) => (
+                  <button
+                    key={rule}
+                    type="button"
+                    data-testid={`leader-rule-${rule}`}
+                    className={`seg-btn${leaderRule === rule ? " sel" : ""}`}
+                    aria-pressed={leaderRule === rule}
+                    onClick={() => setLeaderRule(rule)}
                   >
-                    {value > 0 ? `+${value}` : value}
-                  </span>
+                    {rule === "high" ? "Highest" : rule === "low" ? "Lowest" : "Off"}
+                  </button>
                 ))}
-              </span>
-            </div>
-            <div className="sumrow">
-              <span className="sum-k">Leader</span>
-              <span className="sum-v">
-                Highest score
-                <svg
-                  className="star"
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  role="img"
-                  aria-label="Leader star"
-                >
-                  <path
-                    d="M12 2.5 L14.6 8.6 L21.5 9.2 L16.3 13.7 L18 20.4 L12 16.8 L6 20.4 L7.7 13.7 L2.5 9.2 L9.4 8.6 Z"
-                    stroke="#2b3138"
-                    strokeWidth="1.6"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </span>
-            </div>
-          </div>
-        ) : (
-          <div data-testid="custom-scoring">
-            <PickSelector label="Quick picks" value={picks} onChange={setPicks} />
-            <span className="sublabel">Leader</span>
-            <div
-              className="seg"
-              role="group"
-              aria-label="Leader rule"
-              data-testid="leader-rule-control"
-            >
-              {(["high", "low", "off"] as const).map((rule) => (
+              </div>
+              <p className="hint" data-testid="leader-hint">
+                {LEADER_HINTS[leaderRule]}
+              </p>
+              {/* Contextual ghost, Custom state ONLY (D-25): save the
+                  current draft as a user template. */}
+              <div className="saveas-row">
                 <button
-                  key={rule}
+                  ref={saveAsRef}
                   type="button"
-                  data-testid={`leader-rule-${rule}`}
-                  className={`seg-btn${leaderRule === rule ? " sel" : ""}`}
-                  aria-pressed={leaderRule === rule}
-                  onClick={() => setLeaderRule(rule)}
+                  data-testid="save-template-button"
+                  className="ghost"
+                  aria-haspopup="dialog"
+                  onClick={openSaveAsSheet}
                 >
-                  {rule === "high" ? "Highest" : rule === "low" ? "Lowest" : "Off"}
+                  Save as template…
                 </button>
-              ))}
+              </div>
             </div>
-            <p className="hint" data-testid="leader-hint">
-              {LEADER_HINTS[leaderRule]}
-            </p>
-          </div>
-        )}
+          ) : (
+            <div data-testid="template-view-preset">
+              <div className="vname" data-testid="template-view-name">
+                {selectedRow.name}
+              </div>
+              <div className="vrow">
+                <span className="sum-v" data-testid="template-view-chips">
+                  {selectedRow.quick_picks.map((value) => (
+                    <span
+                      key={value}
+                      data-testid={`mini-chip-${value}`}
+                      className={`mini-chip${value > 0 ? " pos" : " neg"}`}
+                    >
+                      {value}
+                    </span>
+                  ))}
+                </span>
+                <span className="leader" data-testid="template-view-leader">
+                  {selectedRow.leader_rule !== "off" && (
+                    <svg
+                      className="star"
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      role="img"
+                      aria-label="Leader star"
+                    >
+                      <path
+                        d="M12 2.5 L14.6 8.6 L21.5 9.2 L16.3 13.7 L18 20.4 L12 16.8 L6 20.4 L7.7 13.7 L2.5 9.2 L9.4 8.6 Z"
+                        stroke="#2b3138"
+                        strokeWidth="1.6"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  )}
+                  {selectedRow.leader_rule === "high"
+                    ? "Highest score"
+                    : selectedRow.leader_rule === "low"
+                      ? "Lowest score"
+                      : "No leader mark"}
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
       </section>
       <h2>Players</h2>
       <ul data-testid="player-list" className="list" aria-label="Players">
@@ -420,7 +446,7 @@ export default function NewGameScreen() {
           data-testid="add-player-button"
           className="add-prompt"
           aria-haspopup="dialog"
-          onClick={openSheet}
+          onClick={openAddPlayerSheet}
         >
           <span className="plus" aria-hidden="true">
             +
@@ -431,23 +457,171 @@ export default function NewGameScreen() {
       <button
         data-testid="start-game-button"
         className="primary block"
-        disabled={!canStart}
+        disabled={!canStart || starting}
         onClick={() => void startGame()}
       >
         Start game
       </button>
-      {sheetMounted && (
+      {/* Template picker sheet (D-25 / D-18 mechanics): name-filter search
+          + name-only rows — presets first with a quiet "Preset" tag, user
+          templates alphabetical, Custom LAST. Selection = ink ring + ✓
+          blob badge + aria-pressed (never color alone). No management link
+          inside the New Game flow (D-25 — management lives on Home). */}
+      {pickerSheet.mounted && (
         <>
           <div
-            className={`scrim${sheetOpen ? " show" : ""}`}
-            data-testid="add-player-scrim"
+            className={`scrim${pickerSheet.open ? " show" : ""}`}
+            data-testid="template-scrim"
             aria-hidden="true"
-            onClick={closeSheet}
+            onClick={pickerSheet.closeSheet}
           />
           <section
-            ref={sheetRef}
+            ref={pickerSheet.sheetRef}
             tabIndex={-1}
-            className={`sheet${sheetOpen ? " open" : ""}`}
+            className={`sheet sheet-picker${pickerSheet.open ? " open" : ""}`}
+            data-testid="template-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Choose template"
+          >
+            <div className="sheet-head">
+              <h2 className="sheet-title">Choose template</h2>
+              <button
+                type="button"
+                data-testid="template-sheet-close"
+                className="closebtn"
+                aria-label="Close"
+                onClick={pickerSheet.closeSheet}
+              >
+                ✕
+              </button>
+            </div>
+            <label className="field-label" htmlFor="template-search-input">
+              Search
+            </label>
+            <input
+              id="template-search-input"
+              ref={searchInputRef}
+              data-testid="template-search-input"
+              className="search"
+              type="text"
+              placeholder="e.g. golf"
+              autoComplete="off"
+              value={templateQuery}
+              onChange={(event) => setTemplateQuery(event.target.value)}
+            />
+            <div className="tlist" role="group" aria-label="Templates">
+              {visibleRows.map((row) => (
+                <button
+                  key={row.key}
+                  type="button"
+                  data-testid={`template-row-${row.key.replace(":", "-")}`}
+                  data-template-name={row.name}
+                  className="trow"
+                  aria-pressed={row.key === selectionKey}
+                  onClick={() => selectTemplate(row)}
+                >
+                  <span className="tname">{row.name}</span>
+                  {row.kind === "preset" && <span className="tag">Preset</span>}
+                </button>
+              ))}
+              {visibleRows.length === 0 && (
+                <p className="empty" data-testid="template-empty">
+                  No templates match.
+                </p>
+              )}
+            </div>
+          </section>
+        </>
+      )}
+      {/* Save-as sheet (Custom state only): name the draft, then persist a
+          user template. Fail-fast validation — nothing is written on an
+          invalid name (PLAN §5). */}
+      {saveSheet.mounted && (
+        <>
+          <div
+            className={`scrim${saveSheet.open ? " show" : ""}`}
+            data-testid="save-template-scrim"
+            aria-hidden="true"
+            onClick={saveSheet.closeSheet}
+          />
+          <section
+            ref={saveSheet.sheetRef}
+            tabIndex={-1}
+            className={`sheet${saveSheet.open ? " open" : ""}`}
+            data-testid="save-template-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Save as template"
+          >
+            <div className="sheet-head">
+              <h2 className="sheet-title">Save as template</h2>
+              <button
+                type="button"
+                data-testid="save-template-close"
+                className="closebtn"
+                aria-label="Close"
+                onClick={saveSheet.closeSheet}
+              >
+                ✕
+              </button>
+            </div>
+            <label className="field-label" htmlFor="save-template-name-input">
+              Template name
+            </label>
+            <input
+              id="save-template-name-input"
+              ref={saveNameInputRef}
+              data-testid="save-template-name-input"
+              className="search"
+              type="text"
+              placeholder="e.g. Friday darts"
+              autoComplete="off"
+              value={saveName}
+              onChange={(event) => {
+                setSaveName(event.target.value);
+                if (saveError) setSaveError(null);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  void saveAsTemplate();
+                }
+              }}
+            />
+            {saveError && (
+              <p data-testid="save-template-error" role="alert" className="clamp-cue">
+                {saveError}
+              </p>
+            )}
+            <div className="sheet-actions">
+              <button
+                data-testid="save-template-confirm"
+                className="primary"
+                disabled={savingAs}
+                onClick={() => void saveAsTemplate()}
+              >
+                Save
+              </button>
+              <button data-testid="save-template-cancel" onClick={saveSheet.closeSheet}>
+                Cancel
+              </button>
+            </div>
+          </section>
+        </>
+      )}
+      {addSheet.mounted && (
+        <>
+          <div
+            className={`scrim${addSheet.open ? " show" : ""}`}
+            data-testid="add-player-scrim"
+            aria-hidden="true"
+            onClick={addSheet.closeSheet}
+          />
+          <section
+            ref={addSheet.sheetRef}
+            tabIndex={-1}
+            className={`sheet${addSheet.open ? " open" : ""}`}
             data-testid="add-player-sheet"
             role="dialog"
             aria-modal="true"
@@ -500,7 +674,7 @@ export default function NewGameScreen() {
               >
                 Add
               </button>
-              <button data-testid="sheet-cancel-button" onClick={closeSheet}>
+              <button data-testid="sheet-cancel-button" onClick={addSheet.closeSheet}>
                 Cancel
               </button>
             </div>

@@ -2,6 +2,7 @@ import Dexie, { type Table } from "dexie";
 
 import type {
   Game,
+  GameTemplate,
   NewScoreEvent,
   Player,
   ScoreEvent,
@@ -18,6 +19,7 @@ export class ScoreEventsDb extends Dexie {
   games!: Table<Game, string>;
   players!: Table<Player, string>;
   settings!: Table<Setting, string>;
+  templates!: Table<GameTemplate, string>;
 
   constructor(name: string) {
     super(name);
@@ -38,6 +40,20 @@ export class ScoreEventsDb extends Dexie {
       games: "id, created_at",
       players: "id, game_id",
       settings: "key", // key-value app settings; value is JSON-serialized
+    });
+    this.version(4).stores({
+      // Full schema repeated verbatim (defensive explicitness — same reason
+      // as v3; see game-templates PLAN §2). The only addition is the
+      // `templates` table.
+      score_events: "id, game_id, player_id, seq",
+      games: "id, created_at",
+      players: "id, game_id",
+      settings: "key",
+      // User game templates. `updated_at` is indexed (not merely `id`) so
+      // future "recently edited" ordering and sync-delta scans need no second
+      // bump; the index is UNUSED in v1 (the library sorts in memory — small
+      // N, predictable) but is harmless on a brand-new table, so it is kept.
+      templates: "id, updated_at",
     });
   }
 }

@@ -171,7 +171,9 @@ read as "no padding" once the shadow overlaps them.
   |v| ≤ 999); duplicates are silent no-ops (D-16, D-21).
 - **Read-only mini chips:** compact non-tappable value chips for summaries
   — min 40×32px, 2px `--color-border`, `--radius-sm`, display-font
-  `--text-sm`; positive = `--color-accent` fill + white text (D-21).
+  `--text-sm`; positive = `--color-accent` fill + white text; negative
+  values fill `--color-danger` + white text instead — same border/radius/
+  size/tabular numerals (D-21, negative variant D-25).
 - **History player filter (D-22):** filtering the history timeline is
   modal-first. A slim **Filter pill** in the header carries a 22px
   **active-count badge** (accent fill, white tabular number, 2px ink
@@ -219,6 +221,47 @@ read as "no padding" once the shadow overlaps them.
   filter-chips** (compact "R1/R2/R3" labels, quick-pick states) AND-ed
   with the player filter and shown together in the removable-chip strip;
   the result hint is dimension-aware ("1 player · 1 round · 3 events").
+- **Template picker (D-25):** the game-template library surfaces as a
+  **"Choose template…" collapsed row** — a full-width sticker row
+  (min-height 56px, 2.5px ink border, `--radius-md`, `--shadow-1`) showing
+  the current selection's NAME + a muted caret `▾` (pushed right with
+  `margin-left: auto`) and nothing else; its sole expansion is the **picker
+  sheet** (D-18 mechanics): a name-filter search input (label above, ≥ 12px
+  gap — D-21), then single-line **name-only rows** — presets first with a
+  quiet "Preset" tag, user templates alphabetical, **Custom LAST** — each
+  min-height 56px, `--radius-md`, `--shadow-1`, 12px row gaps
+  (sticker-shadow rule), plus a muted "No templates match." hint when the
+  search empties the list. The sheet is the single pattern for ALL library
+  sizes (an inline card-grid variant for small libraries was retired in
+  review — approved prototypes:
+  `docs/features/game-templates/design/02-sheet-picker.html`,
+  `05-home-entry.html`). The selected template's config shows in a **bottom
+  viewing section** under the collapsed row: preset = read-only summary
+  (name + mini chips + leader line); Custom = the manual controls + a
+  contextual "Save as template…". No management link inside the New Game
+  flow — management is reached from the Home entry below.
+- **Selection language for selectable cards/rows (D-25):** selection is a
+  2.5px ink ring PLUS a 24px **✓ blob badge** (accent fill, white ✓, 2px
+  ink border, wobble-circle radius `47% 53% 45% 55% / 52% 46% 54% 48%`)
+  pinned top-right — shape + glyph, never color alone (extends the swatch /
+  segmented-control precedent). Implementation note: Chrome snaps
+  fractional `outline` widths to integers (2.5px renders as 2px), so the
+  ring is drawn as box-shadow spread layers — `0 0 0 2.5px` surface gap +
+  `0 0 0 5px` ink — for an exact 2.5px ring at 2.5px offset.
+- **"Preset" tag (D-25):** flat quiet tag — transparent fill, 2px
+  `--color-text-muted` border, muted `--text-xs` bold text, `--radius-sm`,
+  no shadow, min-height 20px; marks built-in presets (identity, not config)
+  on picker rows and management rows.
+- **Delete-confirm overlay (D-25):** centered sticker card (312px,
+  `--radius-lg`, `--shadow-1`, −0.5° tilt) over `--scrim` — message +
+  danger-filled confirm (`--color-danger` fill, white text, 2.5px ink
+  border, `--shadow-1`) + ghost Cancel; the app's two-step destructive
+  confirmation (Home delete-game / End-game pattern) verbatim in structure.
+- **Home menu entry row (D-25):** a peer sticker row in the Home launcher
+  stack — label left, muted caret `▾` right (`margin-left: auto`, "opens
+  something"), min-height 56px, the WHOLE row the tap surface; ≥ 12px gaps
+  in the stack (sticker-shadow rule). Carries the "Game templates" entry
+  into `#/templates`.
 
 ## Iconography
 
@@ -229,6 +272,16 @@ hand-drawn leader star (inline SVG, `--star` fill, `1.6` stroke
 
 ## Change log
 
+- 2026-12-18 — v1.7 (D-25): `template-picker` exploration adopted —
+  template picker conventions: "Choose template…" collapsed row (name +
+  caret) + picker sheet with name-only rows (presets tagged "Preset", user
+  templates alphabetical, Custom last, 12px gaps), selection language
+  (box-shadow ink ring + ✓ blob badge — Chrome snaps fractional outlines),
+  negative mini-chip variant, delete-confirm overlay, Home "Game templates"
+  entry row. The sheet picker is the single pattern for ALL library sizes
+  (the ≤6/≥7 inline-grid threshold was retired in review; the inline grid
+  stays a frozen reference in explore/). Approved prototypes:
+  `docs/features/game-templates/design/{02-sheet-picker,03-manage,04-editor-sheet,05-home-entry}.html`.
 - 2026-12-17 — v1.6 (D-23): `rounds` exploration adopted — in-header round
   chip + game lifecycle sheet (round-jump rows, "Start next round →",
   two-step "End game" confirmation kept in-sheet), back-recording

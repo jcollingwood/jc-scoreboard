@@ -1,0 +1,277 @@
+<!-- template-picker exploration — 04: template editor sheet. The ONE sheet
+     that serves both "Save as template…" (from Custom mode in New Game) and
+     Edit (from #/templates) — game-templates PLAN §4/§5. Contents: name
+     input (label above, ≥12px gap — D-21) + quick-pick chips including
+     negatives (selected negatives fill --color-danger per the D-16/D-21
+     quick-pick convention; unselected = dashed muted ghost) + Highest/
+     Lowest/Off segmented control (flat, D-21) + Save/Cancel. Shown here in
+     the EDIT case ("My picks", [-1, 1, 5], highest) over a dimmed
+     management screen; the Save-as case is the same sheet with an empty
+     name and title "Save as template…". Interactive: chips and segments
+     toggle. No custom-value add-row mocked (D-16 validated add-row stays
+     as built; the sheet reuses it verbatim). -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 — Template editor sheet</title>
+<style>
+  /* Tokens: DESIGN.md v1.6 "Crayon Box" (canonical values copied verbatim).
+     Reuses built conventions only: quick-pick chips (D-16/D-21), segmented
+     control (D-21), label→input gap (D-21), sticker sheet (D-18). No new
+     tokens proposed here. */
+  :root {
+    --color-bg: #eef6fc;
+    --color-surface: #ffffff;
+    --color-text: #2b3138;
+    --color-text-muted: #5c6672;
+    --color-accent: #1864ab;
+    --color-danger: #e03131;
+    --color-success: #2b8a3e;
+    --color-border: #2b3138;
+    --scrim: rgba(43, 49, 56, 0.35);
+    --star: #ffd43b;
+
+    --crayon-red: #e03131;
+    --crayon-blue: #1971c2;
+    --crayon-green: #2f7a33;
+    --crayon-purple: #9c36b5;
+
+    --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-display: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --text-xs: 11px; --text-sm: 13px; --text-md: 15px; --text-lg: 18px;
+    --text-xl: 24px; --text-2xl: 32px; --text-3xl: 42px;
+    --weight-regular: 400; --weight-bold: 700; --weight-display: 800;
+
+    --space-1: 4px; --space-2: 8px; --space-3: 12px;
+    --space-4: 16px; --space-5: 24px; --space-6: 32px;
+    --radius-sm: 10px 14px 11px 15px / 14px 10px 15px 11px;
+    --radius-md: 16px 20px 17px 21px / 20px 16px 21px 17px;
+    --radius-lg: 20px 26px 22px 27px / 26px 20px 27px 22px;
+    --tap-target: 48px;
+
+    --shadow-1: 3px 4px 0 rgba(43, 49, 56, 0.85);
+    --motion-fast: 120ms; --motion-base: 240ms;
+    --ease-standard: cubic-bezier(0.34, 1.4, 0.64, 1);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh; overflow-x: hidden;
+    background: #e9edf1;
+    font: var(--weight-regular) var(--text-md)/1.45 var(--font-body);
+    color: var(--color-text);
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+  input:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+
+  .phone {
+    position: relative;
+    width: 390px; height: 844px; margin: 0 auto; overflow: hidden;
+    display: flex; flex-direction: column;
+    background:
+      repeating-linear-gradient(to bottom, transparent 0 27px, rgba(28,126,214,.10) 27px 28px),
+      var(--color-bg);
+    box-shadow: 0 4px 18px rgba(43, 49, 56, 0.18);
+  }
+
+  /* ---------- dimmed context: management screen behind the sheet ---------- */
+  .screen { flex: 1; overflow: hidden; padding: 0 var(--space-4); }
+  .page-head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) 0; }
+  .back {
+    flex: none; width: var(--tap-target); height: var(--tap-target);
+    display: grid; place-items: center;
+    font: var(--weight-bold) var(--text-lg)/1 var(--font-display);
+    color: var(--color-text); background: var(--color-surface);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1);
+  }
+  .page-title { font: var(--weight-display) var(--text-2xl)/1.1 var(--font-display); }
+  .ctxrow {
+    background: var(--color-surface);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-1);
+    padding: var(--space-3) var(--space-4);
+    display: flex; flex-direction: column; gap: var(--space-2);
+    margin-top: var(--space-3);
+  }
+  .ctxline { display: flex; align-items: center; gap: var(--space-2); }
+  .ctxname { font: var(--weight-display) var(--text-md)/1.2 var(--font-display); }
+  .tag {
+    display: inline-flex; align-items: center;
+    min-height: 20px; padding: 1px 8px;
+    border: 2px solid var(--color-text-muted); border-radius: var(--radius-sm);
+    color: var(--color-text-muted);
+    font: var(--weight-bold) var(--text-xs)/1 var(--font-body);
+  }
+  .mini {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 40px; height: 32px; padding: 0 var(--space-2);
+    border: 2px solid var(--color-border); border-radius: var(--radius-sm);
+    background: var(--color-accent); color: #fff;
+    font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
+    font-variant-numeric: tabular-nums;
+  }
+  .mini.neg { background: var(--color-danger); }
+  .minis { display: inline-flex; gap: var(--space-2); }
+
+  /* ---------- bottom sheet (D-18 mechanics) ---------- */
+  .scrim { position: absolute; inset: 0; z-index: 20; background: var(--scrim); }
+  .sheet {
+    position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 21;
+    max-height: calc(100% - 24px); overflow-y: auto;
+    background: var(--color-surface);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-1);
+    padding: var(--space-4);
+  }
+  .sheet-head { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-4); }
+  .sheet-title { flex: 1; font: var(--weight-display) var(--text-lg)/1.2 var(--font-display); }
+  .closebtn {
+    flex: none; width: var(--tap-target); height: var(--tap-target);
+    display: grid; place-items: center;
+    background: transparent; border: none; border-radius: var(--radius-md);
+    color: var(--color-text-muted); font: var(--weight-bold) var(--text-lg)/1 var(--font-body);
+  }
+
+  .field-label {
+    display: block;
+    font: var(--weight-bold) var(--text-sm)/1.2 var(--font-body);
+    color: var(--color-text-muted);
+    margin-bottom: var(--space-3); /* D-21: label above field, ≥12px gap */
+  }
+  .input {
+    width: 100%; min-height: var(--tap-target); padding: 0 var(--space-3);
+    font: var(--weight-regular) var(--text-md)/1.4 var(--font-body);
+    color: var(--color-text); background: var(--color-surface);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+  }
+
+  /* ---------- quick-pick chips (D-16/D-21; negatives danger-filled) ---------- */
+  .qchips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  .qchip {
+    min-width: var(--tap-target); min-height: var(--tap-target);
+    padding: 0 var(--space-3);
+    border: 2.5px dashed var(--color-text-muted); border-radius: var(--radius-md);
+    background: transparent; color: var(--color-text-muted);
+    font: var(--weight-bold) var(--text-lg)/1 var(--font-display);
+    font-variant-numeric: tabular-nums;
+  }
+  .qchip[aria-pressed="true"] {
+    border-style: solid; border-color: var(--color-border);
+    background: var(--color-accent); color: #fff;
+    box-shadow: var(--shadow-1);
+  }
+  .qchip.neg[aria-pressed="true"] { background: var(--color-danger); }
+
+  .group { margin-top: var(--space-4); } /* ≥12px clear below shadowed chips */
+
+  /* ---------- segmented control (D-21, flat) ---------- */
+  .seg { display: flex; gap: var(--space-2); }
+  .seg button {
+    flex: 1; min-height: var(--tap-target);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    background: var(--color-surface);
+    font: var(--weight-bold) var(--text-md)/1 var(--font-body);
+  }
+  .seg button[aria-pressed="true"] { background: var(--color-accent); color: #fff; }
+  .seg-hint { margin: var(--space-2) 0 0; font: var(--weight-regular) var(--text-sm)/1.4 var(--font-body); color: var(--color-text-muted); }
+
+  /* ---------- actions ---------- */
+  .sheet-actions { display: flex; gap: var(--space-3); margin-top: var(--space-5); }
+  .primary {
+    flex: 1; min-height: var(--tap-target);
+    background: var(--color-accent); color: #fff;
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1);
+    font: var(--weight-bold) var(--text-md)/1 var(--font-body);
+  }
+  .primary:active { transform: translate(1px, 2px); box-shadow: 1px 1px 0 rgba(43,49,56,.85); }
+  .ghostbtn {
+    flex: 1; min-height: var(--tap-target);
+    border: 2.5px dashed var(--color-text-muted); border-radius: var(--radius-md);
+    background: transparent; color: var(--color-text-muted);
+    font: var(--weight-bold) var(--text-md)/1 var(--font-body);
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+  <!-- dimmed context: #/templates behind the scrim -->
+  <div class="screen" aria-hidden="true">
+    <div class="page-head">
+      <button class="back" tabindex="-1">←</button>
+      <div class="page-title">Templates</div>
+    </div>
+    <div class="ctxrow">
+      <div class="ctxline"><span class="ctxname">Classic</span><span class="tag">Preset</span></div>
+      <div class="ctxline"><span class="minis"><span class="mini">1</span><span class="mini">5</span><span class="mini">10</span></span></div>
+    </div>
+    <div class="ctxrow">
+      <div class="ctxline"><span class="ctxname">Dog walk points</span></div>
+      <div class="ctxline"><span class="minis"><span class="mini">1</span><span class="mini">2</span><span class="mini">5</span></span></div>
+    </div>
+    <div class="ctxrow">
+      <div class="ctxline"><span class="ctxname">My picks</span></div>
+      <div class="ctxline"><span class="minis"><span class="mini neg">-1</span><span class="mini">1</span><span class="mini">5</span></span></div>
+    </div>
+  </div>
+
+  <!-- ---------- editor sheet (Edit case; Save-as = same sheet, empty name) ---------- -->
+  <div class="scrim"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Edit template">
+    <div class="sheet-head">
+      <div class="sheet-title">Edit template</div>
+      <button class="closebtn" aria-label="Close">✕</button>
+    </div>
+
+    <label class="field-label" for="tname">Name</label>
+    <input id="tname" class="input" type="text" value="My picks">
+
+    <div class="group">
+      <span class="field-label" id="picklabel">Quick picks</span>
+      <div class="qchips" role="group" aria-labelledby="picklabel">
+        <button class="qchip neg" aria-pressed="true">-1</button>
+        <button class="qchip" aria-pressed="true">1</button>
+        <button class="qchip" aria-pressed="false">3</button>
+        <button class="qchip" aria-pressed="true">5</button>
+        <button class="qchip" aria-pressed="false">10</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <span class="field-label" id="leaderlabel">Leader</span>
+      <div class="seg" role="group" aria-labelledby="leaderlabel">
+        <button aria-pressed="true">Highest</button>
+        <button aria-pressed="false">Lowest</button>
+        <button aria-pressed="false">Off</button>
+      </div>
+      <p class="seg-hint">Lowest wins — for games like golf. Off hides the leader star.</p>
+    </div>
+
+    <div class="sheet-actions">
+      <button class="primary">Save</button>
+      <button class="ghostbtn">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // quick-pick chips + segmented control: visual toggling only
+  Array.prototype.forEach.call(document.querySelectorAll('.qchip'), function (chip) {
+    chip.addEventListener('click', function () {
+      chip.setAttribute('aria-pressed', chip.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.seg button'), function (btn) {
+    btn.addEventListener('click', function () {
+      Array.prototype.forEach.call(document.querySelectorAll('.seg button'), function (b) {
+        b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+      });
+    });
+  });
+</script>
+</body>
+</html>

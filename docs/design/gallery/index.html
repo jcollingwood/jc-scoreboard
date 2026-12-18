@@ -34,6 +34,41 @@
      Group by topic in <section> blocks; keep newest topics on top. -->
 
 <section>
+  <h2>template-picker — choosing a game format from the template library</h2>
+  <p class="meta">The template picker REPLACES the Classic/Custom game-type card (game-templates PLAN §4–6). <strong>Final decision (2026-12-18): 02's sheet picker is the canonical selection flow for ALL library sizes</strong> — the early ≤6/≥7 threshold is retired. The collapsed "Choose template…" row (name + caret) opens a bottom sheet with name-filter search (presets first with a "Preset" tag, then user templates alphabetical, Custom last); the selected template's config shows in the <strong>bottom viewing section</strong> — preset: read-only mini chips + leader star; Custom: manual quick-pick controls + a contextual "Save as template…" ghost. 01 is a <strong>frozen reference</strong> (the early inline-grid direction, kept as precedent). Management lives on <code>#/templates</code> (03), reached from the <strong>Home-screen entry</strong> (05 — option A, approved 2026-12-18): presets tagged "Preset", Duplicate only; user templates Edit/Duplicate/two-step Delete; "New template" dashed card at the end. 04 is the single editor sheet serving both Save-as and Edit (negative picks danger-filled, Highest/Lowest/Off segmented control). Selection is never color-alone — ink ring + ✓ badge. Mock: 5 presets (Classic/Cornhole/Basketball/Golf/Penalty) + "Dog walk points" [1,2,5] + "My picks" [-1,1,5]. Interactive: tap rows, search filter, delete confirm. Hooks: 02 <code>#closed</code>, 03 <code>#confirm</code>. <a href="../explore/template-picker/notes.md">notes</a></p>
+  <div class="row">
+    <figure>
+      <div class="frame"><iframe src="../explore/template-picker/01-inline-grid.html" title="01 — inline template grid"></iframe></div>
+      <figcaption>01 · inline grid (default) — FROZEN REFERENCE: the early ≤6-template inline-grid direction (name-only tiles + bottom viewing section), superseded by 02 as the canonical flow for all library sizes; kept as precedent, not built</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/template-picker/02-sheet-picker.html" title="02 — sheet picker open"></iframe></div>
+      <figcaption>02 · sheet picker (default) — APPROVED CANONICAL flow for all library sizes: name-only rows (presets first with "Preset" tag; users alphabetical; Custom last) + name-filter search; selected row = ring + ✓; config in the bottom viewing section</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/template-picker/02-sheet-picker.html#closed" title="02 — collapsed chooser row"></iframe></div>
+      <figcaption>02 · collapsed row (#closed) — the canonical entry point: "Choose template…" shows the current selection (name only) until tapped; the selected template's config sits in the bottom viewing section below</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/template-picker/03-manage.html" title="03 — template management"></iframe></div>
+      <figcaption>03 · management screen (default) — #/templates: presets Duplicate-only; user templates Edit/Duplicate/Delete; "New template" dashed card at the end</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/template-picker/03-manage.html#confirm" title="03 — delete confirmation"></iframe></div>
+      <figcaption>03 · delete confirm (#confirm) — the app's two-step pattern: message + danger-filled "Delete" + ghost "Cancel" over the scrim</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/template-picker/04-editor-sheet.html" title="04 — template editor sheet"></iframe></div>
+      <figcaption>04 · editor sheet (default) — one sheet for Save-as and Edit: name + quick-pick chips (negatives danger-filled) + Highest/Lowest/Off + Save/Cancel</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/template-picker/05-home-entry.html" title="05 — Home screen entry"></iframe></div>
+      <figcaption>05 · Home-screen entry (default) — where the management entry sits and how it reads: a "Game templates" sticker row (2nd card, post-change Home — the Quick picks card is removed by this feature) opens #/templates (03) (option A, approved 2026-12-18)</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section>
   <h2>rounds — a "Round" dimension for scoring + history filtering</h2>
   <p class="meta">Adds an optional <strong>Round</strong> to a game: every scoring event is stamped with the round it was recorded in, and Round becomes the second history-filter dimension (activating the "Round — soon" group reserved by history-player-filter, D-22). Two questions, two variant pairs. <strong>Q1 — where does the round control live?</strong> 01 puts a dedicated round strip under the slim header; 02 folds a compact chip into the 56px header bar. <strong>Q2 — how does history present rounds?</strong> 03 groups the timeline by round with sticker headers; 04 keeps today's flat list and tags each card. <strong>After review (2026-12-17): 02 chosen for Q1 — with "End Game" moved out of the bar and into the round sheet, now a game <em>lifecycle</em> modal (round rows + Start next round + End game); the freed slot keeps the game name fully readable. 03 chosen for Q2; 04 is a frozen reference. 01's back-recording treatment (dashed-ghost chip + quiet hint) approved and ported into 02.</strong> Rounds are <strong>always-on</strong> (no "Use rounds?" toggle — a game that never advances just stays on Round 1; history shows round chrome only once ≥2 rounds exist). Backward jumps via the picker sheet; "Next round" has no confirmation. Undos/corrections stamp into the round they happen in. Mock: game "Game Night", players Alice/Bob/Cara/Dev, 14 events across 3 rounds incl. a cross-round undo and a correct. Interactive: tap chips/buttons; hooks mirror the filter prototypes. <a href="../explore/rounds/notes.md">notes</a></p>
   <div class="row">

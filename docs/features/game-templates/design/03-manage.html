@@ -1,0 +1,316 @@
+<!-- ADOPTED by game-templates 2026-12-18 (DESIGN.md v1.7, D-25) — canonical
+     prototype. Exploration record + frozen reference (01 inline grid) stay in
+     docs/design/explore/template-picker/. -->
+<!-- template-picker exploration — 03: template management screen (#/templates,
+     game-templates PLAN §5). List screen in the Home-screen family: every
+     template as a row — name + read-only mini-chip summary + leader line.
+     Built-ins carry a quiet "Preset" tag and offer ONLY Duplicate (they are
+     code; no edit/delete by construction). User templates offer Edit /
+     Duplicate / Delete; Delete uses the app's two-step confirmation (Home
+     delete-game / End-game pattern: message + danger-filled confirm + ghost
+     Cancel), shown here as a centered sticker card over the scrim. The
+     "New template" dashed add card sits at the END of the list (D-21).
+     Interactive: Delete opens the confirm step; Cancel/scrim dismisses.
+     Review hooks: default (full list) · #confirm (delete-confirm step for
+     "Dog walk points"). Mock: 5 presets (PLAN §6 catalog order) + 2 user
+     templates alphabetical. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03 — Template management (#/templates)</title>
+<style>
+  /* Tokens: DESIGN.md v1.6 "Crayon Box" (canonical values copied verbatim).
+     PROPOSED (see notes.md): management row actions (quiet dashed pills),
+     "Preset" tag, delete-confirm overlay (message + danger-filled confirm +
+     ghost Cancel — the app's two-step pattern). */
+  :root {
+    --color-bg: #eef6fc;
+    --color-surface: #ffffff;
+    --color-text: #2b3138;
+    --color-text-muted: #5c6672;
+    --color-accent: #1864ab;
+    --color-danger: #e03131;
+    --color-success: #2b8a3e;
+    --color-border: #2b3138;
+    --scrim: rgba(43, 49, 56, 0.35);
+    --star: #ffd43b;
+
+    --crayon-red: #e03131;
+    --crayon-blue: #1971c2;
+    --crayon-green: #2f7a33;
+    --crayon-purple: #9c36b5;
+
+    --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-display: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --text-xs: 11px; --text-sm: 13px; --text-md: 15px; --text-lg: 18px;
+    --text-xl: 24px; --text-2xl: 32px; --text-3xl: 42px;
+    --weight-regular: 400; --weight-bold: 700; --weight-display: 800;
+
+    --space-1: 4px; --space-2: 8px; --space-3: 12px;
+    --space-4: 16px; --space-5: 24px; --space-6: 32px;
+    --radius-sm: 10px 14px 11px 15px / 14px 10px 15px 11px;
+    --radius-md: 16px 20px 17px 21px / 20px 16px 21px 17px;
+    --radius-lg: 20px 26px 22px 27px / 26px 20px 27px 22px;
+    --tap-target: 48px;
+
+    --shadow-1: 3px 4px 0 rgba(43, 49, 56, 0.85);
+    --motion-fast: 120ms; --motion-base: 240ms;
+    --ease-standard: cubic-bezier(0.34, 1.4, 0.64, 1);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh; overflow-x: hidden;
+    background: #e9edf1;
+    font: var(--weight-regular) var(--text-md)/1.45 var(--font-body);
+    color: var(--color-text);
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+
+  .phone {
+    position: relative;
+    width: 390px; height: 844px; margin: 0 auto; overflow: hidden;
+    display: flex; flex-direction: column;
+    background:
+      repeating-linear-gradient(to bottom, transparent 0 27px, rgba(28,126,214,.10) 27px 28px),
+      var(--color-bg);
+    box-shadow: 0 4px 18px rgba(43, 49, 56, 0.18);
+  }
+  .screen { flex: 1; overflow-y: auto; padding: 0 var(--space-4) var(--space-6); }
+
+  .page-head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) 0; }
+  .back {
+    flex: none; width: var(--tap-target); height: var(--tap-target);
+    display: grid; place-items: center;
+    font: var(--weight-bold) var(--text-lg)/1 var(--font-display);
+    color: var(--color-text); background: var(--color-surface);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1);
+  }
+  .page-title { font: var(--weight-display) var(--text-2xl)/1.1 var(--font-display); }
+
+  /* ---------- read-only mini chips (D-21; negative variant PROPOSED) ---------- */
+  .minis { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
+  .mini {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 40px; height: 32px; padding: 0 var(--space-2);
+    border: 2px solid var(--color-border); border-radius: var(--radius-sm);
+    background: var(--color-accent); color: #fff;
+    font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
+    font-variant-numeric: tabular-nums;
+  }
+  .mini.neg { background: var(--color-danger); }
+
+  .leader { display: inline-flex; align-items: center; gap: 6px; font: var(--weight-bold) var(--text-sm)/1 var(--font-display); color: var(--color-text-muted); }
+  .star { width: 16px; height: 16px; flex: none; transform: rotate(12deg); }
+
+  /* ---------- PROPOSED: "Preset" tag (quiet, flat) ---------- */
+  .tag {
+    display: inline-flex; align-items: center;
+    min-height: 20px; padding: 1px 8px;
+    border: 2px solid var(--color-text-muted); border-radius: var(--radius-sm);
+    background: transparent; color: var(--color-text-muted);
+    font: var(--weight-bold) var(--text-xs)/1 var(--font-body);
+  }
+
+  /* ---------- PROPOSED: management rows ----------
+     Sticker cards (alternating tilt, D-19); rows are the tap surface for
+     nothing destructive — actions are separate quiet pills inside. */
+  .tlist { margin-top: var(--space-4); }
+  .trow {
+    background: var(--color-surface);
+    border: 2.5px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-1);
+    padding: var(--space-3) var(--space-4);
+    display: flex; flex-direction: column; gap: var(--space-2);
+  }
+  .trow + .trow { margin-top: var(--space-3); } /* ≥12px: shadowed rows */
+  .trow:nth-of-type(odd) { transform: rotate(-0.5deg); }
+  .trow:nth-of-type(even) { transform: rotate(0.5deg); }
+  .line1 { display: flex; align-items: center; gap: var(--space-2); }
+  .tname {
+    font: var(--weight-display) var(--text-md)/1.2 var(--font-display);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .line2 { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+  .line2 .leader { margin-left: auto; }
+
+  /* ---------- PROPOSED: quiet row actions (corrections language, flat) ---------- */
+  .actions { display: flex; gap: var(--space-2); margin-top: var(--space-1); }
+  .act {
+    min-height: var(--tap-target); padding: 0 var(--space-3);
+    display: inline-flex; align-items: center;
+    border: 2.5px dashed var(--color-text-muted); border-radius: var(--radius-md);
+    background: transparent; color: var(--color-text-muted);
+    font: var(--weight-bold) var(--text-sm)/1 var(--font-body);
+  }
+  .act:hover { color: var(--color-text); border-color: var(--color-text); }
+  .act.danger { color: var(--color-danger); border-color: var(--color-danger); }
+  .act.danger:hover { color: #b02525; border-color: #b02525; }
+  .line2 .act { margin-left: auto; }
+
+  /* ---------- dashed add card (D-21, END of list) ---------- */
+  .addcard {
+    width: 100%; min-height: 56px; margin-top: var(--space-3);
+    display: flex; align-items: center; justify-content: center; gap: var(--space-2);
+    border: 2.5px dashed var(--color-text-muted); border-radius: var(--radius-lg);
+    background: transparent; color: var(--color-text-muted);
+    font: var(--weight-bold) var(--text-md)/1.2 var(--font-body);
+  }
+  .addcard .plus { color: var(--color-accent); font: var(--weight-display) var(--text-xl)/1 var(--font-display); }
+
+  /* ---------- PROPOSED: two-step delete confirm (app pattern) ---------- */
+  .overlay { position: absolute; inset: 0; z-index: 30; display: none; }
+  .overlay.open { display: block; }
+  .oshim { position: absolute; inset: 0; background: var(--scrim); }
+  .obox {
+    position: absolute; left: 50%; top: 50%;
+    width: 312px;
+    transform: translate(-50%, -50%) rotate(-0.5deg);
+    background: var(--color-surface);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-1);
+    padding: var(--space-5) var(--space-4) var(--space-4);
+  }
+  .obox .msg { font: var(--weight-regular) var(--text-md)/1.5 var(--font-body); margin-bottom: var(--space-4); }
+  .obox .msg strong { font: var(--weight-display) var(--text-md)/1.5 var(--font-display); }
+  .obtns { display: flex; gap: var(--space-3); }
+  .dangerbtn {
+    flex: 1; min-height: var(--tap-target);
+    background: var(--color-danger); color: #fff;
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1);
+    font: var(--weight-bold) var(--text-md)/1 var(--font-body);
+  }
+  .dangerbtn:active { transform: translate(1px, 2px); box-shadow: 1px 1px 0 rgba(43,49,56,.85); }
+  .ghostbtn {
+    flex: 1; min-height: var(--tap-target);
+    border: 2.5px dashed var(--color-text-muted); border-radius: var(--radius-md);
+    background: transparent; color: var(--color-text-muted);
+    font: var(--weight-bold) var(--text-md)/1 var(--font-body);
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="screen">
+
+    <div class="page-head">
+      <button class="back" aria-label="Back">←</button>
+      <div class="page-title">Templates</div>
+    </div>
+
+    <div class="tlist">
+      <!-- built-ins: catalog order (PLAN §6); Duplicate only -->
+      <div class="trow">
+        <div class="line1"><span class="tname">Classic</span><span class="tag">Preset</span></div>
+        <div class="line2">
+          <span class="minis"><span class="mini">1</span><span class="mini">5</span><span class="mini">10</span></span>
+          <span class="leader"><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.9 8.6 21.5 9.4 16.6 13.9 18 20.4 12 17.1 6 20.4 7.4 13.9 2.5 9.4 9.1 8.6 Z" fill="var(--star)" stroke="var(--color-text)" stroke-width="1.6" stroke-linejoin="round"/></svg>High</span>
+          <button class="act">Duplicate</button>
+        </div>
+      </div>
+      <div class="trow">
+        <div class="line1"><span class="tname">Cornhole</span><span class="tag">Preset</span></div>
+        <div class="line2">
+          <span class="minis"><span class="mini">1</span><span class="mini">3</span></span>
+          <span class="leader"><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.9 8.6 21.5 9.4 16.6 13.9 18 20.4 12 17.1 6 20.4 7.4 13.9 2.5 9.4 9.1 8.6 Z" fill="var(--star)" stroke="var(--color-text)" stroke-width="1.6" stroke-linejoin="round"/></svg>High</span>
+          <button class="act">Duplicate</button>
+        </div>
+      </div>
+      <div class="trow">
+        <div class="line1"><span class="tname">Basketball</span><span class="tag">Preset</span></div>
+        <div class="line2">
+          <span class="minis"><span class="mini">1</span><span class="mini">2</span><span class="mini">3</span></span>
+          <span class="leader"><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.9 8.6 21.5 9.4 16.6 13.9 18 20.4 12 17.1 6 20.4 7.4 13.9 2.5 9.4 9.1 8.6 Z" fill="var(--star)" stroke="var(--color-text)" stroke-width="1.6" stroke-linejoin="round"/></svg>High</span>
+          <button class="act">Duplicate</button>
+        </div>
+      </div>
+      <div class="trow">
+        <div class="line1"><span class="tname">Golf</span><span class="tag">Preset</span></div>
+        <div class="line2">
+          <span class="minis"><span class="mini">1</span><span class="mini">2</span><span class="mini">3</span></span>
+          <span class="leader"><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.9 8.6 21.5 9.4 16.6 13.9 18 20.4 12 17.1 6 20.4 7.4 13.9 2.5 9.4 9.1 8.6 Z" fill="var(--star)" stroke="var(--color-text)" stroke-width="1.6" stroke-linejoin="round"/></svg>Low</span>
+          <button class="act">Duplicate</button>
+        </div>
+      </div>
+      <div class="trow">
+        <div class="line1"><span class="tname">Penalty</span><span class="tag">Preset</span></div>
+        <div class="line2">
+          <span class="minis"><span class="mini neg">-1</span><span class="mini neg">-5</span><span class="mini neg">-10</span></span>
+          <span class="leader"><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.9 8.6 21.5 9.4 16.6 13.9 18 20.4 12 17.1 6 20.4 7.4 13.9 2.5 9.4 9.1 8.6 Z" fill="var(--star)" stroke="var(--color-text)" stroke-width="1.6" stroke-linejoin="round"/></svg>High</span>
+          <button class="act">Duplicate</button>
+        </div>
+      </div>
+
+      <!-- user templates: alphabetical; Edit / Duplicate / Delete -->
+      <div class="trow">
+        <div class="line1"><span class="tname">Dog walk points</span></div>
+        <div class="line2">
+          <span class="minis"><span class="mini">1</span><span class="mini">2</span><span class="mini">5</span></span>
+          <span class="leader"><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.9 8.6 21.5 9.4 16.6 13.9 18 20.4 12 17.1 6 20.4 7.4 13.9 2.5 9.4 9.1 8.6 Z" fill="var(--star)" stroke="var(--color-text)" stroke-width="1.6" stroke-linejoin="round"/></svg>High</span>
+        </div>
+        <div class="actions">
+          <button class="act">Edit</button>
+          <button class="act">Duplicate</button>
+          <button class="act danger" data-del="Dog walk points">Delete</button>
+        </div>
+      </div>
+      <div class="trow">
+        <div class="line1"><span class="tname">My picks</span></div>
+        <div class="line2">
+          <span class="minis"><span class="mini neg">-1</span><span class="mini">1</span><span class="mini">5</span></span>
+          <span class="leader"><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.9 8.6 21.5 9.4 16.6 13.9 18 20.4 12 17.1 6 20.4 7.4 13.9 2.5 9.4 9.1 8.6 Z" fill="var(--star)" stroke="var(--color-text)" stroke-width="1.6" stroke-linejoin="round"/></svg>High</span>
+        </div>
+        <div class="actions">
+          <button class="act">Edit</button>
+          <button class="act">Duplicate</button>
+          <button class="act danger" data-del="My picks">Delete</button>
+        </div>
+      </div>
+
+      <!-- dashed add card at the END of the list (D-21) -->
+      <button class="addcard"><span class="plus">+</span> New template</button>
+    </div>
+
+  </div>
+
+  <!-- ---------- two-step delete confirmation (app pattern) ---------- -->
+  <div class="overlay" id="overlay">
+    <div class="oshim" id="oshim"></div>
+    <div class="obox" role="alertdialog" aria-modal="true" aria-labelledby="delmsg">
+      <div class="msg" id="delmsg">Delete <strong id="delname">"Dog walk points"</strong>? Games already started keep their scoring.</div>
+      <div class="obtns">
+        <button class="dangerbtn" id="delconfirm">Delete</button>
+        <button class="ghostbtn" id="delcancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  var overlay = document.getElementById('overlay');
+  var delname = document.getElementById('delname');
+
+  function openConfirm(name) {
+    delname.textContent = '"' + name + '"';
+    overlay.classList.add('open');
+  }
+  function closeConfirm() { overlay.classList.remove('open'); }
+
+  Array.prototype.forEach.call(document.querySelectorAll('.act.danger'), function (btn) {
+    btn.addEventListener('click', function () { openConfirm(btn.dataset.del); });
+  });
+  document.getElementById('oshim').addEventListener('click', closeConfirm);
+  document.getElementById('delcancel').addEventListener('click', closeConfirm);
+  document.getElementById('delconfirm').addEventListener('click', closeConfirm);
+
+  // hook: #confirm pre-opens the delete-confirm step
+  if (location.hash === '#confirm') openConfirm('Dog walk points');
+</script>
+</body>
+</html>

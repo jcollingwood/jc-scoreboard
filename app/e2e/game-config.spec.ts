@@ -131,7 +131,9 @@ async function seedGameWithTotals(
   );
 }
 
-/** Create a Custom game with the given leader rule via #/new. */
+/** Create a Custom game with the given leader rule via #/new: select the
+ * Custom row in the template picker (game-templates §4), then set the leader
+ * rule in the Custom viewing section. */
 async function createCustomGame(
   page: Page,
   name: string,
@@ -141,7 +143,10 @@ async function createCustomGame(
   await page.goto("/");
   await page.getByTestId("new-game-button").click();
   await page.getByTestId("new-game-name-input").fill(name);
-  await page.getByTestId("game-type-custom").click();
+  await page.getByTestId("template-chooser-row").click();
+  await expect(page.getByTestId("template-sheet")).toBeVisible();
+  await page.getByTestId("template-row-custom").click();
+  await expect(page.getByTestId("template-sheet")).toHaveCount(0);
   await page.getByTestId(`leader-rule-${rule}`).click();
   for (const player of players) {
     await addPlayerViaSheet(page, player);
@@ -162,36 +167,41 @@ async function scoreChip(
 }
 
 test.describe("game-config: templates", () => {
-  test("Classic shows the read-only summary; Custom reveals the manual controls", async ({
+  test("The Classic preset shows a read-only summary; Custom reveals the manual controls", async ({
     page,
   }) => {
     await page.goto("/#/new");
 
-    // Classic (default): read-only summary seeded from app-default picks.
-    await expect(page.getByTestId("classic-summary")).toBeVisible();
+    // Classic preset (default): read-only summary of the template's OWN
+    // values (verbatim, D-25). Mini chips are unsigned summaries (prototype
+    // 03) — the tappable scoring chips stay signed.
+    await expect(page.getByTestId("template-view-preset")).toBeVisible();
     for (const [value, text] of [
-      ["1", "+1"],
-      ["5", "+5"],
-      ["10", "+10"],
+      ["1", "1"],
+      ["5", "5"],
+      ["10", "10"],
     ] as const) {
       const chip = page.getByTestId(`mini-chip-${value}`);
       await expect(chip).toBeVisible();
       await expect(chip).toHaveText(text);
     }
-    await expect(page.getByTestId("classic-summary")).toContainText(
+    await expect(page.getByTestId("template-view-preset")).toContainText(
       "Highest score",
     );
     await expect(
       page.getByRole("img", { name: "Leader star" }),
     ).toBeVisible();
-    // No manual controls under Classic.
+    // No manual controls under a preset selection.
     await expect(page.getByTestId("custom-scoring")).toHaveCount(0);
     await expect(page.getByTestId("pick-toggle-1")).toHaveCount(0);
     await expect(page.getByTestId("leader-rule-control")).toHaveCount(0);
 
-    // Custom reveals them.
-    await page.getByTestId("game-type-custom").click();
-    await expect(page.getByTestId("classic-summary")).toHaveCount(0);
+    // Custom (via the picker sheet) reveals them.
+    await page.getByTestId("template-chooser-row").click();
+    await expect(page.getByTestId("template-sheet")).toBeVisible();
+    await page.getByTestId("template-row-custom").click();
+    await expect(page.getByTestId("template-sheet")).toHaveCount(0);
+    await expect(page.getByTestId("template-view-preset")).toHaveCount(0);
     await expect(page.getByTestId("custom-scoring")).toBeVisible();
     await expect(page.getByTestId("pick-toggle-1")).toHaveAttribute(
       "aria-pressed",
@@ -206,22 +216,31 @@ test.describe("game-config: templates", () => {
     );
   });
 
-  test("switching back to Classic retains draft edits (picks + leader rule)", async ({
+  test("switching templates retains the Custom draft (picks + leader rule)", async ({
     page,
   }) => {
     await page.goto("/#/new");
-    await page.getByTestId("game-type-custom").click();
+    // Into Custom via the picker sheet.
+    await page.getByTestId("template-chooser-row").click();
+    await expect(page.getByTestId("template-sheet")).toBeVisible();
+    await page.getByTestId("template-row-custom").click();
+    await expect(page.getByTestId("template-sheet")).toHaveCount(0);
     await page.getByTestId("pick-toggle-10").click(); // draft: 10 off
     await page.getByTestId("leader-rule-low").click(); // draft: lowest wins
-    await page.getByTestId("game-type-classic").click();
 
-    // The summary reflects the retained draft, not a reset.
-    await expect(page.getByTestId("mini-chip-1")).toBeVisible();
-    await expect(page.getByTestId("mini-chip-5")).toBeVisible();
-    await expect(page.getByTestId("mini-chip-10")).toHaveCount(0);
+    // Switch to the Classic preset: its read-only view shows the template's
+    // OWN values verbatim (draft retention — selection never rewrites the
+    // draft, D-25).
+    await page.getByTestId("template-chooser-row").click();
+    await page.getByTestId("template-row-preset-0").click();
+    await expect(page.getByTestId("template-sheet")).toHaveCount(0);
+    await expect(page.getByTestId("template-view-preset")).toBeVisible();
+    // Classic's own 10 — the draft's dropped 10 never touched it.
+    await expect(page.getByTestId("mini-chip-10")).toBeVisible();
 
     // And the Custom drafts are still there on the way back.
-    await page.getByTestId("game-type-custom").click();
+    await page.getByTestId("template-chooser-row").click();
+    await page.getByTestId("template-row-custom").click();
     await expect(page.getByTestId("pick-toggle-10")).toHaveAttribute(
       "aria-pressed",
       "false",
@@ -240,9 +259,13 @@ test.describe("game-config: templates", () => {
   }) => {
     await page.goto("/#/new");
     await page.getByTestId("new-game-name-input").fill("Classic Wins");
-    await page.getByTestId("game-type-custom").click();
+    await page.getByTestId("template-chooser-row").click();
+    await expect(page.getByTestId("template-sheet")).toBeVisible();
+    await page.getByTestId("template-row-custom").click();
+    await expect(page.getByTestId("template-sheet")).toHaveCount(0);
     await page.getByTestId("leader-rule-low").click();
-    await page.getByTestId("game-type-classic").click();
+    await page.getByTestId("template-chooser-row").click();
+    await page.getByTestId("template-row-preset-0").click();
     await addPlayerViaSheet(page, "Alice");
     await page.getByTestId("start-game-button").click();
     await expect(page.getByTestId("scoring-view")).toBeVisible();
@@ -258,7 +281,10 @@ test.describe("game-config: quick-pick add-row on #/new", () => {
     page,
   }) => {
     await page.goto("/#/new");
-    await page.getByTestId("game-type-custom").click();
+    await page.getByTestId("template-chooser-row").click();
+    await expect(page.getByTestId("template-sheet")).toBeVisible();
+    await page.getByTestId("template-row-custom").click();
+    await expect(page.getByTestId("template-sheet")).toHaveCount(0);
 
     // Invalid → cue, nothing added.
     await page.getByTestId("pick-add-input").fill("abc");
@@ -291,7 +317,10 @@ test.describe("game-config: quick-pick add-row on #/new", () => {
     page,
   }) => {
     await page.goto("/#/new");
-    await page.getByTestId("game-type-custom").click();
+    await page.getByTestId("template-chooser-row").click();
+    await expect(page.getByTestId("template-sheet")).toBeVisible();
+    await page.getByTestId("template-row-custom").click();
+    await expect(page.getByTestId("template-sheet")).toHaveCount(0);
 
     const input = page.getByTestId("pick-add-input");
     const add = page.getByTestId("pick-add-button");
