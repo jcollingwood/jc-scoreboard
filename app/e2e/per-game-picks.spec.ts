@@ -9,6 +9,7 @@ import {
   closePlayerCard,
   createStartedGame,
   openPlayerCard,
+  setGameAllowNegative,
 } from "./helpers";
 
 /** Create a started game whose pick set is [1, 5, -5]: select the Custom row
@@ -19,6 +20,7 @@ async function createPenaltyGame(
   page: Page,
   name: string,
   players: string[],
+  opts: { allowNegative?: boolean } = {},
 ): Promise<void> {
   await page.goto("/");
   await page.getByTestId("new-game-button").click();
@@ -35,6 +37,14 @@ async function createPenaltyGame(
   }
   await page.getByTestId("start-game-button").click();
   await expect(page.getByTestId("scoring-view")).toBeVisible();
+  // Clamp-coverage specs need the option OFF (games are born ALLOW, D-26):
+  // flip the stored snapshot and reload, same as helpers.createStartedGame.
+  if (opts.allowNegative === false) {
+    const gameId = new URL(page.url()).hash.slice("#/game/".length);
+    await setGameAllowNegative(page, gameId, false);
+    await page.reload();
+    await expect(page.getByTestId("scoring-view")).toBeVisible();
+  }
 }
 
 /** Read the raw score_events for one game straight from IndexedDB, sorted by
@@ -177,7 +187,9 @@ test.describe("per-game quick picks + penalties", () => {
   test("-5 at total 3 is blocked with the clamp cue and appends no event", async ({
     page,
   }) => {
-    await createPenaltyGame(page, "Clamped", ["Alice"]);
+    await createPenaltyGame(page, "Clamped", ["Alice"], {
+      allowNegative: false,
+    });
     const gameId = new URL(page.url()).hash.slice("#/game/".length);
 
     await openPlayerCard(page, "Alice");

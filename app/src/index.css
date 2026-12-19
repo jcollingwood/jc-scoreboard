@@ -952,6 +952,13 @@ input::placeholder {
   margin-top: var(--space-2);
 }
 
+/* Stacked block buttons (Home menu card, D-26): the second button clears
+ * the first one's sticker shadow — D-14 requires ≥12px below shadowed
+ * elements, so it overrides the small in-card gap above. */
+.card > button.block + button.block {
+  margin-top: var(--space-3);
+}
+
 /* ---------- PickSelector (shared pick-toggle grid, PLAN §4) ---------- */
 
 .pick-label {
@@ -1816,29 +1823,6 @@ input::placeholder {
 /* ---------- Template management (game-templates TASKS 5 / prototypes
    03 + 05 / DESIGN.md v1.7) — Home entry row, management rows, quiet row
    actions, and the two-step delete-confirm overlay. ---------- */
-
-/* Home "Game templates" entry (05, option A): the button IS the card —
-   label left, muted caret right ("opens something"); whole row taps. */
-.tentry {
-  width: 100%;
-  min-height: 56px;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  text-align: left;
-  /* Buttons don't inherit color — pin the label to the app ink. */
-  color: var(--color-text);
-}
-
-.tentry .row-name {
-  font: var(--weight-display) var(--text-md)/1.2 var(--font-display);
-}
-
-.tentry .caret {
-  margin-left: auto;
-  color: var(--color-text-muted);
-  font: var(--weight-bold) var(--text-lg)/1 var(--font-display);
-}
 
 /* Management rows (03): two-line sticker rows — name (+ "Preset" tag) /
    mini chips + leader caption + quiet actions. */

@@ -3,7 +3,7 @@
 // and docs/features/game-templates/PLAN.md §4 (template picker).
 import { expect, test, type Page } from "@playwright/test";
 
-import { addPlayerViaSheet } from "./helpers";
+import { addPlayerViaSheet, createStartedGame } from "./helpers";
 
 /** Read the raw games + players rows straight from IndexedDB so the spec can
  * prove atomic creation (one started row with quick_picks + full roster). */
@@ -134,6 +134,9 @@ test.describe("new game", () => {
     expect(row.quick_picks).toEqual([1, 5, 10]);
     expect(row.leader_rule).toBe("high");
     expect(row.template_id).toBeUndefined();
+    // Negative-scores (D-26): the Classic preset carries no field, so the
+    // resolved ALLOW default is snapshotted as an explicit true.
+    expect(row.allow_negative).toBe(true);
     // Sorted: the players table is keyed by random UUID, so raw getAll()
     // order is non-deterministic.
     expect(
@@ -142,6 +145,52 @@ test.describe("new game", () => {
         .map((p) => p.name)
         .sort(),
     ).toEqual(["Alice", "Bob"]);
+  });
+
+  test("Custom draft: the negative-scores toggle snapshots onto the game row; save-as and the read-only view carry it (D-26)", async ({
+    page,
+  }) => {
+    await page.goto("/#/new");
+    // Default selection = Classic preset: the read-only view shows the
+    // resolved ALLOW default (presets carry no stored field).
+    await expect(page.getByTestId("template-view-negatives")).toHaveText(
+      "Negatives allowed",
+    );
+
+    await page.getByTestId("new-game-name-input").fill("Clamped Draft");
+    await page.getByTestId("template-chooser-row").click();
+    await expect(page.getByTestId("template-sheet")).toBeVisible();
+    await page.getByTestId("template-row-custom").click();
+    await expect(page.getByTestId("template-sheet")).toHaveCount(0);
+    await addPlayerViaSheet(page, "Alice");
+
+    // The draft defaults to ALLOW…
+    await expect(
+      page.getByTestId("allow-negative-allowed"),
+    ).toHaveAttribute("aria-pressed", "true");
+    // …and flipping to Clamped at 0 moves the pressed state.
+    await page.getByTestId("allow-negative-clamped").click();
+    await expect(
+      page.getByTestId("allow-negative-clamped"),
+    ).toHaveAttribute("aria-pressed", "true");
+
+    // Save-as carries the draft value into the user template: the
+    // read-only viewing section now shows the carried setting.
+    await page.getByTestId("save-template-button").click();
+    await expect(page.getByTestId("save-template-sheet")).toBeVisible();
+    await page.getByTestId("save-template-name-input").fill("Clamped Saved");
+    await page.getByTestId("save-template-confirm").click();
+    await expect(page.getByTestId("save-template-sheet")).toHaveCount(0);
+    await expect(page.getByTestId("template-view-negatives")).toHaveText(
+      "Clamped at 0",
+    );
+
+    // Starting from the selection snapshots the resolved value on the row.
+    await page.getByTestId("start-game-button").click();
+    await expect(page.getByTestId("scoring-view")).toBeVisible();
+    const gameId = new URL(page.url()).hash.slice("#/game/".length);
+    const { games } = await readRawGamesAndPlayers(page);
+    expect(games.find((g) => g.id === gameId)!.allow_negative).toBe(false);
   });
 
   test("a legacy unstarted row opens /game/:id straight from Home", async ({
@@ -158,5 +207,22 @@ test.describe("new game", () => {
 
     await item.click();
     await expect(page.getByTestId("scoring-view")).toBeVisible();
+  });
+
+  test("the roster displays in add order, not alphabetical (D-26)", async ({
+    page,
+  }) => {
+    // Added deliberately out of alphabetical order: Zoe, Alice, Bob.
+    await createStartedGame(page, "Order Game", ["Zoe", "Alice", "Bob"]);
+    await expect(page.getByTestId("scoring-view")).toBeVisible();
+    // DOM order of the player cards = roster add order (position stamp).
+    const order = await page.$$eval('[data-testid^="player-row-"]', (els) =>
+      els.map((el) => el.getAttribute("data-testid")),
+    );
+    expect(order).toEqual([
+      "player-row-Zoe",
+      "player-row-Alice",
+      "player-row-Bob",
+    ]);
   });
 });

@@ -9,6 +9,7 @@ import {
   effectiveQuickPicks,
 } from "../domain/quickPick";
 import {
+  effectiveAllowNegative,
   effectiveCrayonColor,
   effectiveLeaderRule,
 } from "../domain/gameConfig";
@@ -90,6 +91,10 @@ export default function GameScreen({ gameId }: Props) {
   const [loaded, setLoaded] = useState(false);
   const [rows, setRows] = useState<RowState[]>([]);
   const [game, setGame] = useState<Game | undefined>();
+  // Negative-scores gate (D-26): resolved from the game row (missing/invalid
+  // → ALLOW). When allowed, BOTH clamp paths below are skipped; when off,
+  // today's clamp-at-0 behavior and cues are preserved verbatim.
+  const allowNegative = effectiveAllowNegative(game);
   // Quick-pick increments: resolved ONCE on mount (not in refresh(), which
   // re-runs after every mutation) as effectiveQuickPicks(game, classic) —
   // the game's own set when valid, else the built-in Classic default
@@ -391,13 +396,14 @@ export default function GameScreen({ gameId }: Props) {
   }
 
   /** Apply a signed delta (positive chip or negative penalty). Clamp
-   * invariant: block with the clamp cue when total + delta < 0 — no event is
-   * appended. The −1 button and every chip route through here, so penalties
-   * can never push a total below 0 either. */
+   * invariant (only when the game does NOT allow negatives, D-26): block
+   * with the clamp cue when total + delta < 0 — no event is appended. The
+   * −1 button and every chip route through here, so penalties can never
+   * push a total below 0 when the option is off. */
   async function applyDelta(player: Player, delta: number) {
     await guard(async () => {
       const current = rows.find((r) => r.player.id === player.id)?.total ?? 0;
-      if (current + delta < 0) {
+      if (!allowNegative && current + delta < 0) {
         setClampCue(
           `${player.name} only has ${current} — scores can't go below 0.`,
         );
@@ -417,7 +423,9 @@ export default function GameScreen({ gameId }: Props) {
       setEditingPlayerId(null);
       const desired = Number(raw);
       if (raw === "" || !Number.isInteger(desired)) return;
-      if (desired < 0) {
+      // Free-form clamp path (D-26): same gate as applyDelta — negative
+      // edits are only rejected when the game disallows negatives.
+      if (!allowNegative && desired < 0) {
         setClampCue(`${player.name}'s score can't be negative.`);
         return;
       }
@@ -785,7 +793,9 @@ export default function GameScreen({ gameId }: Props) {
                   ref={editInput}
                   data-testid={`edit-input-${sheetPlayer.name}`}
                   type="number"
-                  min={0}
+                  // min=0 only mirrors the clamp when negatives are off
+                  // (D-26); with the option allowed the input goes negative.
+                  min={allowNegative ? undefined : 0}
                   step={1}
                   inputMode="numeric"
                   placeholder={`Set ${sheetPlayer.name}'s score`}

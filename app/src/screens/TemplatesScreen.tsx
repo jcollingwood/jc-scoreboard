@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import { effectiveAllowNegative } from "../domain/gameConfig";
 import { QUICK_PICK_INCREMENT_DEFAULTS } from "../domain/quickPick";
 import {
   BUILT_IN_TEMPLATES,
@@ -20,6 +21,10 @@ interface EditorDraft {
   name: string;
   quick_picks: number[];
   leader_rule: LeaderRule;
+  /** Negative-scores option (D-26): ALWAYS an explicit boolean in the
+   * draft — seeded resolved (effectiveAllowNegative on the source row,
+   * ALLOW default for fresh creates) so Save persists a definite value. */
+  allow_negative: boolean;
 }
 
 /** Hint line under the leader rule control (same copy as New Game). */
@@ -108,6 +113,9 @@ export default function TemplatesScreen() {
       name: editor.name.trim(),
       quick_picks: editor.quick_picks,
       leader_rule: editor.leader_rule,
+      // Explicit boolean (D-26): the draft always carries a resolved value,
+      // so the saved row never relies on the repository's default.
+      allow_negative: editor.allow_negative,
     };
     if (!isValidTemplateInput(input)) {
       setEditorError(
@@ -234,6 +242,8 @@ export default function TemplatesScreen() {
                     name: `${preset.name} copy`,
                     quick_picks: [...preset.quick_picks],
                     leader_rule: preset.leader_rule,
+                    // Presets carry no field → resolve the ALLOW default.
+                    allow_negative: effectiveAllowNegative(preset),
                   },
                   event.currentTarget,
                 )
@@ -298,6 +308,8 @@ export default function TemplatesScreen() {
                     name: template.name,
                     quick_picks: [...template.quick_picks],
                     leader_rule: template.leader_rule,
+                    // Legacy rows lack the field → resolve ALLOW (D-26).
+                    allow_negative: effectiveAllowNegative(template),
                   },
                   event.currentTarget,
                 )
@@ -315,6 +327,8 @@ export default function TemplatesScreen() {
                     name: `${template.name} copy`,
                     quick_picks: [...template.quick_picks],
                     leader_rule: template.leader_rule,
+                    // Duplicate carries the stored value (D-26).
+                    allow_negative: effectiveAllowNegative(template),
                   },
                   event.currentTarget,
                 )
@@ -354,6 +368,8 @@ export default function TemplatesScreen() {
                 name: "",
                 quick_picks: [...QUICK_PICK_INCREMENT_DEFAULTS],
                 leader_rule: "high",
+                // Fresh templates default to ALLOW (D-26).
+                allow_negative: true,
               },
               event.currentTarget,
             )
@@ -459,6 +475,43 @@ export default function TemplatesScreen() {
               ))}
             </div>
             <p className="hint">{LEADER_HINTS[editor.leader_rule]}</p>
+            {/* Negative-scores option (D-26): segmented control, same
+                convention as the leader rule. Draft carries an explicit
+                boolean; Save persists it verbatim. */}
+            <span className="sublabel">Negative scores</span>
+            <div
+              className="seg"
+              role="group"
+              aria-label="Allow negative scores"
+              data-testid="template-editor-negatives"
+            >
+              <button
+                type="button"
+                data-testid="template-editor-negatives-allowed"
+                className={`seg-btn${editor.allow_negative ? " sel" : ""}`}
+                aria-pressed={editor.allow_negative}
+                onClick={() =>
+                  setEditor((prev) =>
+                    prev ? { ...prev, allow_negative: true } : prev,
+                  )
+                }
+              >
+                Allowed
+              </button>
+              <button
+                type="button"
+                data-testid="template-editor-negatives-clamped"
+                className={`seg-btn${editor.allow_negative ? "" : " sel"}`}
+                aria-pressed={!editor.allow_negative}
+                onClick={() =>
+                  setEditor((prev) =>
+                    prev ? { ...prev, allow_negative: false } : prev,
+                  )
+                }
+              >
+                Clamped at 0
+              </button>
+            </div>
             {editorError && (
               <p data-testid="template-editor-error" role="alert" className="clamp-cue">
                 {editorError}

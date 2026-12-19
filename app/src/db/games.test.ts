@@ -10,10 +10,35 @@ import {
   ScoreEventsRepository,
 } from "./scoreEvents";
 import { GamesRepository } from "./games";
+import type { Game, LeaderRule, RosterEntry } from "../domain/types";
 
 let dbCounter = 0;
 function freshDb(): ScoreEventsDb {
   return new ScoreEventsDb(`test-games-${dbCounter++}`);
+}
+
+/** Wraps the repo call so each test spells out only what it is ABOUT:
+ * leader rule defaults to "high", allow_negative to the ALLOW default
+ * (D-26), templateId stays omitted. Pass `opts` to override. */
+function createGame(
+  repo: GamesRepository,
+  name: string,
+  quickPicks: number[],
+  players: readonly RosterEntry[] = [],
+  opts: {
+    leaderRule?: LeaderRule;
+    allowNegative?: boolean;
+    templateId?: string;
+  } = {},
+): Promise<Game> {
+  return repo.createStartedGame(
+    name,
+    quickPicks,
+    players,
+    opts.leaderRule ?? "high",
+    opts.allowNegative ?? true,
+    opts.templateId,
+  );
 }
 
 describe("GamesRepository", () => {
@@ -22,11 +47,11 @@ describe("GamesRepository", () => {
     const repo = new GamesRepository(db);
     // Single transaction call verified by code review (same convention as
     // v1-refinements task 1); here we assert the observable result.
-    const game = await repo.createStartedGame(
+    const game = await createGame(
+      repo,
       "Darts",
       [1, 5, -5],
       [{ name: "Alice" }, { name: "Bob" }],
-      "high",
     );
 
     // Row is born started:true with quick_picks stored (incl. negatives).
@@ -41,7 +66,7 @@ describe("GamesRepository", () => {
     expect(players.map((p) => p.name)).toEqual(["Alice", "Bob"]);
 
     // Sibling-game isolation: a second game's roster is untouched.
-    const other = await repo.createStartedGame("Cards", [2, -3], [{ name: "Cara" }], "high");
+    const other = await createGame(repo, "Cards", [2, -3], [{ name: "Cara" }]);
     expect((await repo.playersForGame(other.id)).map((p) => p.name)).toEqual(["Cara"]);
     expect(await db.players.count()).toBe(3);
   });
@@ -49,17 +74,15 @@ describe("GamesRepository", () => {
   it("createStartedGame records optional template_id provenance (game-templates)", async () => {
     const db = freshDb();
     const repo = new GamesRepository(db);
-    const templated = await repo.createStartedGame(
-      "League", [1, 5], [{ name: "Alice" }], "high", "tpl-1",
+    const templated = await createGame(
+      repo, "League", [1, 5], [{ name: "Alice" }],
+      { templateId: "tpl-1" },
     );
     expect(templated.template_id).toBe("tpl-1");
     // Provenance survives the round trip…
     expect((await repo.getGame(templated.id))?.template_id).toBe("tpl-1");
-    // …and the field stays ABSENT (not undefined-valued) when omitted —
-    // the 4-arg legacy-call shape.
-    const plain = await repo.createStartedGame(
-      "Casual", [1, 5], [{ name: "Bob" }], "high",
-    );
+    // …and the field stays ABSENT (not undefined-valued) when omitted.
+    const plain = await createGame(repo, "Casual", [1, 5], [{ name: "Bob" }]);
     const storedPlain = await repo.getGame(plain.id);
     expect(storedPlain !== undefined && "template_id" in storedPlain).toBe(
       false,
@@ -68,7 +91,8 @@ describe("GamesRepository", () => {
 
   it("createStartedGame persists the leader rule and per-player colors (game-config)", async () => {
     const repo = new GamesRepository(freshDb());
-    const game = await repo.createStartedGame(
+    const game = await createGame(
+      repo,
       "Color Night",
       [1, 5, 10],
       [
@@ -76,7 +100,7 @@ describe("GamesRepository", () => {
         { name: "Bob", color: "purple" },
         { name: "Cara" }, // no color chosen → field stays absent (legacy-style)
       ],
-      "low",
+      { leaderRule: "low" },
     );
 
     // Leader rule is stored on the row (Classic callers pass "high").
@@ -92,13 +116,73 @@ describe("GamesRepository", () => {
     expect(byName["Cara"]).not.toHaveProperty("color");
   });
 
+  it("createStartedGame persists the resolved allow_negative (D-26)", async () => {
+    const repo = new GamesRepository(freshDb());
+    const allowed = await createGame(repo, "Allowed", [1], [], {
+      allowNegative: true,
+    });
+    const clamped = await createGame(repo, "Clamped", [1], [], {
+      allowNegative: false,
+    });
+    // Written once at creation, like quick_picks/leader_rule.
+    expect(allowed.allow_negative).toBe(true);
+    expect(clamped.allow_negative).toBe(false);
+    expect((await repo.getGame(allowed.id))?.allow_negative).toBe(true);
+    expect((await repo.getGame(clamped.id))?.allow_negative).toBe(false);
+  });
+
+  it("createStartedGame stamps position = roster index; playersForGame returns add order (D-26)", async () => {
+    const repo = new GamesRepository(freshDb());
+    const game = await createGame(repo, "Order", [1], [
+      { name: "Cara" },
+      { name: "Alice" },
+      { name: "Bob" },
+    ]);
+    // Add order, NOT alphabetical.
+    expect((await repo.playersForGame(game.id)).map((p) => p.name)).toEqual([
+      "Cara", "Alice", "Bob",
+    ]);
+    // Each player carries its roster-array index.
+    expect(
+      (await repo.playersForGame(game.id)).map((p) => p.position),
+    ).toEqual([0, 1, 2]);
+  });
+
+  it("playersForGame: legacy players (no position) sort after positioned ones by name; all-legacy stays alphabetical", async () => {
+    const repo = new GamesRepository(freshDb());
+    const game = await createGame(repo, "Mixed", [1], [
+      { name: "Bob" },
+      { name: "Alice" },
+    ]);
+    // addPlayer never stamps position (the legacy mutation path).
+    await repo.addPlayer(game.id, "Zoe");
+    await repo.addPlayer(game.id, "Cara");
+    expect((await repo.playersForGame(game.id)).map((p) => p.name)).toEqual([
+      "Bob", "Alice", "Cara", "Zoe",
+    ]);
+
+    // All-legacy roster: pure alphabetical (pre-D-26 behavior).
+    const db = freshDb();
+    await db.games.add({
+      id: "legacy-order",
+      name: "Old game",
+      started: true,
+      created_at: Date.now(),
+    });
+    await repo.addPlayer("legacy-order", "Zoe");
+    await repo.addPlayer("legacy-order", "Alice");
+    expect((await repo.playersForGame("legacy-order")).map((p) => p.name)).toEqual([
+      "Alice", "Zoe",
+    ]);
+  });
+
   it("creates started games and lists them newest-first", async () => {
     const repo = new GamesRepository(freshDb());
-    const a = await repo.createStartedGame("Old game", [1, 5], [], "high");
+    const a = await createGame(repo, "Old game", [1, 5]);
     // created_at is millisecond-resolution: without a gap the two rows tie
     // and Dexie's orderBy falls back to primary-key order (flaky).
     await new Promise((r) => setTimeout(r, 5));
-    const b = await repo.createStartedGame("New game", [2, -3], [], "high");
+    const b = await createGame(repo, "New game", [2, -3]);
 
     const games = await repo.listGames();
     expect(games.map((g) => g.id)).toEqual([b.id, a.id]);
@@ -107,7 +191,7 @@ describe("GamesRepository", () => {
 
   it("adds, lists, renames, and removes players (legacy-row mutation path)", async () => {
     const repo = new GamesRepository(freshDb());
-    const game = await repo.createStartedGame("Cards", [1, 5], [], "high");
+    const game = await createGame(repo, "Cards", [1, 5]);
 
     const alice = await repo.addPlayer(game.id, "Alice");
     await repo.addPlayer(game.id, "Bob");
@@ -146,8 +230,8 @@ describe("GamesRepository", () => {
     await expect(repo.lastStartedGame()).resolves.toBeUndefined();
 
     // New games are born started via createStartedGame.
-    const older = await repo.createStartedGame("Older", [1], [], "high");
-    const newer = await repo.createStartedGame("Newer", [1], [], "high");
+    const older = await createGame(repo, "Older", [1]);
+    const newer = await createGame(repo, "Newer", [1]);
     // createStartedGame stamps Date.now(); force distinct created_at so the
     // fallback ordering is deterministic (same-ms creation would tie).
     await db.games.update(older.id, { created_at: 1_000 });
@@ -173,7 +257,7 @@ describe("GamesRepository", () => {
     const db1 = new ScoreEventsDb(dbName);
     const gamesRepo1 = new GamesRepository(db1);
     const eventsRepo1 = new ScoreEventsRepository(db1);
-    const game = await gamesRepo1.createStartedGame("Reload", [1], [{ name: "Alice" }], "high");
+    const game = await createGame(gamesRepo1, "Reload", [1], [{ name: "Alice" }]);
 
     await eventsRepo1.append({ game_id: game.id, player_id: "p1", delta: 5, kind: "add" });
     await eventsRepo1.append({ game_id: game.id, player_id: "p2", delta: 3, kind: "add" });
@@ -197,8 +281,7 @@ describe("GamesRepository", () => {
     const db = freshDb();
     const gamesRepo = new GamesRepository(db);
     const eventsRepo = new ScoreEventsRepository(db);
-    const game = await gamesRepo.createStartedGame("Mixed", [1, 5], [{ name: "Alice" }], "high");
-
+    const game = await createGame(gamesRepo, "Mixed", [1, 5], [{ name: "Alice" }]);
 
     const event = await eventsRepo.append({
       game_id: game.id,
@@ -217,8 +300,7 @@ describe("GamesRepository", () => {
   it("finishGame sets finished and finished_at; no-op-safe on missing rows", async () => {
     const repo = new GamesRepository(freshDb());
     // New games are born started; finish works directly on the row.
-    const game = await repo.createStartedGame("Done game", [1], [], "high");
-
+    const game = await createGame(repo, "Done game", [1]);
 
     await repo.finishGame(game.id);
     const fetched = await repo.getGame(game.id);
@@ -236,19 +318,17 @@ describe("GamesRepository", () => {
     const db = freshDb();
     const gamesRepo = new GamesRepository(db);
     const eventsRepo = new ScoreEventsRepository(db);
-    const game = await gamesRepo.createStartedGame(
-      "Doomed",
-      [1],
-      [{ name: "Alice" }, { name: "Bob" }],
-      "high",
-    );
+    const game = await createGame(gamesRepo, "Doomed", [1], [
+      { name: "Alice" },
+      { name: "Bob" },
+    ]);
     const alice = (await gamesRepo.playersForGame(game.id)).find((p) => p.name === "Alice")!;
     const bob = (await gamesRepo.playersForGame(game.id)).find((p) => p.name === "Bob")!;
     await eventsRepo.append({ game_id: game.id, player_id: alice.id, delta: 5, kind: "add" });
     await eventsRepo.append({ game_id: game.id, player_id: bob.id, delta: 2, kind: "add" });
 
     // A second game's data must survive the cascade.
-    const other = await gamesRepo.createStartedGame("Survivor", [1], [{ name: "Carol" }], "high");
+    const other = await createGame(gamesRepo, "Survivor", [1], [{ name: "Carol" }]);
     const carol = (await gamesRepo.playersForGame(other.id))[0];
     await eventsRepo.append({ game_id: other.id, player_id: carol.id, delta: 1, kind: "add" });
 
@@ -291,8 +371,8 @@ describe("GamesRepository", () => {
     const db = freshDb();
     const repo = new GamesRepository(db);
     // New games are born started via createStartedGame.
-    const older = await repo.createStartedGame("Older active", [1], [], "high");
-    const newer = await repo.createStartedGame("Newer, will finish", [1], [], "high");
+    const older = await createGame(repo, "Older active", [1]);
+    const newer = await createGame(repo, "Newer, will finish", [1]);
     await db.games.update(older.id, { created_at: 1_000 });
     await db.games.update(newer.id, { created_at: 2_000 });
 
@@ -312,7 +392,7 @@ describe("GamesRepository", () => {
 
   it("current_round: new games are born without the field; getCurrentRound resolves 1", async () => {
     const repo = new GamesRepository(freshDb());
-    const game = await repo.createStartedGame("Darts", [1, 5], [], "high");
+    const game = await createGame(repo, "Darts", [1, 5]);
     // Rounds are always on but not necessarily stored: a fresh row simply
     // lacks current_round and the reader resolves the default.
     expect(game).not.toHaveProperty("current_round");
@@ -321,7 +401,7 @@ describe("GamesRepository", () => {
 
   it("current_round: setCurrentRound writes the label and getCurrentRound reads it back", async () => {
     const repo = new GamesRepository(freshDb());
-    const game = await repo.createStartedGame("Darts", [1, 5], [], "high");
+    const game = await createGame(repo, "Darts", [1, 5]);
 
     await repo.setCurrentRound(game.id, 3);
     await expect(repo.getCurrentRound(game.id)).resolves.toBe(3);
@@ -330,7 +410,7 @@ describe("GamesRepository", () => {
 
   it("current_round: backward jumps are plain sets (back-recording is a UI concept)", async () => {
     const repo = new GamesRepository(freshDb());
-    const game = await repo.createStartedGame("Darts", [1, 5], [], "high");
+    const game = await createGame(repo, "Darts", [1, 5]);
 
     await repo.setCurrentRound(game.id, 4);
     await repo.setCurrentRound(game.id, 2); // jump backward

@@ -15,6 +15,11 @@ export interface TemplateInput {
   name: string;
   quick_picks: number[];
   leader_rule: LeaderRule;
+  /** Whether games started from this template allow negative totals
+   * (minor-refinements D-26). Optional: the repository persists an
+   * explicit boolean (omitted → true, the ALLOW default), so half-typed
+   * callers stay valid. */
+  allow_negative?: boolean;
 }
 
 /** Ordered built-in catalog (PLAN §6). Classic is pinned first because it is
@@ -44,6 +49,13 @@ function isLeaderRule(value: unknown): value is LeaderRule {
   return value === "high" || value === "low" || value === "off";
 }
 
+/** allow_negative is unknown-tolerant like the rest of the shape: absent
+ * is valid (the repository defaults it to the ALLOW default), a stored
+ * boolean passes, anything else is rejected. */
+function isAllowNegative(value: unknown): boolean {
+  return value === undefined || typeof value === "boolean";
+}
+
 /** Template names are non-empty after trim; NOT unique (ids are). */
 export function isValidTemplateName(name: unknown): boolean {
   return typeof name === "string" && name.trim().length > 0;
@@ -51,14 +63,16 @@ export function isValidTemplateName(name: unknown): boolean {
 
 /** Full save-validation (PLAN §5: fail-fast, never a silent bad row):
  * non-empty name + valid pick list (non-empty, non-zero ints, negatives
- * allowed) + valid leader rule. Unknown-tolerant shape, mirroring
- * effectiveQuickPicks/effectiveLeaderRule — callers may hand in half-typed
- * data (e.g. a parsed draft) without a cast. */
+ * allowed) + valid leader rule + optional allow_negative boolean (D-26;
+ * absent is valid — the repository stores the ALLOW default). Unknown-
+ * tolerant shape, mirroring effectiveQuickPicks/effectiveLeaderRule —
+ * callers may hand in half-typed data (e.g. a parsed draft) without a cast. */
 export function isValidTemplateInput(input: TemplateInput): boolean {
   return (
     isValidTemplateName(input.name) &&
     isValidPickList(input.quick_picks) &&
-    isLeaderRule(input.leader_rule)
+    isLeaderRule(input.leader_rule) &&
+    isAllowNegative(input.allow_negative)
   );
 }
 
@@ -75,6 +89,9 @@ export type PickerRow =
       name: string;
       quick_picks: number[];
       leader_rule: LeaderRule;
+      /** Stored template value (D-26); presets never carry it — they
+       * resolve to the ALLOW default via effectiveAllowNegative. */
+      allow_negative?: boolean;
     }
   | {
       kind: "user";
@@ -83,6 +100,9 @@ export type PickerRow =
       name: string;
       quick_picks: number[];
       leader_rule: LeaderRule;
+      /** Carried from the stored row (D-26); ABSENT on legacy rows —
+       * resolves to the ALLOW default via effectiveAllowNegative. */
+      allow_negative?: boolean;
     }
   | { kind: "custom"; key: string; name: string };
 
@@ -100,6 +120,11 @@ export function buildPickerRows(
       name: template.name,
       quick_picks: [...template.quick_picks],
       leader_rule: template.leader_rule,
+      // Presets never carry the field (D-26): conditional spread keeps it
+      // absent so effectiveAllowNegative resolves the ALLOW default.
+      ...(template.allow_negative !== undefined
+        ? { allow_negative: template.allow_negative }
+        : {}),
     }),
   );
   const userRows: PickerRow[] = [...userTemplates]
@@ -114,6 +139,10 @@ export function buildPickerRows(
         name: template.name,
         quick_picks: [...template.quick_picks],
         leader_rule: template.leader_rule,
+        // D-26: carry the stored value; legacy rows keep it absent.
+        ...(template.allow_negative !== undefined
+          ? { allow_negative: template.allow_negative }
+          : {}),
       }),
     );
   const customRow: PickerRow = {

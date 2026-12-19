@@ -96,6 +96,14 @@ export interface Game {
    * GamesRepository.getCurrentRound. Jumps are backward/forward freely;
    * back-recording (active < latest) is a UI concern, not a data one. */
   current_round?: number;
+  /** Whether this game allows negative totals (minor-refinements D-26),
+   * written once at creation: resolved from the Custom draft toggle or the
+   * selected template (default ALLOW). Gates GameScreen's clamp-at-0 on
+   * BOTH the chip/penalty path and the free-form edit path. Non-indexed —
+   * no Dexie version bump (D-16 precedent); legacy rows lack it and resolve
+   * to true via effectiveAllowNegative (reverse D-16's negative-totals
+   * rejection — the Penalty preset becomes usable). */
+  allow_negative?: boolean;
 }
 
 export interface Player {
@@ -106,6 +114,13 @@ export interface Player {
    * — no Dexie version bump (D-16 precedent); legacy players lack it and
    * fall back to index-cycling via effectiveCrayonColor. */
   color?: CrayonColor;
+  /** Roster position — the player's index in the roster array at creation
+   * (the add order on the create-game screen), assigned by
+   * createStartedGame. playersForGame sorts by it so game/history views
+   * show the roster in add order. Non-indexed — no Dexie version bump
+   * (D-16 precedent); legacy players (and the addPlayer mutation path)
+   * lack it and sort after positioned ones, alphabetical by name. */
+  position?: number;
 }
 
 /** A reusable game-format template (game-templates feature, PLAN §1): the
@@ -130,6 +145,11 @@ export interface GameTemplate {
   /** Set on every edit; initialized to created_at. Indexed for future
    * "recently edited" ordering / sync-delta scans (unused in v1). */
   updated_at: number;
+  /** Whether games started from this template allow negative totals
+   * (minor-refinements D-26; default ALLOW). Optional: legacy rows lack it
+   * and resolve to true via effectiveAllowNegative — the same unknown-
+   * tolerant shape as the games-row field. */
+  allow_negative?: boolean;
 }
 
 /** Key-value app setting (Dexie `settings` table, v3). The table survives
