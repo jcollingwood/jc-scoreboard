@@ -16,6 +16,7 @@ async function seedUserTemplates(
     name: string;
     quick_picks: number[];
     leader_rule: string;
+    allow_negative?: boolean;
   }>,
 ): Promise<void> {
   await page.evaluate(
@@ -24,6 +25,7 @@ async function seedUserTemplates(
         name: string;
         quick_picks: number[];
         leader_rule: string;
+        allow_negative?: boolean;
       }>,
     ) => {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -40,6 +42,10 @@ async function seedUserTemplates(
             name: def.name,
             quick_picks: def.quick_picks,
             leader_rule: def.leader_rule,
+            // D-26: conditional spread — absent stays absent (legacy-style).
+            ...(def.allow_negative !== undefined
+              ? { allow_negative: def.allow_negative }
+              : {}),
             created_at: now + i,
             updated_at: now + i,
           });
@@ -51,6 +57,31 @@ async function seedUserTemplates(
     },
     templates,
   );
+}
+
+/** Read one raw templates row by name (raw-IDB read for D-26 persistence
+ * assertions). Undefined when no row carries the name. */
+async function readTemplateRow(
+  page: Page,
+  name: string,
+): Promise<Record<string, unknown> | undefined> {
+  return page.evaluate(async (templateName: string) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open("jc-scoreboard");
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    const rows = await new Promise<Record<string, unknown>[]>((resolve, reject) => {
+      const req = db
+        .transaction("templates", "readonly")
+        .objectStore("templates")
+        .getAll();
+      req.onsuccess = () => resolve(req.result as Record<string, unknown>[]);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    return rows.find((r) => r.name === templateName);
+  }, name);
 }
 
 /** Read one raw games row straight from IndexedDB (provenance assertions). */
@@ -250,6 +281,50 @@ test.describe("template management (#/templates)", () => {
       .filter({ hasText: "Darts Night v2" });
     await expect(afterReload).toHaveCount(1);
     await expect(afterReload.locator(".leader")).toContainText("Low");
+  });
+
+  test("negative-scores toggle: duplicate carries it and save persists an explicit boolean (D-26)", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await seedUserTemplates(page, [
+      {
+        name: "Clamped Picks",
+        quick_picks: [1, 5],
+        leader_rule: "high",
+        allow_negative: false,
+      },
+    ]);
+    await page.reload();
+    await page.getByTestId("templates-entry").click();
+    const row = page.locator(".mgmt-row").filter({ hasText: "Clamped Picks" });
+
+    // Duplicate: the stored OFF value prefills the editor draft…
+    await row.getByRole("button", { name: "Duplicate" }).click();
+    await expect(page.getByTestId("template-editor-sheet")).toBeVisible();
+    await expect(
+      page.getByTestId("template-editor-negatives-clamped"),
+    ).toHaveAttribute("aria-pressed", "true");
+    await page.getByTestId("template-editor-name-input").fill("Clamped Copy");
+    await page.getByTestId("template-editor-save").click();
+    await expect(page.getByTestId("template-editor-sheet")).toHaveCount(0);
+    // …and the saved copy carries it: explicit false on the stored row.
+    expect((await readTemplateRow(page, "Clamped Copy"))?.allow_negative).toBe(
+      false,
+    );
+
+    // Edit: the draft resolves the stored OFF value; flipping to Allowed
+    // and saving persists an explicit true.
+    await row.getByRole("button", { name: "Edit" }).click();
+    await expect(
+      page.getByTestId("template-editor-negatives-clamped"),
+    ).toHaveAttribute("aria-pressed", "true");
+    await page.getByTestId("template-editor-negatives-allowed").click();
+    await page.getByTestId("template-editor-save").click();
+    await expect(page.getByTestId("template-editor-sheet")).toHaveCount(0);
+    expect((await readTemplateRow(page, "Clamped Picks"))?.allow_negative).toBe(
+      true,
+    );
   });
 
   test("delete is two-step: the row's Delete only arms the confirm", async ({

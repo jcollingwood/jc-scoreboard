@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   CRAYON_COLORS,
+  effectiveAllowNegative,
   effectiveCrayonColor,
   effectiveLeaderRule,
 } from "./gameConfig";
@@ -25,6 +26,29 @@ describe("effectiveLeaderRule", () => {
     expect(effectiveLeaderRule({ leader_rule: null })).toBe("high");
     expect(effectiveLeaderRule({ leader_rule: 3 })).toBe("high");
     expect(effectiveLeaderRule(undefined)).toBe("high");
+  });
+});
+
+describe("effectiveAllowNegative", () => {
+  it("passes through stored booleans", () => {
+    expect(effectiveAllowNegative({ allow_negative: true })).toBe(true);
+    expect(effectiveAllowNegative({ allow_negative: false })).toBe(false);
+  });
+
+  it("defaults to ALLOW for a missing field", () => {
+    // Legacy games/templates pre-date the field — they allow negatives
+    // (D-26 reverses D-16's rejection; makes the Penalty preset usable).
+    expect(effectiveAllowNegative({})).toBe(true);
+    expect(effectiveAllowNegative({ allow_negative: undefined })).toBe(true);
+  });
+
+  it("defaults to ALLOW for invalid values or a missing row", () => {
+    expect(effectiveAllowNegative({ allow_negative: "yes" })).toBe(true);
+    expect(effectiveAllowNegative({ allow_negative: "true" })).toBe(true);
+    expect(effectiveAllowNegative({ allow_negative: null })).toBe(true);
+    expect(effectiveAllowNegative({ allow_negative: 1 })).toBe(true);
+    expect(effectiveAllowNegative({ allow_negative: 0 })).toBe(true);
+    expect(effectiveAllowNegative(undefined)).toBe(true);
   });
 });
 

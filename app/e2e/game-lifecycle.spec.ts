@@ -226,9 +226,10 @@ test.describe("game lifecycle — finished meta + delete (HomeScreen)", () => {
     await page.getByTestId("dismiss-install-hint").click();
     await expect(page.getByTestId("install-hint")).toHaveCount(0);
 
-    // The templates entry (button.card) took the quick-picks card's slot
-    // (game-templates task 6) — same three-card landscape row.
-    const ids = ["new-game-card", "templates-entry", "resume-card"];
+    // The Home menu card (New Game + Game templates consolidated into one
+    // card, minor-refinements D-26) — two-card landscape row: the menu
+    // card, then the stateful resume card.
+    const ids = ["new-game-card", "resume-card"];
     const boxes: Array<{ x: number; y: number; width: number }> = [];
     for (const id of ids) {
       const card = page.getByTestId(id);
@@ -238,12 +239,10 @@ test.describe("game lifecycle — finished meta + delete (HomeScreen)", () => {
       boxes.push(box);
     }
     // One row, left to right, fully inside the viewport.
-    const [first, second, third] = boxes;
+    const [first, second] = boxes;
     expect(Math.abs(first.y - second.y)).toBeLessThanOrEqual(2);
-    expect(Math.abs(first.y - third.y)).toBeLessThanOrEqual(2);
     expect(first.x).toBeLessThan(second.x);
-    expect(second.x).toBeLessThan(third.x);
-    expect(third.x + third.width).toBeLessThanOrEqual(844);
+    expect(second.x + second.width).toBeLessThanOrEqual(844);
     // The grid must not introduce horizontal overflow.
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,

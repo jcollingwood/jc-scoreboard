@@ -30,7 +30,11 @@ test.describe("scoring", () => {
   });
 
   test("decrement is clamped at 0 with a visible cue", async ({ page }) => {
-    await createStartedGame(page, "Clamp Game", ["Bob"]);
+    // Games are born ALLOW-negative (D-26) — the clamp path needs the
+    // option explicitly OFF to stay covered.
+    await createStartedGame(page, "Clamp Game", ["Bob"], {
+      allowNegative: false,
+    });
     await expect(page.getByTestId("total-Bob")).toHaveText("0");
 
     await openPlayerCard(page, "Bob");
@@ -44,6 +48,27 @@ test.describe("scoring", () => {
     await page.getByTestId("chip-Bob-1").click();
     await expect(page.getByTestId("clamp-cue")).toHaveCount(0);
     await expect(page.getByTestId("total-Bob")).toHaveText("1");
+  });
+
+  test("with the option on (the default), −1 taps and free-form edits may go negative", async ({
+    page,
+  }) => {
+    // No opts: the game is born with negatives ALLOWED (D-26 default).
+    await createStartedGame(page, "Negative Allowed", ["Alice"]);
+    await expect(page.getByTestId("total-Alice")).toHaveText("0");
+
+    await openPlayerCard(page, "Alice");
+    // Chip/penalty path: no clamp — the −1 tap takes the total below 0.
+    await page.getByTestId("sub-Alice").click();
+    await expect(page.getByTestId("total-Alice")).toHaveText("-1");
+    await expect(page.getByTestId("clamp-cue")).toHaveCount(0);
+
+    // Free-form edit path: a negative target is accepted too.
+    await page.getByTestId("edit-Alice").click();
+    await page.getByTestId("edit-input-Alice").fill("-7");
+    await page.getByTestId("save-edit-Alice").click();
+    await expect(page.getByTestId("total-Alice")).toHaveText("-7");
+    await expect(page.getByTestId("clamp-cue")).toHaveCount(0);
   });
 
   test("no horizontal scrolling at 390×844 in the scoring view", async ({

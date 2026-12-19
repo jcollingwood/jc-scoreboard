@@ -74,9 +74,9 @@ async function seedLegacyStartedGame(
 }
 
 /** Seed a started game with seeded score events whose totals are exactly the
- * given values. The scoring UI clamps totals at 0, so all-non-positive totals
- * are only reachable from seeded data (same pattern as the legacy seed).
- * Returns the seeded game id. */
+ * given values. The seeded rows carry no allow_negative, so they resolve to
+ * the ALLOW default (D-26) — all-non-positive totals stay reachable from
+ * seeded data (same pattern as the legacy seed). Returns the seeded game id. */
 async function seedGameWithTotals(
   page: Page,
   name: string,
@@ -612,8 +612,8 @@ test.describe("game-config: leader rule", () => {
   test("low marks the bottom scorer even when every total is ≤ 0", async ({
     page,
   }) => {
-    // The scoring UI clamps totals at 0, so an all-non-positive game only
-    // exists as seeded data (same pattern as the legacy seeds).
+    // An all-non-positive game exists as seeded data here (same pattern as
+    // the legacy seeds); the seeded rows resolve to the ALLOW default (D-26).
     const gameId = await seedGameWithTotals(page, "Negative Night", "low", [
       { name: "Alice", total: -1 },
       { name: "Bob", total: -5 },

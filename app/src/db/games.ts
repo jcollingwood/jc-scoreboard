@@ -21,20 +21,25 @@ export class GamesRepository {
 
   /** Create a started game + its roster in ONE Dexie transaction over
    * games+players (all-or-nothing). The row is born started:true with its
-   * quick_picks set and its leader rule (game-config: the caller decides —
-   * the repository just persists it). `templateId` is OPTIONAL provenance
+   * quick_picks set, its leader rule, and its resolved allow_negative
+   * (game-config / D-26: the caller resolves — the repository just
+   * persists the snapshot, written once at creation like quick_picks and
+   * leader_rule). `templateId` is OPTIONAL provenance
    * (game-templates, D-25): pass the user template's id when the game was
    * started from an unmodified user-template selection; omit it for Custom
    * drafts, preset selections, and legacy callers (the field stays ABSENT —
    * never written as undefined). Each roster entry may carry the crayon
    * color chosen in the add sheet; entries without one omit the field
    * (legacy-style rows fall back to index-cycling via effectiveCrayonColor).
-   * There is no unstarted phase for new games. */
+   * Every player is stamped `position` = its roster-array index, so
+   * playersForGame can return the roster in add order (D-26). There is no
+   * unstarted phase for new games. */
   async createStartedGame(
     name: string,
     quickPicks: number[],
     players: readonly RosterEntry[],
     leaderRule: LeaderRule,
+    allowNegative: boolean,
     templateId?: string,
   ): Promise<Game> {
     const game: Game = {
@@ -44,15 +49,17 @@ export class GamesRepository {
       created_at: Date.now(),
       quick_picks: [...quickPicks],
       leader_rule: leaderRule,
+      allow_negative: allowNegative,
       ...(templateId !== undefined ? { template_id: templateId } : {}),
     };
     await this.db.transaction("rw", this.db.games, this.db.players, async () => {
       await this.db.games.add(game);
-      for (const { name: playerName, color } of players) {
+      for (const [index, { name: playerName, color }] of players.entries()) {
         const player: Player = {
           id: crypto.randomUUID(),
           game_id: game.id,
           name: playerName,
+          position: index,
           ...(color ? { color } : {}),
         };
         await this.db.players.add(player);
@@ -154,17 +161,31 @@ export class GamesRepository {
     await this.db.games.update(gameId, { name });
   }
 
+  /** Roster in display order (D-26): positioned players first, by their
+   * stored position (add order at creation; alphabetical tiebreak), then
+   * players lacking a position (legacy rows, and the addPlayer mutation
+   * path) alphabetical by name — an all-legacy roster keeps the pre-D-26
+   * alphabetical behavior. */
   async playersForGame(gameId: string): Promise<Player[]> {
     const players = await this.db.players
       .where("game_id")
       .equals(gameId)
       .toArray();
-    return players.sort((a, b) => a.name.localeCompare(b.name));
+    return players.sort((a, b) => {
+      if (a.position === undefined || b.position === undefined) {
+        if (a.position === undefined && b.position === undefined) {
+          return a.name.localeCompare(b.name);
+        }
+        return a.position === undefined ? 1 : -1;
+      }
+      return a.position - b.position || a.name.localeCompare(b.name);
+    });
   }
 
   /** Dead-code disposition (PLAN §2): test-only surface once players live in
    * draft state on the New Game page (no game row exists before Start); kept
-   * as the mutation path for legacy unstarted rows. */
+   * as the mutation path for legacy unstarted rows. No `position` is stamped
+   * (D-26) — such players sort after positioned ones, alphabetical by name. */
   async addPlayer(gameId: string, name: string): Promise<Player> {
     const player: Player = { id: crypto.randomUUID(), game_id: gameId, name };
     await this.db.players.add(player);

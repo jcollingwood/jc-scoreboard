@@ -32,6 +32,17 @@ export function effectiveLeaderRule(
   return rule === "low" || rule === "off" ? rule : "high";
 }
 
+/** Allow-negative resolution (minor-refinements D-26): the stored boolean
+ * when present and valid, else true — legacy games/templates (no field)
+ * allow negative totals by default, which is what makes the built-in
+ * Penalty preset usable (reverses D-16's "allowing negative totals"
+ * rejection). Mirrors effectiveLeaderRule's unknown-tolerant shape. */
+export function effectiveAllowNegative(
+  row: { allow_negative?: unknown } | undefined,
+): boolean {
+  return typeof row?.allow_negative === "boolean" ? row.allow_negative : true;
+}
+
 /** Player color resolution: the stored crayon when valid, else the
  * index-cycle fallback (legacy players get the color they would have
  * received from index-cycling before colors were choosable). */

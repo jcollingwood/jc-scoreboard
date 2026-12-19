@@ -75,7 +75,9 @@ test.describe("rapid-tap races (M1 regression)", () => {
     expect(after.slice(0, 1)).toEqual(before); // original event untouched
     expect(after[1].kind).toBe("add");
     expect(after[1].delta).toBe(-1);
-    // Derived totals never dip below the clamp.
+    // The race guard appends exactly one -1 from a total of 1, so the
+    // derived total stays at 0 (games are born ALLOW under D-26 — this is
+    // not clamp protection; a stale-snapshot double-append would yield -1).
     expect(after.reduce((sum, r) => sum + (r.delta as number), 0)).toBeGreaterThanOrEqual(0);
   });
 

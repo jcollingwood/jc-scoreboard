@@ -41,9 +41,13 @@ export default function HomeScreen() {
       {/* Top menu: stacked cards in portrait; a side-by-side grid in landscape
        * (the wrapper is a plain block outside the landscape media query). */}
       <div className="home-menu">
+        {/* Common-actions menu card (minor-refinements D-26): ONE card, two
+         * block buttons — New Game (primary) + Game templates (secondary,
+         * no caret per user feedback). Future common actions join here as
+         * more buttons; the stateful Resume card stays separate below. */}
         <section
           className="card"
-          aria-label="Create a game"
+          aria-label="Common actions"
           data-testid="new-game-card"
         >
           <button
@@ -53,23 +57,15 @@ export default function HomeScreen() {
           >
             New Game
           </button>
+          <button
+            data-testid="templates-entry"
+            className="block"
+            aria-label="Game templates — manage the template library"
+            onClick={() => navigate("/templates")}
+          >
+            Game templates
+          </button>
         </section>
-        {/* Game templates entry (D-25 option A, prototype 05): a peer menu
-            row — the WHOLE row is the tap surface (label left, muted caret
-            right). Second card in the stack: management is a utility, not a
-            per-game action, and the stateful Resume card stays last. Task 6
-            removes the quick-picks card below, leaving this as card #2. */}
-        <button
-          className="card tentry"
-          data-testid="templates-entry"
-          aria-label="Game templates — manage the template library"
-          onClick={() => navigate("/templates")}
-        >
-          <span className="row-name">Game templates</span>
-          <span className="caret" aria-hidden="true">
-            ▾
-          </span>
-        </button>
         {resumable && (
           <section
             className="card resume-card"

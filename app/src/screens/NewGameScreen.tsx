@@ -4,7 +4,7 @@ import { useDialogSheet } from "../hooks/useDialogSheet";
 import { navigate } from "../router";
 import { gamesRepo, templatesRepo } from "../state/repos";
 import { PickSelector } from "../components/PickSelector";
-import { CRAYON_COLORS } from "../domain/gameConfig";
+import { CRAYON_COLORS, effectiveAllowNegative } from "../domain/gameConfig";
 import {
   BUILT_IN_TEMPLATES,
   buildPickerRows,
@@ -65,6 +65,10 @@ export default function NewGameScreen() {
   const [leaderRule, setLeaderRule] = useState<LeaderRule>(
     () => BUILT_IN_TEMPLATES[0].leader_rule,
   );
+  // Negative-scores draft option (D-26): ALLOW by default — built-in
+  // presets carry no field and resolve to true, so the draft starts at the
+  // same value. Draft retention: switching templates never resets it.
+  const [allowNegative, setAllowNegative] = useState(true);
   // Picker sheet search query (reset on every open).
   const [templateQuery, setTemplateQuery] = useState("");
   // Save-as sheet (Custom draft → user template): name + validation cue.
@@ -131,7 +135,8 @@ export default function NewGameScreen() {
   }
 
   /** Tap a picker row: select it and close. The Custom draft (picks +
-   * leader rule) is untouched by the switch — draft retention (TASKS 4). */
+   * leader rule + negative-scores option) is untouched by the switch —
+   * draft retention (TASKS 4). */
   function selectTemplate(row: PickerRow) {
     setSelectionKey(row.key);
     pickerSheet.closeSheet();
@@ -152,6 +157,8 @@ export default function NewGameScreen() {
       name: saveName.trim(),
       quick_picks: picks,
       leader_rule: leaderRule,
+      // Carry the draft's resolved option (D-26) into the saved template.
+      allow_negative: allowNegative,
     };
     if (!isValidTemplateInput(input)) {
       setSaveError(
@@ -229,6 +236,13 @@ export default function NewGameScreen() {
           color,
         })),
         selectedRow.kind === "custom" ? leaderRule : selectedRow.leader_rule,
+        // Snapshot semantics (D-26): resolved once here — Custom drafts
+        // carry their toggle value; template selections carry the
+        // template's stored value (legacy/preset rows resolve to the
+        // ALLOW default).
+        selectedRow.kind === "custom"
+          ? allowNegative
+          : effectiveAllowNegative(selectedRow),
         // Provenance only (D-25): user templates carry an id; preset
         // selections and Custom drafts store none.
         selectedRow.kind === "user" ? selectedRow.id : undefined,
@@ -321,6 +335,35 @@ export default function NewGameScreen() {
               <p className="hint" data-testid="leader-hint">
                 {LEADER_HINTS[leaderRule]}
               </p>
+              {/* Negative-scores option (D-26): segmented control, same
+                  convention as the leader rule. Snapshotted onto the game
+                  row at creation (Custom → this draft value). */}
+              <span className="sublabel">Negative scores</span>
+              <div
+                className="seg"
+                role="group"
+                aria-label="Allow negative scores"
+                data-testid="allow-negative-control"
+              >
+                <button
+                  type="button"
+                  data-testid="allow-negative-allowed"
+                  className={`seg-btn${allowNegative ? " sel" : ""}`}
+                  aria-pressed={allowNegative}
+                  onClick={() => setAllowNegative(true)}
+                >
+                  Allowed
+                </button>
+                <button
+                  type="button"
+                  data-testid="allow-negative-clamped"
+                  className={`seg-btn${allowNegative ? "" : " sel"}`}
+                  aria-pressed={!allowNegative}
+                  onClick={() => setAllowNegative(false)}
+                >
+                  Clamped at 0
+                </button>
+              </div>
               {/* Contextual ghost, Custom state ONLY (D-25): save the
                   current draft as a user template. */}
               <div className="saveas-row">
@@ -376,6 +419,14 @@ export default function NewGameScreen() {
                     : selectedRow.leader_rule === "low"
                       ? "Lowest score"
                       : "No leader mark"}
+                </span>
+                {/* Negative-scores setting, read-only (D-26): the resolved
+                    value the game will snapshot at creation. Presets and
+                    legacy user rows carry no field → ALLOW default. */}
+                <span className="leader" data-testid="template-view-negatives">
+                  {effectiveAllowNegative(selectedRow)
+                    ? "Negatives allowed"
+                    : "Clamped at 0"}
                 </span>
               </div>
             </div>
