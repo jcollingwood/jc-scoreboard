@@ -29,6 +29,7 @@ function createGame(
     leaderRule?: LeaderRule;
     allowNegative?: boolean;
     templateId?: string;
+    startingScore?: number;
   } = {},
 ): Promise<Game> {
   return repo.createStartedGame(
@@ -38,6 +39,7 @@ function createGame(
     opts.leaderRule ?? "high",
     opts.allowNegative ?? true,
     opts.templateId,
+    opts.startingScore,
   );
 }
 
@@ -114,6 +116,38 @@ describe("GamesRepository", () => {
     expect(byName["Alice"]?.color).toBe("green");
     expect(byName["Bob"]?.color).toBe("purple");
     expect(byName["Cara"]).not.toHaveProperty("color");
+  });
+
+  it("createStartedGame persists starting_score when given (even 0), absent when omitted (starting-score)", async () => {
+    const repo = new GamesRepository(freshDb());
+
+    const given = await createGame(repo, "Handicap", [1], [], {
+      startingScore: 20,
+    });
+    expect(given.starting_score).toBe(20);
+    expect((await repo.getGame(given.id))?.starting_score).toBe(20);
+
+    // Explicit 0 is persisted (the always-snapshot treatment of
+    // quick_picks/leader_rule/allow_negative) — NOT treated as omitted.
+    const zero = await createGame(repo, "Zero Start", [1], [], {
+      startingScore: 0,
+    });
+    expect(zero.starting_score).toBe(0);
+    expect((await repo.getGame(zero.id))?.starting_score).toBe(0);
+
+    // Omitted → the field stays ABSENT (legacy shape; readers resolve 0
+    // via effectiveStartingScore).
+    const omitted = await createGame(repo, "Legacy Start", [1], []);
+    const stored = await repo.getGame(omitted.id);
+    expect(stored !== undefined && "starting_score" in stored).toBe(false);
+  });
+
+  it("createStartedGame persists negative starting scores verbatim (D-b)", async () => {
+    const repo = new GamesRepository(freshDb());
+    const game = await createGame(repo, "Deficit", [1], [], {
+      startingScore: -5,
+    });
+    expect((await repo.getGame(game.id))?.starting_score).toBe(-5);
   });
 
   it("createStartedGame persists the resolved allow_negative (D-26)", async () => {

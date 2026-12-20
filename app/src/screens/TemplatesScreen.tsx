@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 
-import { effectiveAllowNegative } from "../domain/gameConfig";
+import {
+  effectiveAllowNegative,
+  effectiveStartingScore,
+  isValidStartingScore,
+} from "../domain/gameConfig";
 import { QUICK_PICK_INCREMENT_DEFAULTS } from "../domain/quickPick";
 import {
   BUILT_IN_TEMPLATES,
@@ -25,6 +29,12 @@ interface EditorDraft {
    * draft — seeded resolved (effectiveAllowNegative on the source row,
    * ALLOW default for fresh creates) so Save persists a definite value. */
   allow_negative: boolean;
+  /** Starting score (starting-score): ALWAYS an explicit integer in the
+   * draft — seeded resolved (effectiveStartingScore on the source row for
+   * edit/duplicate, 0 for fresh creates) so Save persists a definite
+   * value. The sheet's input is free text; it is parsed + validated at
+   * save time (integer only — D-b). */
+  starting_score: number;
 }
 
 /** Hint line under the leader rule control (same copy as New Game). */
@@ -72,6 +82,10 @@ export default function TemplatesScreen() {
 
   const editorSheet = useDialogSheet();
   const nameInputRef = useRef<HTMLInputElement>(null);
+  // Free-text starting-score input (starting-score): seeded from the draft's
+  // resolved number whenever the editor opens; parsed + validated at save
+  // time (integer only — D-b), never written raw.
+  const [startingScoreText, setStartingScoreText] = useState("0");
 
   useEffect(() => {
     let cancelled = false;
@@ -97,6 +111,9 @@ export default function TemplatesScreen() {
   function openEditor(draft: EditorDraft, opener: HTMLElement | null): void {
     setEditor(draft);
     setEditorError(null);
+    // Seed the input from the draft's resolved number (fresh creates: "0";
+    // edit/duplicate: the stored value, legacy rows included).
+    setStartingScoreText(String(draft.starting_score));
     editorSheet.openSheet(opener);
   }
 
@@ -109,6 +126,15 @@ export default function TemplatesScreen() {
    * written (the repository validation is the backstop, not the cue). */
   async function saveEditor(): Promise<void> {
     if (!editor || saving) return;
+    // Starting score (starting-score): parsed from the free-text input at
+    // save time — empty or non-integer fails fast with the cue, NOTHING is
+    // written (D-b: integers only, negatives allowed everywhere, no cap).
+    const startingText = startingScoreText.trim();
+    const startingScore = Number(startingText);
+    if (startingText === "" || !isValidStartingScore(startingScore)) {
+      setEditorError("Starting score must be a whole number.");
+      return;
+    }
     const input: TemplateInput = {
       name: editor.name.trim(),
       quick_picks: editor.quick_picks,
@@ -116,6 +142,9 @@ export default function TemplatesScreen() {
       // Explicit boolean (D-26): the draft always carries a resolved value,
       // so the saved row never relies on the repository's default.
       allow_negative: editor.allow_negative,
+      // Explicit integer (starting-score): parsed above; the repository
+      // persists it verbatim.
+      starting_score: startingScore,
     };
     if (!isValidTemplateInput(input)) {
       setEditorError(
@@ -244,6 +273,8 @@ export default function TemplatesScreen() {
                     leader_rule: preset.leader_rule,
                     // Presets carry no field → resolve the ALLOW default.
                     allow_negative: effectiveAllowNegative(preset),
+                    // Presets carry no starting score → resolve 0 (D-b).
+                    starting_score: effectiveStartingScore(preset),
                   },
                   event.currentTarget,
                 )
@@ -310,6 +341,8 @@ export default function TemplatesScreen() {
                     leader_rule: template.leader_rule,
                     // Legacy rows lack the field → resolve ALLOW (D-26).
                     allow_negative: effectiveAllowNegative(template),
+                    // Legacy rows lack the field → resolve 0 (starting-score).
+                    starting_score: effectiveStartingScore(template),
                   },
                   event.currentTarget,
                 )
@@ -329,6 +362,8 @@ export default function TemplatesScreen() {
                     leader_rule: template.leader_rule,
                     // Duplicate carries the stored value (D-26).
                     allow_negative: effectiveAllowNegative(template),
+                    // Duplicate carries the stored starting score verbatim.
+                    starting_score: effectiveStartingScore(template),
                   },
                   event.currentTarget,
                 )
@@ -370,6 +405,8 @@ export default function TemplatesScreen() {
                 leader_rule: "high",
                 // Fresh templates default to ALLOW (D-26).
                 allow_negative: true,
+                // Fresh templates start at 0 (starting-score).
+                starting_score: 0,
               },
               event.currentTarget,
             )
@@ -512,6 +549,31 @@ export default function TemplatesScreen() {
                 Clamped at 0
               </button>
             </div>
+            {/* Starting score (starting-score): label ABOVE the input with a
+                ≥12px gap (D-21), integer text input, hint line under the
+                field. Negatives allowed everywhere (D-b) — validation is
+                integer-only, fail-fast at save. */}
+            <label
+              className="field-label"
+              htmlFor="template-editor-starting-score-input"
+            >
+              Starting score
+            </label>
+            <input
+              id="template-editor-starting-score-input"
+              data-testid="template-editor-starting-score-input"
+              className="search"
+              type="text"
+              inputMode="numeric"
+              placeholder="0"
+              autoComplete="off"
+              value={startingScoreText}
+              onChange={(event) => {
+                setStartingScoreText(event.target.value);
+                if (editorError) setEditorError(null);
+              }}
+            />
+            <p className="hint">Score every player starts at.</p>
             {editorError && (
               <p data-testid="template-editor-error" role="alert" className="clamp-cue">
                 {editorError}

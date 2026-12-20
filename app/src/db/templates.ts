@@ -36,17 +36,21 @@ export class TemplatesRepository {
    * refreshes to now ("set on every edit"). Names are stored trimmed.
    * `allow_negative` (D-26) is always persisted as an EXPLICIT boolean —
    * an input that omits it stores the ALLOW default (true), so saving a
-   * legacy row materializes the field. */
+   * legacy row materializes the field. `starting_score` (starting-score)
+   * gets the same explicit treatment: an input that omits it stores 0, so
+   * a saved row never relies on the reader's fallback. */
   async save(input: TemplateInput, id?: string): Promise<GameTemplate> {
     if (!isValidTemplateInput(input)) {
       throw new Error(
         "Invalid template: name must be non-empty, quick picks must be a " +
           "non-empty list of non-zero integers, leader rule must be " +
-          "high/low/off, allow_negative must be a boolean.",
+          "high/low/off, allow_negative must be a boolean, " +
+          "starting_score must be an integer.",
       );
     }
     const now = Date.now();
     const allowNegative = input.allow_negative ?? true;
+    const startingScore = input.starting_score ?? 0;
     if (id !== undefined) {
       const existing = await this.db.templates.get(id);
       if (existing) {
@@ -56,6 +60,7 @@ export class TemplatesRepository {
           quick_picks: [...input.quick_picks],
           leader_rule: input.leader_rule,
           allow_negative: allowNegative,
+          starting_score: startingScore,
           updated_at: now,
         };
         await this.db.templates.put(updated);
@@ -68,6 +73,7 @@ export class TemplatesRepository {
       quick_picks: [...input.quick_picks],
       leader_rule: input.leader_rule,
       allow_negative: allowNegative,
+      starting_score: startingScore,
       created_at: now,
       updated_at: now,
     };

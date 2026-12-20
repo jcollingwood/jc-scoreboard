@@ -93,16 +93,25 @@ export async function setGameAllowNegative(
  * `opts.allowNegative: false` flips the just-created game's stored snapshot
  * to OFF (setGameAllowNegative + reload) so the scoring screen clamps at 0 —
  * clamp-coverage specs need the option off because new games are born ALLOW
- * (D-26). Omitted/true leaves the born-with-ALLOW default untouched. */
+ * (D-26). Omitted/true leaves the born-with-ALLOW default untouched.
+ *
+ * `opts.startingScore` fills the New Game Template-card starting-score field
+ * (starting-score): screen-level state, uniform across selection kinds — no
+ * Custom switch needed. Omitted leaves the field at its "0" draft. */
 export async function createStartedGame(
   page: Page,
   gameName: string,
   playerNames: string[],
-  opts: { allowNegative?: boolean } = {},
+  opts: { allowNegative?: boolean; startingScore?: number } = {},
 ): Promise<void> {
   await page.goto("/");
   await page.getByTestId("new-game-button").click();
   await page.getByTestId("new-game-name-input").fill(gameName);
+  if (opts.startingScore !== undefined) {
+    await page
+      .getByTestId("starting-score-input")
+      .fill(String(opts.startingScore));
+  }
   for (const name of playerNames) {
     await addPlayerViaSheet(page, name);
   }

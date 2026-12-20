@@ -7,6 +7,8 @@ import {
   effectiveAllowNegative,
   effectiveCrayonColor,
   effectiveLeaderRule,
+  effectiveStartingScore,
+  isValidStartingScore,
 } from "./gameConfig";
 
 describe("effectiveLeaderRule", () => {
@@ -49,6 +51,52 @@ describe("effectiveAllowNegative", () => {
     expect(effectiveAllowNegative({ allow_negative: 1 })).toBe(true);
     expect(effectiveAllowNegative({ allow_negative: 0 })).toBe(true);
     expect(effectiveAllowNegative(undefined)).toBe(true);
+  });
+});
+
+describe("effectiveStartingScore", () => {
+  it("passes through stored integers, incl. negatives and 0 (D-b)", () => {
+    expect(effectiveStartingScore({ starting_score: 20 })).toBe(20);
+    expect(effectiveStartingScore({ starting_score: 0 })).toBe(0);
+    expect(effectiveStartingScore({ starting_score: -5 })).toBe(-5);
+    // No magnitude cap (D-b): large integers pass through verbatim.
+    expect(effectiveStartingScore({ starting_score: 1_000_000 })).toBe(
+      1_000_000,
+    );
+  });
+
+  it("resolves 0 for a missing field (legacy rows behave as zero-start)", () => {
+    expect(effectiveStartingScore({})).toBe(0);
+    expect(effectiveStartingScore({ starting_score: undefined })).toBe(0);
+  });
+
+  it("resolves 0 for invalid values or a missing row", () => {
+    expect(effectiveStartingScore({ starting_score: 2.5 })).toBe(0);
+    expect(effectiveStartingScore({ starting_score: NaN })).toBe(0);
+    expect(effectiveStartingScore({ starting_score: Infinity })).toBe(0);
+    expect(effectiveStartingScore({ starting_score: "20" })).toBe(0);
+    expect(effectiveStartingScore({ starting_score: null })).toBe(0);
+    expect(effectiveStartingScore(undefined)).toBe(0);
+  });
+});
+
+describe("isValidStartingScore", () => {
+  it("accepts integers, incl. negatives and 0 (D-b: no gating, no cap)", () => {
+    expect(isValidStartingScore(20)).toBe(true);
+    expect(isValidStartingScore(0)).toBe(true);
+    expect(isValidStartingScore(-5)).toBe(true);
+    expect(isValidStartingScore(1_000_000)).toBe(true);
+  });
+
+  it("rejects non-integers, NaN/Infinity, and non-numbers", () => {
+    expect(isValidStartingScore(2.5)).toBe(false);
+    expect(isValidStartingScore(-0.5)).toBe(false);
+    expect(isValidStartingScore(NaN)).toBe(false);
+    expect(isValidStartingScore(Infinity)).toBe(false);
+    expect(isValidStartingScore("20")).toBe(false);
+    expect(isValidStartingScore("")).toBe(false);
+    expect(isValidStartingScore(undefined)).toBe(false);
+    expect(isValidStartingScore(null)).toBe(false);
   });
 });
 

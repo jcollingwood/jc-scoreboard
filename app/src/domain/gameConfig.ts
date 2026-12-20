@@ -43,6 +43,28 @@ export function effectiveAllowNegative(
   return typeof row?.allow_negative === "boolean" ? row.allow_negative : true;
 }
 
+/** Starting-score validation (starting-score, locked D-b): integer only —
+ * negative starting scores are allowed EVERYWHERE (no clamp-at-0 gating, no
+ * silent clamping) and there is NO magnitude cap (consistent with the
+ * free-form edit). Shared by the UI cues and the repository backstop so the
+ * rule never drifts between layers. */
+export function isValidStartingScore(value: unknown): boolean {
+  return Number.isInteger(value);
+}
+
+/** Starting-score resolution (starting-score): the stored integer when
+ * valid, else 0 — legacy games/templates (no field) behave exactly like
+ * today's zero-start games. Mirrors effectiveAllowNegative's unknown-
+ * tolerant shape. */
+export function effectiveStartingScore(
+  row: { starting_score?: unknown } | undefined,
+): number {
+  const stored = row?.starting_score;
+  return typeof stored === "number" && Number.isInteger(stored)
+    ? stored
+    : 0;
+}
+
 /** Player color resolution: the stored crayon when valid, else the
  * index-cycle fallback (legacy players get the color they would have
  * received from index-cycling before colors were choosable). */

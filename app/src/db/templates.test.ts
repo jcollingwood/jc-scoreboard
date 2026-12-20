@@ -93,6 +93,61 @@ describe("TemplatesRepository", () => {
     expect(await db.templates.count()).toBe(0);
   });
 
+  it("save persists starting_score explicitly: given verbatim, omitted → 0", async () => {
+    const repo = new TemplatesRepository(freshDb());
+
+    const given = await repo.save({ ...input, starting_score: 20 });
+    expect(given.starting_score).toBe(20);
+    expect((await repo.get(given.id))?.starting_score).toBe(20);
+
+    // Omitted input materializes the 0 default (mirrors allow_negative's
+    // always-explicit treatment) — the row never relies on the reader's
+    // fallback.
+    const omitted = await repo.save(input);
+    expect(omitted.starting_score).toBe(0);
+    expect((await repo.get(omitted.id))?.starting_score).toBe(0);
+  });
+
+  it("save update path carries starting_score (negatives accepted — D-b)", async () => {
+    freezeNow(1_000);
+    const repo = new TemplatesRepository(freshDb());
+    const created = await repo.save({ ...input, starting_score: -5 });
+    expect(created.starting_score).toBe(-5);
+
+    freezeNow(2_000);
+    const updated = await repo.save(
+      { ...input, starting_score: 10 },
+      created.id,
+    );
+    expect(updated.starting_score).toBe(10);
+    expect(updated.created_at).toBe(1_000); // preserved
+    expect(updated.updated_at).toBe(2_000);
+    expect((await repo.get(created.id))?.starting_score).toBe(10);
+  });
+
+  it("save rejects a non-integer starting_score (fail-fast, names the field)", async () => {
+    const db = freshDb();
+    const repo = new TemplatesRepository(db);
+
+    await expect(
+      repo.save({ ...input, starting_score: 2.5 }),
+    ).rejects.toThrow(/starting_score/);
+    await expect(
+      repo.save({ ...input, starting_score: "20" as never }),
+    ).rejects.toThrow(/starting_score/);
+    await expect(
+      repo.save({ ...input, starting_score: NaN }),
+    ).rejects.toThrow(/starting_score/);
+
+    expect(await db.templates.count()).toBe(0);
+  });
+
+  it("save accepts a large negative starting_score (no magnitude cap — D-b)", async () => {
+    const repo = new TemplatesRepository(freshDb());
+    const saved = await repo.save({ ...input, starting_score: -1_000_000 });
+    expect((await repo.get(saved.id))?.starting_score).toBe(-1_000_000);
+  });
+
   it("get returns undefined for an unknown id", async () => {
     const repo = new TemplatesRepository(freshDb());
     expect(await repo.get("missing")).toBeUndefined();
