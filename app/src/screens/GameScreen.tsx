@@ -12,6 +12,7 @@ import {
   effectiveAllowNegative,
   effectiveCrayonColor,
   effectiveLeaderRule,
+  effectiveStartingScore,
 } from "../domain/gameConfig";
 import type { Game, Player } from "../db/games";
 import type { ScoreEvent } from "../domain/types";
@@ -113,6 +114,11 @@ export default function GameScreen({ gameId }: Props) {
   // resolve to 1). Rows/jumps are bounded by it; back-recording is
   // activeRound < latestRound. Derived in refresh() alongside the totals.
   const [latestRound, setLatestRound] = useState(1);
+  // Leader gate (starting-score, locked D-a): whether anyone has ACTUALLY
+  // scored, derived in refresh() from the replay-DERIVED totals (pre-offset)
+  // plus the game's leader rule — the starting score can never trigger the
+  // mark. The `latestRound` pattern: refresh derives, render consumes.
+  const [someoneScored, setSomeoneScored] = useState(false);
   // Game lifecycle sheet (round chip → sheet): mount + slide-in mechanics,
   // the in-sheet two-step End game confirm, and the finished-state lock cue.
   const [roundSheetMounted, setRoundSheetMounted] = useState(false);
@@ -169,11 +175,35 @@ export default function GameScreen({ gameId }: Props) {
     }
     setLatestRound(latest);
     const result: ReplayResult = replay(events);
+    // Starting score (starting-score): the game's initial value, added to
+    // every derived total so RowState.total is the ABSOLUTE score — clamp
+    // gates (applyDelta/saveEdit), correction diffs, and undo all keep
+    // operating on absolute values unchanged. Legacy rows resolve to 0.
+    const startingScore = effectiveStartingScore(row);
     setRows(
       players.map((player) => ({
         player,
-        total: result.totals[player.id] ?? 0,
+        total: startingScore + (result.totals[player.id] ?? 0),
       })),
+    );
+    // Leader gate (locked D-a): computed over the replay-DERIVED totals
+    // (PRE-offset — a zero-event game derives all zeros no matter the
+    // starting score), using the existing rule-relative semantics. The
+    // empty-totals fallback (0 for both bounds) preserves today's behavior
+    // for event-less rosters: result.totals has no keys for players without
+    // events, so the derived array is built per roster player.
+    const derivedTotals = players.map(
+      (player) => result.totals[player.id] ?? 0,
+    );
+    const maxDerived =
+      derivedTotals.length > 0 ? Math.max(...derivedTotals) : 0;
+    const minDerived =
+      derivedTotals.length > 0 ? Math.min(...derivedTotals) : 0;
+    const derivedRule = effectiveLeaderRule(row);
+    setSomeoneScored(
+      derivedRule === "low"
+        ? maxDerived > 0 || minDerived < 0
+        : maxDerived > 0,
     );
     const lastByPlayer: Record<string, ScoreEvent> = {};
     for (const { event } of result.timeline) {
@@ -558,17 +588,19 @@ export default function GameScreen({ gameId }: Props) {
   // Leader rule (game-config): written once at creation — Classic stores
   // "high", Custom stores the chosen rule; legacy rows resolve to "high".
   // Ties mark EVERY tied player (as today); "off" hides the mark entirely.
-  // The mark only appears once someone has scored, so a fresh 0-0 game has
-  // no leader under either high or low. "Scored" is rule-relative: a
-  // positive total under high, but under low a NEGATIVE total also counts —
-  // otherwise an all-non-positive game would mark nobody.
+  // The mark only appears once someone has SCORED: the gate (`someoneScored`,
+  // refresh()-derived state) reads the replay-DERIVED totals (pre-offset),
+  // so a starting score N never triggers it — a fresh game shows no leader
+  // under either high or low, no matter its starting score. "Scored" is
+  // rule-relative: a positive derived total under high, but under low a
+  // NEGATIVE derived total also counts — otherwise an all-non-positive game
+  // would mark nobody. Leader SELECTION below runs over the ABSOLUTE totals
+  // (a uniform offset preserves order/ties, so the marked set is identical).
   const leaderRule = effectiveLeaderRule(game);
   const totals = rows.map((row) => row.total);
   const maxTotal = totals.length > 0 ? Math.max(...totals) : 0;
   const minTotal = totals.length > 0 ? Math.min(...totals) : 0;
   const leaderIds = new Set<string>();
-  const someoneScored =
-    leaderRule === "low" ? maxTotal > 0 || minTotal < 0 : maxTotal > 0;
   if (leaderRule !== "off" && someoneScored) {
     const targetTotal = leaderRule === "high" ? maxTotal : minTotal;
     for (const row of rows) {

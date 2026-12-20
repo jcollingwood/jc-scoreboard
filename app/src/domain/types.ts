@@ -104,6 +104,13 @@ export interface Game {
    * to true via effectiveAllowNegative (reverse D-16's negative-totals
    * rejection — the Penalty preset becomes usable). */
   allow_negative?: boolean;
+  /** Initial score for every player, snapshotted once at creation from the
+   * selected template default or the per-game override draft. Displayed as
+   * the score the game starts from; normal +/- scoring is unchanged. Fixed
+   * at creation — mid-game corrections go through the free-form edit.
+   * Non-indexed — no Dexie version bump (D-16 precedent); legacy rows lack
+   * it and resolve to 0 via effectiveStartingScore. */
+  starting_score?: number;
 }
 
 export interface Player {
@@ -150,6 +157,11 @@ export interface GameTemplate {
    * and resolve to true via effectiveAllowNegative — the same unknown-
    * tolerant shape as the games-row field. */
   allow_negative?: boolean;
+  /** Default starting score for games started from this template
+   * (starting-score). Optional: legacy rows and presets carry no field and
+   * resolve to 0 via effectiveStartingScore — the same unknown-tolerant
+   * shape as the games-row field. */
+  starting_score?: number;
 }
 
 /** Key-value app setting (Dexie `settings` table, v3). The table survives

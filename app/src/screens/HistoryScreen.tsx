@@ -9,7 +9,10 @@ import {
   filterTimelineByRounds,
   groupTimelineByRound,
 } from "../domain/historyFilter";
-import { effectiveCrayonColor } from "../domain/gameConfig";
+import {
+  effectiveCrayonColor,
+  effectiveStartingScore,
+} from "../domain/gameConfig";
 import { formatEventTime } from "../domain/timeFormat";
 import type { ReplayResult, TimelineEntry } from "../domain/replay";
 import type { AnnotatedTimelineEntry } from "../domain/historyFilter";
@@ -68,6 +71,11 @@ export default function HistoryScreen({ gameId }: Props) {
   const [entries, setEntries] = useState<readonly TimelineEntry[]>([]);
   const [roster, setRoster] = useState<readonly RosterEntry[]>([]);
   const [gameName, setGameName] = useState<string | undefined>();
+  // Starting score (starting-score): the game's initial value, held from the
+  // already-loaded game row — every timeline entry renders its ABSOLUTE
+  // total (startingScore + totalAfter). Legacy rows resolve to 0; the
+  // timeline log itself is untouched (no synthetic start entry).
+  const [startingScore, setStartingScore] = useState(0);
   // Committed filter sets (drives timeline + badge + strip); empty = that
   // dimension is unfiltered. Players (D-22) AND rounds (D-23).
   const [committed, setCommitted] = useState<ReadonlySet<string>>(new Set());
@@ -99,6 +107,7 @@ export default function HistoryScreen({ gameId }: Props) {
     ]);
     if (token !== loadSeq.current) return; // stale snapshot
     setGameName(game?.name);
+    setStartingScore(effectiveStartingScore(game));
     const result: ReplayResult = replay(events);
     setRoster(
       players.map((player, index) => ({
@@ -354,7 +363,12 @@ export default function HistoryScreen({ gameId }: Props) {
           <span data-testid={`event-ts-${event.seq}`}>
             {formatEventTime(event.ts)}
           </span>
-          <span className="list-item-meta">total {totalAfter}</span>
+          {/* Absolute total (starting-score): the replay-derived running
+              total plus the game's starting offset — history shows the same
+              numbers as the game screen. */}
+          <span className="list-item-meta">
+            total {startingScore + totalAfter}
+          </span>
         </div>
       </li>
     );

@@ -114,6 +114,33 @@ describe("isValidTemplateInput", () => {
     ).toBe(false);
   });
 
+  it("accepts a starting_score integer, incl. negatives and 0 (D-b)", () => {
+    expect(isValidTemplateInput({ ...valid, starting_score: 20 })).toBe(true);
+    expect(isValidTemplateInput({ ...valid, starting_score: 0 })).toBe(true);
+    expect(isValidTemplateInput({ ...valid, starting_score: -5 })).toBe(true);
+    // No magnitude cap (D-b): large integers stay valid.
+    expect(isValidTemplateInput({ ...valid, starting_score: 1_000_000 })).toBe(
+      true,
+    );
+  });
+
+  it("rejects a non-integer starting_score; absent stays valid", () => {
+    expect(
+      isValidTemplateInput({ ...valid, starting_score: 2.5 }),
+    ).toBe(false);
+    expect(
+      isValidTemplateInput({
+        ...valid,
+        starting_score: "20" as never,
+      }),
+    ).toBe(false);
+    expect(
+      isValidTemplateInput({ ...valid, starting_score: NaN }),
+    ).toBe(false);
+    // Absent is valid — the repository stores the 0 default.
+    expect(isValidTemplateInput(valid)).toBe(true);
+  });
+
   it("accepts a save-as draft shape (Custom picks + rule + typed name)", () => {
     // The New Game screen's "Save as template…" hands exactly this shape:
     // the manual draft (picks + leader rule) plus the typed name.
@@ -165,6 +192,29 @@ describe("picker row helpers (D-25)", () => {
     expect(keys).toContain("user:abc");
     expect(keys).toContain("custom");
     expect(keys).toHaveLength(BUILT_IN_TEMPLATES.length + 2);
+  });
+
+  it("user rows carry starting_score when stored; absent stays absent (D-26 pattern)", () => {
+    const rows = buildPickerRows([
+      { ...userTemplate("u1", "Handicap"), starting_score: -5 },
+      userTemplate("u2", "Plain"),
+    ]);
+    const withStart = rows.find((r) => r.key === "user:u1");
+    const withoutStart = rows.find((r) => r.key === "user:u2");
+    expect(
+      withStart && withStart.kind === "user" && withStart.starting_score,
+    ).toBe(-5);
+    // Legacy-style rows keep the field ABSENT (not undefined-valued).
+    expect(withoutStart && !("starting_score" in withoutStart)).toBe(true);
+  });
+
+  it("preset rows never carry starting_score (the catalog ships no field → 0)", () => {
+    const rows = buildPickerRows([]);
+    for (const row of rows) {
+      if (row.kind === "preset") {
+        expect("starting_score" in row).toBe(false);
+      }
+    }
   });
 
   it("user rows carry their stored values; the Custom row carries none", () => {

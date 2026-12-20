@@ -28,7 +28,13 @@ export class GamesRepository {
    * (game-templates, D-25): pass the user template's id when the game was
    * started from an unmodified user-template selection; omit it for Custom
    * drafts, preset selections, and legacy callers (the field stays ABSENT —
-   * never written as undefined). Each roster entry may carry the crayon
+   * never written as undefined). `startingScore` (starting-score) is the
+   * OPTIONAL 7th param, same optional-tail move as `templateId`: when
+   * provided it is persisted EXPLICITLY (even 0 — the always-snapshot
+   * treatment of quick_picks/leader_rule/allow_negative); omitted keeps the
+   * field ABSENT (legacy shape — readers resolve 0 via
+   * effectiveStartingScore). There is no update path for it: fixed at
+   * creation. Each roster entry may carry the crayon
    * color chosen in the add sheet; entries without one omit the field
    * (legacy-style rows fall back to index-cycling via effectiveCrayonColor).
    * Every player is stamped `position` = its roster-array index, so
@@ -41,6 +47,7 @@ export class GamesRepository {
     leaderRule: LeaderRule,
     allowNegative: boolean,
     templateId?: string,
+    startingScore?: number,
   ): Promise<Game> {
     const game: Game = {
       id: crypto.randomUUID(),
@@ -51,6 +58,9 @@ export class GamesRepository {
       leader_rule: leaderRule,
       allow_negative: allowNegative,
       ...(templateId !== undefined ? { template_id: templateId } : {}),
+      ...(startingScore !== undefined
+        ? { starting_score: startingScore }
+        : {}),
     };
     await this.db.transaction("rw", this.db.games, this.db.players, async () => {
       await this.db.games.add(game);

@@ -4,6 +4,7 @@
 // can add/adjust presets with zero migration or seed-flag logic. Editing a
 // preset = duplicate: the UI creates a user template pre-filled with the
 // preset's values (new id, user renames it).
+import { isValidStartingScore } from "./gameConfig";
 import { isValidPickList, QUICK_PICK_INCREMENT_DEFAULTS } from "./quickPick";
 import type { GameTemplate, LeaderRule } from "./types";
 
@@ -20,6 +21,11 @@ export interface TemplateInput {
    * explicit boolean (omitted → true, the ALLOW default), so half-typed
    * callers stay valid. */
   allow_negative?: boolean;
+  /** Default starting score for games started from this template
+   * (starting-score). Optional: the repository persists an explicit
+   * integer (omitted → 0), so half-typed callers stay valid. Integers
+   * only — negatives allowed everywhere, no cap (locked D-b). */
+  starting_score?: number;
 }
 
 /** Ordered built-in catalog (PLAN §6). Classic is pinned first because it is
@@ -56,6 +62,13 @@ function isAllowNegative(value: unknown): boolean {
   return value === undefined || typeof value === "boolean";
 }
 
+/** starting_score is unknown-tolerant like the rest of the shape: absent
+ * is valid (the repository defaults it to 0), a stored integer passes
+ * (D-b: negatives allowed everywhere, no cap), anything else is rejected. */
+function isStartingScore(value: unknown): boolean {
+  return value === undefined || isValidStartingScore(value);
+}
+
 /** Template names are non-empty after trim; NOT unique (ids are). */
 export function isValidTemplateName(name: unknown): boolean {
   return typeof name === "string" && name.trim().length > 0;
@@ -64,15 +77,19 @@ export function isValidTemplateName(name: unknown): boolean {
 /** Full save-validation (PLAN §5: fail-fast, never a silent bad row):
  * non-empty name + valid pick list (non-empty, non-zero ints, negatives
  * allowed) + valid leader rule + optional allow_negative boolean (D-26;
- * absent is valid — the repository stores the ALLOW default). Unknown-
- * tolerant shape, mirroring effectiveQuickPicks/effectiveLeaderRule —
- * callers may hand in half-typed data (e.g. a parsed draft) without a cast. */
+ * absent is valid — the repository stores the ALLOW default) + optional
+ * starting_score integer (starting-score D-b: integers only, negatives
+ * allowed everywhere, no cap; absent is valid — the repository stores 0).
+ * Unknown-tolerant shape, mirroring effectiveQuickPicks/
+ * effectiveLeaderRule — callers may hand in half-typed data (e.g. a parsed
+ * draft) without a cast. */
 export function isValidTemplateInput(input: TemplateInput): boolean {
   return (
     isValidTemplateName(input.name) &&
     isValidPickList(input.quick_picks) &&
     isLeaderRule(input.leader_rule) &&
-    isAllowNegative(input.allow_negative)
+    isAllowNegative(input.allow_negative) &&
+    isStartingScore(input.starting_score)
   );
 }
 
@@ -92,6 +109,9 @@ export type PickerRow =
       /** Stored template value (D-26); presets never carry it — they
        * resolve to the ALLOW default via effectiveAllowNegative. */
       allow_negative?: boolean;
+      /** Default starting score (starting-score); presets carry no field —
+       * it resolves to 0 via effectiveStartingScore. */
+      starting_score?: number;
     }
   | {
       kind: "user";
@@ -103,6 +123,9 @@ export type PickerRow =
       /** Carried from the stored row (D-26); ABSENT on legacy rows —
        * resolves to the ALLOW default via effectiveAllowNegative. */
       allow_negative?: boolean;
+      /** Carried from the stored row (starting-score); ABSENT on legacy
+       * rows — resolves to 0 via effectiveStartingScore. */
+      starting_score?: number;
     }
   | { kind: "custom"; key: string; name: string };
 
@@ -125,6 +148,11 @@ export function buildPickerRows(
       ...(template.allow_negative !== undefined
         ? { allow_negative: template.allow_negative }
         : {}),
+      // Presets ship no starting score (starting-score): conditional
+      // spread keeps it absent so effectiveStartingScore resolves 0.
+      ...(template.starting_score !== undefined
+        ? { starting_score: template.starting_score }
+        : {}),
     }),
   );
   const userRows: PickerRow[] = [...userTemplates]
@@ -142,6 +170,11 @@ export function buildPickerRows(
         // D-26: carry the stored value; legacy rows keep it absent.
         ...(template.allow_negative !== undefined
           ? { allow_negative: template.allow_negative }
+          : {}),
+        // starting-score: carry the stored default; legacy rows keep it
+        // absent (resolves to 0).
+        ...(template.starting_score !== undefined
+          ? { starting_score: template.starting_score }
           : {}),
       }),
     );

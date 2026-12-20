@@ -4,7 +4,12 @@ import { useDialogSheet } from "../hooks/useDialogSheet";
 import { navigate } from "../router";
 import { gamesRepo, templatesRepo } from "../state/repos";
 import { PickSelector } from "../components/PickSelector";
-import { CRAYON_COLORS, effectiveAllowNegative } from "../domain/gameConfig";
+import {
+  CRAYON_COLORS,
+  effectiveAllowNegative,
+  effectiveStartingScore,
+  isValidStartingScore,
+} from "../domain/gameConfig";
 import {
   BUILT_IN_TEMPLATES,
   buildPickerRows,
@@ -69,6 +74,18 @@ export default function NewGameScreen() {
   // presets carry no field and resolve to true, so the draft starts at the
   // same value. Draft retention: switching templates never resets it.
   const [allowNegative, setAllowNegative] = useState(true);
+  // Starting score (starting-score): per-game draft in the Template card,
+  // uniform across selection kinds. Controlled text draft (initial "0" —
+  // Classic carries no default); `touched` marks a manual edit so the
+  // override STICKS across template switches (draft retention — same rule
+  // as picks/leader/negatives). While untouched, selecting a template
+  // re-seeds the field from that row's default; Custom never re-seeds (no
+  // default exists). Parsed + integer-validated at Start (D-b).
+  const [startingScoreText, setStartingScoreText] = useState("0");
+  const [startingScoreTouched, setStartingScoreTouched] = useState(false);
+  const [startingScoreError, setStartingScoreError] = useState<
+    string | null
+  >(null);
   // Picker sheet search query (reset on every open).
   const [templateQuery, setTemplateQuery] = useState("");
   // Save-as sheet (Custom draft → user template): name + validation cue.
@@ -79,6 +96,19 @@ export default function NewGameScreen() {
   const rows = buildPickerRows(userTemplates);
   const selectedRow = findPickerRow(rows, selectionKey) ?? rows[0];
   const visibleRows = filterPickerRows(rows, templateQuery);
+
+  // Starting-score derivation (starting-score): the selected row's default
+  // (Custom carries none → 0) and the sticky-override hint — shown when a
+  // touched draft differs from the default (hidden for Custom). Unparseable
+  // or empty text counts as differing, so the default stays discoverable.
+  const selectedDefaultStartingScore =
+    selectedRow.kind === "custom" ? 0 : effectiveStartingScore(selectedRow);
+  const startingScoreDraft = Number(startingScoreText.trim());
+  const showStartingScoreDefaultHint =
+    startingScoreTouched &&
+    selectedRow.kind !== "custom" &&
+    (!Number.isFinite(startingScoreDraft) ||
+      startingScoreDraft !== selectedDefaultStartingScore);
 
   // Load user templates once on mount; a failure degrades the picker to
   // presets + Custom and must never block starting a game (PLAN §7).
@@ -136,9 +166,14 @@ export default function NewGameScreen() {
 
   /** Tap a picker row: select it and close. The Custom draft (picks +
    * leader rule + negative-scores option) is untouched by the switch —
-   * draft retention (TASKS 4). */
+   * draft retention (TASKS 4). The starting-score draft (starting-score)
+   * re-seeds from the row's default ONLY while untouched; a typed override
+   * sticks across switches, and Custom never re-seeds (no default). */
   function selectTemplate(row: PickerRow) {
     setSelectionKey(row.key);
+    if (!startingScoreTouched && row.kind !== "custom") {
+      setStartingScoreText(String(effectiveStartingScore(row)));
+    }
     pickerSheet.closeSheet();
   }
 
@@ -153,12 +188,23 @@ export default function NewGameScreen() {
    * the user sees its read-only summary right away. */
   async function saveAsTemplate() {
     if (savingAs) return;
+    // Starting score (starting-score): the per-game draft rides into the
+    // saved template as its new default. Non-integer text fails fast with
+    // the cue, nothing written (D-b: integers only, negatives allowed).
+    const startingText = startingScoreText.trim();
+    const startingScore = Number(startingText);
+    if (startingText === "" || !isValidStartingScore(startingScore)) {
+      setSaveError("Starting score must be a whole number.");
+      return;
+    }
     const input: TemplateInput = {
       name: saveName.trim(),
       quick_picks: picks,
       leader_rule: leaderRule,
       // Carry the draft's resolved option (D-26) into the saved template.
       allow_negative: allowNegative,
+      // Carry the starting-score draft into the template default.
+      starting_score: startingScore,
     };
     if (!isValidTemplateInput(input)) {
       setSaveError(
@@ -223,6 +269,16 @@ export default function NewGameScreen() {
 
   async function startGame() {
     if (!canStart || starting) return;
+    // Starting score (starting-score): integer required at Start — fail
+    // fast, nothing created (D-b: negatives allowed everywhere, no
+    // clamp-at-0 gating, no magnitude cap).
+    const startingText = startingScoreText.trim();
+    const startingScore = Number(startingText);
+    if (startingText === "" || !isValidStartingScore(startingScore)) {
+      setStartingScoreError("Starting score must be a whole number.");
+      return;
+    }
+    setStartingScoreError(null);
     setStarting(true);
     try {
       const game = await gamesRepo.createStartedGame(
@@ -246,6 +302,10 @@ export default function NewGameScreen() {
         // Provenance only (D-25): user templates carry an id; preset
         // selections and Custom drafts store none.
         selectedRow.kind === "user" ? selectedRow.id : undefined,
+        // Starting score (starting-score): the per-game draft snapshots
+        // onto the game row — uniform across selection kinds (explicit,
+        // even 0; the screen always passes the resolved draft).
+        startingScore,
       );
       navigate(`/game/${game.id}`);
     } catch (error) {
@@ -432,6 +492,43 @@ export default function NewGameScreen() {
             </div>
           )}
         </div>
+        {/* Starting score (starting-score): per-game field in the Template
+            card BELOW the viewing section — uniform across selection kinds
+            (preset / user template / Custom). Label ABOVE the input with a
+            ≥12px gap (D-21); integer input, negatives allowed everywhere
+            (D-b). Untouched selection inherits the row's default; a typed
+            override sticks across template switches (quiet hint below). */}
+        <label className="field-label" htmlFor="starting-score-input">
+          Starting score
+        </label>
+        <input
+          id="starting-score-input"
+          data-testid="starting-score-input"
+          type="text"
+          inputMode="numeric"
+          placeholder="0"
+          autoComplete="off"
+          value={startingScoreText}
+          onChange={(event) => {
+            setStartingScoreText(event.target.value);
+            setStartingScoreTouched(true);
+            if (startingScoreError) setStartingScoreError(null);
+          }}
+        />
+        {startingScoreError && (
+          <p
+            data-testid="starting-score-error"
+            role="alert"
+            className="clamp-cue"
+          >
+            {startingScoreError}
+          </p>
+        )}
+        {showStartingScoreDefaultHint && (
+          <p data-testid="starting-score-default-hint" className="hint">
+            Template default: {selectedDefaultStartingScore}
+          </p>
+        )}
       </section>
       <h2>Players</h2>
       <ul data-testid="player-list" className="list" aria-label="Players">
