@@ -741,7 +741,7 @@ export default function GameScreen({ gameId }: Props) {
           <section
             ref={sheetRef}
             tabIndex={-1}
-            className={`sheet ${sheetColorClass}${sheetOpen ? " open" : ""}`}
+            className={`sheet sheet-adjust ${sheetColorClass}${sheetOpen ? " open" : ""}`}
             data-testid="adjust-sheet"
             role="dialog"
             aria-modal="true"
@@ -763,84 +763,98 @@ export default function GameScreen({ gameId }: Props) {
                 Done
               </button>
             </div>
-            <div className="sheet-score">
-              {sheetRow?.total ?? 0}
-            </div>
-            <p data-testid="sheet-round-cue" className="sheet-round-cue">
-              Recording in Round {activeRound}
-            </p>
-            <div className="sheet-chips">
-              {increments.map((increment) => (
-                <button
-                  key={increment}
-                  data-testid={`chip-${sheetPlayer.name}-${increment}`}
-                  className={increment > 0 ? "positive" : "penalty"}
-                  disabled={mutationPending}
-                  aria-label={
-                    increment > 0
-                      ? `Add ${increment} to ${sheetPlayer.name}`
-                      : `Subtract ${-increment} from ${sheetPlayer.name}`
-                  }
-                  onClick={() => void applyDelta(sheetPlayer, increment)}
-                >
-                  {`${increment > 0 ? "+" : ""}${increment}`}
-                </button>
-              ))}
-            </div>
-            <div className="row corrections">
-              <button
-                data-testid={`undo-${sheetPlayer.name}`}
-                disabled={mutationPending || !lastEventByPlayer[sheetPlayer.id]}
-                aria-label={`Undo ${sheetPlayer.name}'s latest change`}
-                onClick={() => void undo(sheetPlayer)}
-              >
-                Undo
-              </button>
-              <button
-                data-testid={`edit-${sheetPlayer.name}`}
-                disabled={mutationPending}
-                aria-label={`Edit ${sheetPlayer.name}'s score`}
-                onClick={() =>
-                  setEditingPlayerId(
-                    editingPlayerId === sheetPlayer.id ? null : sheetPlayer.id,
-                  )
-                }
-              >
-                Edit score
-              </button>
-            </div>
-            {editingPlayerId === sheetPlayer.id && (
-              <div className="row sheet-edit">
-                <input
-                  ref={editInput}
-                  data-testid={`edit-input-${sheetPlayer.name}`}
-                  type="number"
-                  // min=0 only mirrors the clamp when negatives are off
-                  // (D-26); with the option allowed the input goes negative.
-                  min={allowNegative ? undefined : 0}
-                  step={1}
-                  inputMode="numeric"
-                  placeholder={`Set ${sheetPlayer.name}'s score`}
-                  aria-label={`New score for ${sheetPlayer.name}`}
-                />
-                <button
-                  data-testid={`save-edit-${sheetPlayer.name}`}
-                  className="primary"
-                  disabled={mutationPending}
-                  onClick={() => void saveEdit(sheetPlayer)}
-                >
-                  Save
-                </button>
+            <div className="sheet-cols">
+              <div className="sheet-col sheet-col-primary">
+                <div className="sheet-score">
+                  {sheetRow?.total ?? 0}
+                </div>
+                <p data-testid="sheet-round-cue" className="sheet-round-cue">
+                  Recording in Round {activeRound}
+                </p>
+                <div className="sheet-chips">
+                  {increments.map((increment) => (
+                    <button
+                      key={increment}
+                      data-testid={`chip-${sheetPlayer.name}-${increment}`}
+                      className={increment > 0 ? "positive" : "penalty"}
+                      disabled={mutationPending}
+                      aria-label={
+                        increment > 0
+                          ? `Add ${increment} to ${sheetPlayer.name}`
+                          : `Subtract ${-increment} from ${sheetPlayer.name}`
+                      }
+                      onClick={() => void applyDelta(sheetPlayer, increment)}
+                    >
+                      {`${increment > 0 ? "+" : ""}${increment}`}
+                    </button>
+                  ))}
+                </div>
               </div>
-            )}
-            <p data-testid="sheet-stamp" className="sheet-stamp">
-              New points are stamped with Round {activeRound}.
-            </p>
-            {clampCue && (
-              <p data-testid="clamp-cue" role="status" className="clamp-cue">
-                {clampCue}
-              </p>
-            )}
+              <div className="sheet-col sheet-col-secondary">
+                <div className="row corrections">
+                  <button
+                    data-testid={`undo-${sheetPlayer.name}`}
+                    disabled={
+                      mutationPending || !lastEventByPlayer[sheetPlayer.id]
+                    }
+                    aria-label={`Undo ${sheetPlayer.name}'s latest change`}
+                    onClick={() => void undo(sheetPlayer)}
+                  >
+                    Undo
+                  </button>
+                  <button
+                    data-testid={`edit-${sheetPlayer.name}`}
+                    disabled={mutationPending}
+                    aria-label={`Edit ${sheetPlayer.name}'s score`}
+                    onClick={() =>
+                      setEditingPlayerId(
+                        editingPlayerId === sheetPlayer.id
+                          ? null
+                          : sheetPlayer.id,
+                      )
+                    }
+                  >
+                    Edit score
+                  </button>
+                </div>
+                {editingPlayerId === sheetPlayer.id && (
+                  <div className="row sheet-edit">
+                    <input
+                      ref={editInput}
+                      data-testid={`edit-input-${sheetPlayer.name}`}
+                      type="number"
+                      // min=0 only mirrors the clamp when negatives are off
+                      // (D-26); with the option allowed the input goes negative.
+                      min={allowNegative ? undefined : 0}
+                      step={1}
+                      inputMode="numeric"
+                      placeholder={`Set ${sheetPlayer.name}'s score`}
+                      aria-label={`New score for ${sheetPlayer.name}`}
+                    />
+                    <button
+                      data-testid={`save-edit-${sheetPlayer.name}`}
+                      className="primary"
+                      disabled={mutationPending}
+                      onClick={() => void saveEdit(sheetPlayer)}
+                    >
+                      Save
+                    </button>
+                  </div>
+                )}
+                <p data-testid="sheet-stamp" className="sheet-stamp">
+                  New points are stamped with Round {activeRound}.
+                </p>
+                {clampCue && (
+                  <p
+                    data-testid="clamp-cue"
+                    role="status"
+                    className="clamp-cue"
+                  >
+                    {clampCue}
+                  </p>
+                )}
+              </div>
+            </div>
           </section>
         </>
       )}

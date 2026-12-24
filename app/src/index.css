@@ -642,10 +642,27 @@ input::placeholder {
   padding: var(--space-4);
   transform: translateY(calc(100% + 24px));
   transition: transform var(--motion-base) var(--ease-standard);
+  /* Scroll fallback: landscape gives the sheet a definite height
+     (top+bottom), so tall content (edit row + clamp cue on short
+     viewports) scrolls inside the sheet instead of clipping. Portrait
+     sheets are content-height, so this never scrolls or clips there.
+     overflow-x clip blocks any stray horizontal scrollbar; overscroll
+     contain stops scroll-chaining to the grid behind the scrim. */
+  overflow-y: auto;
+  overflow-x: clip;
+  overscroll-behavior: contain;
 }
 
 .sheet.open {
   transform: translateY(0);
+}
+
+/* Two-column wrapper for the adjust sheet. In portrait `display: contents`
+   generates no box, so children lay out exactly as direct children of
+   .sheet — pixel-identical portrait. The landscape media query turns it
+   into the column grid. */
+.sheet-cols {
+  display: contents;
 }
 
 .sheet-head {
@@ -705,7 +722,8 @@ input::placeholder {
   margin: var(--space-3) 0 0;
 }
 
-/* Landscape: the adjustment card docks on the right; grid becomes 2×2. */
+/* Landscape: sheets dock on the right; the adjustment sheet widens to a
+   two-column layout (min(560px, 100vw-20px)); grid becomes 2×2. */
 @media (orientation: landscape) {
   .player-grid {
     grid-template-columns: repeat(2, 1fr);
@@ -731,6 +749,38 @@ input::placeholder {
 
   .sheet.open {
     transform: translateX(0);
+  }
+
+  /* Adjust sheet only: widen to the two-column comfort floor, capped so a
+     visible strip of the player grid stays left of the sheet. The lifecycle
+     and template sheets keep the 340px dock above. */
+  .sheet.sheet-adjust {
+    width: min(560px, calc(100vw - 20px));
+  }
+
+  /* Two-column grid: primary (score, round cue, chips) left, secondary
+     (corrections, edit, stamp, clamp cue) right. minmax(0,·) tracks
+     prevent blowout; 12px gap matches the D-14 sticker-shadow clear-space
+     precedent used by .home-menu. */
+  .sheet-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  /* Flex columns: flex items never collapse margins, so each child's
+     existing margins apply verbatim — the same vertical rhythm as
+     portrait's collapsed layout. */
+  .sheet-col {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Narrower left column: a 6+-chip game wraps to a second row instead of
+     overflowing horizontally (chips keep flex: 1 1 0; min-width: 48px).
+     Landscape-only ⇒ portrait untouched. */
+  .sheet-chips {
+    flex-wrap: wrap;
   }
 
   .sheet-score {

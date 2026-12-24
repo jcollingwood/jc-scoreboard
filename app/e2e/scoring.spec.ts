@@ -112,10 +112,10 @@ test.describe("scoring", () => {
     const box = await sheet.boundingBox();
     expect(box).not.toBeNull();
     if (!box) return;
-    // Docked on the right side (not a bottom sheet): right edge flush with
-    // the viewport, starting under the slim header without overlapping it.
+    // Docked on the right, expanded to fill available width (min(560px, 100vw-20px))
+    // while still leaving a visible strip of the player grid on the left.
     expect(box.x + box.width).toBeGreaterThan(844 - 20);
-    expect(box.x).toBeGreaterThan(844 / 2);
+    expect(box.x).toBeGreaterThan(100);
     expect(box.y).toBeLessThan(100);
     const header = await page.getByTestId("game-header").boundingBox();
     expect(header).not.toBeNull();
@@ -124,6 +124,24 @@ test.describe("scoring", () => {
       expect(box.y).toBeGreaterThanOrEqual(header.y + header.height);
     }
     await closePlayerCard(page);
+  });
+
+  test("adjustment sheet columns grid in landscape, stack in portrait", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await createStartedGame(page, "Cols Game", ["Alice", "Bob"]);
+    await openPlayerCard(page, "Alice");
+    const cols = page.getByTestId("adjust-sheet").locator(".sheet-cols");
+    expect(
+      await cols.evaluate((el) => getComputedStyle(el).display),
+    ).toBe("grid");
+    await closePlayerCard(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openPlayerCard(page, "Alice");
+    expect(
+      await cols.evaluate((el) => getComputedStyle(el).display),
+    ).toBe("contents");
   });
 
   test("adjustment card closes via scrim tap and Escape", async ({ page }) => {
