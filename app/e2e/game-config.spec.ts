@@ -173,13 +173,13 @@ test.describe("game-config: templates", () => {
     await page.goto("/#/new");
 
     // Classic preset (default): read-only summary of the template's OWN
-    // values (verbatim, D-25). Mini chips are unsigned summaries (prototype
-    // 03) — the tappable scoring chips stay signed.
+    // values (verbatim, D-25). Mini chips are ALWAYS SIGNED like every
+    // other score display (+ for positives; negatives carry their own −).
     await expect(page.getByTestId("template-view-preset")).toBeVisible();
     for (const [value, text] of [
-      ["1", "1"],
-      ["5", "5"],
-      ["10", "10"],
+      ["1", "+1"],
+      ["5", "+5"],
+      ["10", "+10"],
     ] as const) {
       const chip = page.getByTestId(`mini-chip-${value}`);
       await expect(chip).toBeVisible();

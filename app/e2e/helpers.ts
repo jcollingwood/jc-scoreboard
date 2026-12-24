@@ -85,6 +85,43 @@ export async function setGameAllowNegative(
   );
 }
 
+/** Override a stored game row's quick_picks snapshot directly in IndexedDB
+ * (same raw-IDB pattern as setGameAllowNegative). Test-side path for specs
+ * that need a negative quick pick (e.g. −1): games are born with the
+ * template's picks ([1,5,10] for Classic), so specs needing a −1 chip flip
+ * the stored snapshot and reload. */
+export async function setGameQuickPicks(
+  page: Page,
+  gameId: string,
+  quickPicks: number[],
+): Promise<void> {
+  await page.evaluate(
+    async ({ id, picks }: { id: string; picks: number[] }) => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const req = indexedDB.open("jc-scoreboard");
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction("games", "readwrite");
+        const store = tx.objectStore("games");
+        const getReq = store.get(id);
+        getReq.onsuccess = () => {
+          const row = getReq.result as Record<string, unknown> | undefined;
+          if (row) {
+            row.quick_picks = picks;
+            store.put(row);
+          }
+        };
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+    },
+    { id: gameId, picks: quickPicks },
+  );
+}
+
 /** Create a started game with the given players via the New Game page (#/new)
  * and land on its scoring screen. The template selection stays on the default
  * Classic preset: quick picks [1,5,10], leader rule "high" (game-templates
@@ -95,6 +132,11 @@ export async function setGameAllowNegative(
  * clamp-coverage specs need the option off because new games are born ALLOW
  * (D-26). Omitted/true leaves the born-with-ALLOW default untouched.
  *
+ * `opts.quickPicks` overrides the game's stored quick_picks snapshot
+ * (setGameQuickPicks + reload) so specs can start a game whose chips include
+ * a negative value (e.g. [-1, 1, 5, 10]). Omitted keeps the Classic default
+ * [1,5,10] unchanged.
+ *
  * `opts.startingScore` fills the New Game Template-card starting-score field
  * (starting-score): screen-level state, uniform across selection kinds — no
  * Custom switch needed. Omitted leaves the field at its "0" draft. */
@@ -102,7 +144,11 @@ export async function createStartedGame(
   page: Page,
   gameName: string,
   playerNames: string[],
-  opts: { allowNegative?: boolean; startingScore?: number } = {},
+  opts: {
+    allowNegative?: boolean;
+    startingScore?: number;
+    quickPicks?: number[];
+  } = {},
 ): Promise<void> {
   await page.goto("/");
   await page.getByTestId("new-game-button").click();
@@ -116,10 +162,15 @@ export async function createStartedGame(
     await addPlayerViaSheet(page, name);
   }
   await page.getByTestId("start-game-button").click();
-  if (opts.allowNegative === false) {
+  if (opts.quickPicks !== undefined || opts.allowNegative === false) {
     await page.waitForURL(/#\/game\//);
     const gameId = new URL(page.url()).hash.slice("#/game/".length);
-    await setGameAllowNegative(page, gameId, false);
+    if (opts.quickPicks !== undefined) {
+      await setGameQuickPicks(page, gameId, opts.quickPicks);
+    }
+    if (opts.allowNegative === false) {
+      await setGameAllowNegative(page, gameId, false);
+    }
     await page.reload();
   }
 }

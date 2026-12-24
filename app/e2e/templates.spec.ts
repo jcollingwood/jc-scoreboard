@@ -134,7 +134,7 @@ test.describe("template picker (New Game)", () => {
     await page.getByTestId("template-chooser-row").click();
     await expect(page.getByTestId("template-sheet")).toBeVisible();
 
-    // Order: 5 presets in catalog order, then users alphabetical
+    // Order: 4 presets in catalog order, then users alphabetical
     // ("alpha picks" < "Zebra Picks", case-insensitive), Custom LAST.
     const rowNames = await page
       .getByTestId("template-sheet")
@@ -146,7 +146,6 @@ test.describe("template picker (New Game)", () => {
       "Classic",
       "Cornhole",
       "Basketball",
-      "Golf",
       "Penalty",
       "alpha picks",
       "Zebra Picks",
@@ -168,9 +167,9 @@ test.describe("template picker (New Game)", () => {
     ).toHaveCount(0);
 
     // Search filter: case-insensitive substring; no match → empty hint.
-    await page.getByTestId("template-search-input").fill("golf");
+    await page.getByTestId("template-search-input").fill("corn");
     await expect(
-      page.locator("[data-template-name='Golf']"),
+      page.locator("[data-template-name='Cornhole']"),
     ).toBeVisible();
     await expect(page.getByTestId("template-row-preset-0")).toHaveCount(0);
     await expect(page.getByTestId("template-row-custom")).toHaveCount(0);
@@ -248,8 +247,9 @@ test.describe("template management (#/templates)", () => {
     // 1, 5 — the dropped 10 is gone from the copy.
     await expect(row.locator(".mini-chip")).toHaveCount(2);
     await expect(row.locator(".leader")).toContainText("High");
-    // The presets themselves are untouched (still 5 tagged rows).
-    await expect(page.locator(".mgmt-row .tag")).toHaveCount(5);
+    // The presets themselves are untouched (still 4 tagged rows — Golf
+    // removed from the built-in catalog).
+    await expect(page.locator(".mgmt-row .tag")).toHaveCount(4);
   });
 
   test("template edits persist across a reload", async ({ page }) => {

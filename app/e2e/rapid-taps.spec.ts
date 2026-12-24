@@ -54,10 +54,13 @@ async function doubleTap(page: Page, testId: string) {
 }
 
 test.describe("rapid-tap races (M1 regression)", () => {
-  test("double-tapping decrement on a total of 1 never goes below 0 and appends only one event", async ({
+  test("double-tapping the −1 chip on a total of 1 never goes below 0 and appends only one event", async ({
     page,
   }) => {
-    await createStartedGame(page, "Rapid Decrement", ["Alice"]);
+    // Quick picks extended with −1 so the decrement chip is the tap target.
+    await createStartedGame(page, "Rapid Decrement", ["Alice"], {
+      quickPicks: [-1, 1, 5, 10],
+    });
     await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-1").click();
     await expect(page.getByTestId("total-Alice")).toHaveText("1");
@@ -65,7 +68,7 @@ test.describe("rapid-tap races (M1 regression)", () => {
     const before = await readRawEvents(page);
     expect(before).toHaveLength(1);
 
-    await doubleTap(page, "sub-Alice");
+    await doubleTap(page, "chip-Alice--1");
     await expect(page.getByTestId("total-Alice")).toHaveText("0");
 
     const after = await readRawEvents(page);
@@ -84,10 +87,13 @@ test.describe("rapid-tap races (M1 regression)", () => {
   test("double-tapping undo appends exactly one compensating event", async ({
     page,
   }) => {
-    await createStartedGame(page, "Rapid Undo", ["Bob"]);
+    // Quick picks extended with −1 so the decrement chip is the tap target.
+    await createStartedGame(page, "Rapid Undo", ["Bob"], {
+      quickPicks: [-1, 1, 5, 10],
+    });
     await openPlayerCard(page, "Bob");
     await page.getByTestId("chip-Bob-5").click(); // +5
-    await page.getByTestId("sub-Bob").click(); // −1 (latest = −1)
+    await page.getByTestId("chip-Bob--1").click(); // −1 (latest = −1)
     await expect(page.getByTestId("total-Bob")).toHaveText("4");
 
     const before = await readRawEvents(page);

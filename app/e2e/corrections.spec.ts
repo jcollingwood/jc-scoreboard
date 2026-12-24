@@ -61,11 +61,14 @@ test.describe("corrections", () => {
   test("undo appends a compensating event for the latest event and preserves the log", async ({
     page,
   }) => {
-    await createStartedGame(page, "Undo Game", ["Bob", "Cara"]);
+    // Quick picks extended with −1 so the decrement chip is the tap target.
+    await createStartedGame(page, "Undo Game", ["Bob", "Cara"], {
+      quickPicks: [-1, 1, 5, 10],
+    });
 
     await openPlayerCard(page, "Bob");
     await page.getByTestId("chip-Bob-5").click(); // Bob +5
-    await page.getByTestId("sub-Bob").click(); // Bob −1 (latest = −1)
+    await page.getByTestId("chip-Bob--1").click(); // Bob −1 (latest = −1)
     await closePlayerCard(page);
     await openPlayerCard(page, "Cara");
     await page.getByTestId("chip-Cara-10").click(); // Cara +10

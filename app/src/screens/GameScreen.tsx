@@ -425,11 +425,10 @@ export default function GameScreen({ gameId }: Props) {
     await refresh();
   }
 
-  /** Apply a signed delta (positive chip or negative penalty). Clamp
+  /** Apply a signed delta (every quick-pick chip routes through here). Clamp
    * invariant (only when the game does NOT allow negatives, D-26): block
-   * with the clamp cue when total + delta < 0 — no event is appended. The
-   * −1 button and every chip route through here, so penalties can never
-   * push a total below 0 when the option is off. */
+   * with the clamp cue when total + delta < 0 — no event is appended. So
+   * penalties can never push a total below 0 when the option is off. */
   async function applyDelta(player: Player, delta: number) {
     await guard(async () => {
       const current = rows.find((r) => r.player.id === player.id)?.total ?? 0;
@@ -771,20 +770,11 @@ export default function GameScreen({ gameId }: Props) {
               Recording in Round {activeRound}
             </p>
             <div className="sheet-chips">
-              <button
-                data-testid={`sub-${sheetPlayer.name}`}
-                className="chip-sub"
-                disabled={mutationPending}
-                aria-label={`Decrease ${sheetPlayer.name}`}
-                onClick={() => void applyDelta(sheetPlayer, -1)}
-              >
-                −
-              </button>
               {increments.map((increment) => (
                 <button
                   key={increment}
                   data-testid={`chip-${sheetPlayer.name}-${increment}`}
-                  className={increment > 0 ? "primary" : "penalty"}
+                  className={increment > 0 ? "positive" : "penalty"}
                   disabled={mutationPending}
                   aria-label={
                     increment > 0

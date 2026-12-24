@@ -44,8 +44,6 @@ export const BUILT_IN_TEMPLATES: readonly TemplateInput[] = [
   { name: "Cornhole", quick_picks: [1, 3], leader_rule: "high" },
   // Free throw / field goal / three.
   { name: "Basketball", quick_picks: [1, 2, 3], leader_rule: "high" },
-  // Stroke play — lowest wins; demonstrates the "low" rule.
-  { name: "Golf", quick_picks: [1, 2, 3], leader_rule: "low" },
   // All-negative counting, closest to zero leads; demonstrates negative picks
   // (revives D-21's deferred "Penalty template").
   { name: "Penalty", quick_picks: [-1, -5, -10], leader_rule: "high" },

@@ -76,7 +76,7 @@ export function PickSelector({
               type="button"
               data-testid={`pick-toggle-${candidate}`}
               className={`pick-toggle${
-                selected ? (candidate > 0 ? " primary" : " danger-filled") : ""
+                selected ? (candidate > 0 ? " positive" : " danger-filled") : ""
               }`}
               aria-pressed={selected}
               disabled={disabled}

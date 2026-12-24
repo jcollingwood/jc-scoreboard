@@ -18,18 +18,16 @@ describe("BUILT_IN_TEMPLATES", () => {
     expect(BUILT_IN_TEMPLATES[0]?.name).toBe("Classic");
   });
 
-  it("ships the five PLAN §6 presets in order", () => {
+  it("ships the built-in presets in order", () => {
     expect(BUILT_IN_TEMPLATES.map((t) => t.name)).toEqual([
       "Classic",
       "Cornhole",
       "Basketball",
-      "Golf",
       "Penalty",
     ]);
     expect(BUILT_IN_TEMPLATES.map((t) => t.quick_picks)).toEqual([
       [1, 5, 10],
       [1, 3],
-      [1, 2, 3],
       [1, 2, 3],
       [-1, -5, -10],
     ]);
@@ -37,7 +35,6 @@ describe("BUILT_IN_TEMPLATES", () => {
       "high",
       "high",
       "high",
-      "low", // Golf demonstrates the "low" rule
       "high",
     ]);
   });
@@ -174,7 +171,6 @@ describe("picker row helpers (D-25)", () => {
       "Classic",
       "Cornhole",
       "Basketball",
-      "Golf",
       "Penalty",
       // users alphabetical, case-insensitive ("Alpha" < "mid" < "zebra")
       "Alpha",
@@ -230,7 +226,9 @@ describe("picker row helpers (D-25)", () => {
 
   it("filterPickerRows matches names case-insensitively; blank query keeps all", () => {
     const rows = buildPickerRows([]);
-    expect(filterPickerRows(rows, "GOL").map((r) => r.name)).toEqual(["Golf"]);
+    expect(filterPickerRows(rows, "COR").map((r) => r.name)).toEqual([
+      "Cornhole",
+    ]);
     expect(filterPickerRows(rows, "custom").map((r) => r.name)).toEqual([
       "Custom",
     ]);
