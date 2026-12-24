@@ -609,6 +609,14 @@ export default function GameScreen({ gameId }: Props) {
   const sheetIndex = rows.findIndex((r) => r.player.id === sheetPlayerId);
   const sheetRow = sheetIndex >= 0 ? rows[sheetIndex] : undefined;
   const sheetPlayer = sheetRow?.player;
+  // NEW — dock side (Change B), derived from the roster index (no DOM
+  // measurement): the landscape grid is 2 columns, so the side is
+  // column parity (index % 2); the portrait grid is 1 full-width column,
+  // so the side is the top/bottom half (index * 2 < roster length).
+  // CSS media queries decide which pair is styled where — rotation
+  // re-docks with zero JS.
+  const sheetDockLeft = sheetIndex >= 0 && sheetIndex % 2 === 0;
+  const sheetDockTop = sheetIndex >= 0 && sheetIndex * 2 < rows.length;
   const sheetLeader = sheetPlayer != null && leaderIds.has(sheetPlayer.id);
   // Stored crayon per player (game-config); legacy players fall back to the
   // index-cycle color they would have received before colors were choosable.
@@ -741,7 +749,7 @@ export default function GameScreen({ gameId }: Props) {
           <section
             ref={sheetRef}
             tabIndex={-1}
-            className={`sheet sheet-adjust ${sheetColorClass}${sheetOpen ? " open" : ""}`}
+            className={`sheet sheet-adjust ${sheetColorClass}${sheetOpen ? " open" : ""}${sheetDockLeft ? " dock-left" : " dock-right"}${sheetDockTop ? " dock-top" : " dock-bottom"}`}
             data-testid="adjust-sheet"
             role="dialog"
             aria-modal="true"

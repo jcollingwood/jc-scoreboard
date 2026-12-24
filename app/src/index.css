@@ -701,13 +701,21 @@ input::placeholder {
 }
 
 .sheet-chips {
-  display: flex;
+  display: grid;
+  /* Change A: chips spread across rows instead of one cramped row.
+     auto-fit + 80px floor = 3 tracks at every realistic width in both
+     orientations (320px portrait phone and 568px landscape are the
+     binding cases); empty tracks collapse, so a 2-chip set (Cornhole
+     [1,3]) stretches to fill the row exactly like the old flex: 1 1 0. */
+  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
   gap: var(--space-2);
 }
 
 .sheet-chips > button {
-  flex: 1 1 0;
-  min-width: var(--tap-target);
+  /* Grid tracks govern width (floor 80px > 48px tap target); the old
+     `flex: 1 1 0` is meaningless on grid items and `min-width:
+     var(--tap-target)` is redundant under the track floor — both
+     deleted. min-height/padding/font unchanged. */
   min-height: 56px;
   padding: 0;
   font: var(--weight-display) var(--text-lg)/1 var(--font-display);
@@ -758,6 +766,21 @@ input::placeholder {
     width: min(560px, calc(100vw - 20px));
   }
 
+  /* Left-column players (even roster indices in the 2-col landscape
+     grid): mirror the dock to the left edge. Same width/height as the
+     right dock; the slide-in origin mirrors too — closed state fully
+     off-screen LEFT (right edge lands at 10 - 24 = -14px, mirroring
+     the right dock's left edge at vw + 14). */
+  .sheet.sheet-adjust.dock-left {
+    left: 10px;
+    right: auto;
+    transform: translateX(calc(-100% - 24px));
+  }
+
+  .sheet.sheet-adjust.dock-left.open {
+    transform: translateX(0);
+  }
+
   /* Two-column grid: primary (score, round cue, chips) left, secondary
      (corrections, edit, stamp, clamp cue) right. minmax(0,·) tracks
      prevent blowout; 12px gap matches the D-14 sticker-shadow clear-space
@@ -774,13 +797,6 @@ input::placeholder {
   .sheet-col {
     display: flex;
     flex-direction: column;
-  }
-
-  /* Narrower left column: a 6+-chip game wraps to a second row instead of
-     overflowing horizontally (chips keep flex: 1 1 0; min-width: 48px).
-     Landscape-only ⇒ portrait untouched. */
-  .sheet-chips {
-    flex-wrap: wrap;
   }
 
   .sheet-score {
@@ -805,6 +821,38 @@ input::placeholder {
 
   .home-menu > .card {
     margin-bottom: 0;
+  }
+}
+
+/* ---------- Adjustment-sheet dock variants (Change B) ---------- */
+
+/* Portrait top dock: top-half roster indices of the 1-column grid.
+   Mirrors the bottom-dock base — content-height card hanging below the
+   header, sliding DOWN. Scoped to the portrait MQ so the landscape
+   right/left dock stays authoritative for every landscape sheet (the
+   base .sheet rule's bottom:10px must not leak a top-anchored sheet
+   into a stretched full-height box either — hence bottom:auto). */
+@media (orientation: portrait) {
+  .sheet.sheet-adjust.dock-top {
+    /* Clears the header bar (12px screen padding + 56px bar + 8px
+       margin = 68px; 76px matches the landscape dock's clearance). */
+    top: 76px;
+    bottom: auto;
+    /* Content-height card, capped so tall content (edit row + clamp
+       cue) scrolls inside the sheet via the base overflow-y:auto —
+       same interplay the landscape sheet already has. 86 = 76 + 10
+       (bottom margin mirrors the base sheet's bottom:10px). */
+    max-height: calc(100vh - 86px);
+    max-height: calc(100dvh - 86px);
+    /* Closed: fully above the viewport (76px offset + 24px clearance),
+       mirroring the bottom dock's translateY(calc(100% + 24px)).
+       NOTE: -100% alone is NOT enough — the sheet's top is at 76px,
+       so the translate must exceed the offset; 100px = 76 + 24. */
+    transform: translateY(calc(-100% - 100px));
+  }
+
+  .sheet.sheet-adjust.dock-top.open {
+    transform: translateY(0);
   }
 }
 
