@@ -94,7 +94,9 @@ test.describe("scoring", () => {
     expect(overflow.bodyScrollWidth).toBeLessThanOrEqual(overflow.innerWidth);
   });
 
-  test("adjustment card docks on the right in landscape", async ({ page }) => {
+  test("adjustment card docks on the side of the player's column in landscape", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 844, height: 390 });
     await createStartedGame(page, "Landscape Game", ["Alice", "Bob"]);
     // Dismiss the first-run install hint: while visible it pushes the header
@@ -104,6 +106,8 @@ test.describe("scoring", () => {
     await expect(page.getByTestId("install-hint")).toHaveCount(0);
     await expect(page.getByTestId("scoring-view")).toBeVisible();
 
+    // Alice is roster index 0 — even, so the 2-column landscape grid puts
+    // her card in the LEFT column: the sheet docks LEFT.
     await openPlayerCard(page, "Alice");
     // Let the slide-in transition (240ms) settle before measuring.
     await page.waitForTimeout(400);
@@ -112,10 +116,10 @@ test.describe("scoring", () => {
     const box = await sheet.boundingBox();
     expect(box).not.toBeNull();
     if (!box) return;
-    // Docked on the right, expanded to fill available width (min(560px, 100vw-20px))
-    // while still leaving a visible strip of the player grid on the left.
-    expect(box.x + box.width).toBeGreaterThan(844 - 20);
-    expect(box.x).toBeGreaterThan(100);
+    // Docked on the left, expanded to fill available width (min(560px, 100vw-20px))
+    // while still leaving a visible strip of the player grid on the right.
+    expect(box.x).toBeLessThanOrEqual(20);
+    expect(box.x + box.width).toBeLessThan(844 - 100);
     expect(box.y).toBeLessThan(100);
     const header = await page.getByTestId("game-header").boundingBox();
     expect(header).not.toBeNull();
@@ -124,6 +128,146 @@ test.describe("scoring", () => {
       expect(box.y).toBeGreaterThanOrEqual(header.y + header.height);
     }
     await closePlayerCard(page);
+
+    // Bob is roster index 1 — odd, so the RIGHT column: the original
+    // right-dock behavior, unchanged.
+    await openPlayerCard(page, "Bob");
+    await page.waitForTimeout(400);
+    const bobBox = await sheet.boundingBox();
+    expect(bobBox).not.toBeNull();
+    if (!bobBox) return;
+    expect(bobBox.x + bobBox.width).toBeGreaterThan(844 - 20);
+    expect(bobBox.x).toBeGreaterThan(100);
+    await closePlayerCard(page);
+  });
+
+  test("adjustment card docks top/bottom by roster half in portrait", async ({
+    page,
+  }) => {
+    await createStartedGame(page, "Dock Split", ["Alice", "Bob"]);
+    // Dismiss the first-run install hint (same precedent as the dock specs:
+    // measure against a clean header, hint aside).
+    await expect(page.getByTestId("install-hint")).toBeVisible();
+    await page.getByTestId("dismiss-install-hint").click();
+    await expect(page.getByTestId("install-hint")).toHaveCount(0);
+    await expect(page.getByTestId("scoring-view")).toBeVisible();
+
+    // Alice is roster index 0 (0*2 < 2 → top half): the sheet docks TOP —
+    // hanging below the header (top: 76) at content height.
+    await openPlayerCard(page, "Alice");
+    await page.waitForTimeout(400);
+    const sheet = page.getByTestId("adjust-sheet");
+    const aliceBox = await sheet.boundingBox();
+    expect(aliceBox).not.toBeNull();
+    if (!aliceBox) return;
+    expect(aliceBox.y).toBeLessThanOrEqual(100);
+    // Content-height card, not full-height: it must not reach the viewport
+    // bottom the way the old bottom-docked sheet did.
+    expect(aliceBox.y + aliceBox.height).toBeLessThan(844);
+    await closePlayerCard(page);
+
+    // Bob is roster index 1 (2*2 < 2 is false → bottom half): the sheet
+    // docks BOTTOM as before (bottom: 10 → bottom edge at 834).
+    await openPlayerCard(page, "Bob");
+    await page.waitForTimeout(400);
+    const bobBox = await sheet.boundingBox();
+    expect(bobBox).not.toBeNull();
+    if (!bobBox) return;
+    expect(bobBox.y + bobBox.height).toBeGreaterThanOrEqual(800);
+    await closePlayerCard(page);
+  });
+
+  test("chip grid wraps to multiple rows in landscape", async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    // 6 chips: at 3 tracks per row they wrap to a second row instead of
+    // squeezing into one cramped line (the old flex orphan was 5+1).
+    await createStartedGame(page, "Chip Wrap", ["Alice"], {
+      quickPicks: [-1, 1, 2, 5, 10, 25],
+    });
+    await openPlayerCard(page, "Alice");
+
+    const chips = page.locator(".sheet-chips");
+    expect(
+      await chips.evaluate((el) => getComputedStyle(el).display),
+    ).toBe("grid");
+
+    const first = await page.getByTestId("chip-Alice--1").boundingBox();
+    const last = await page.getByTestId("chip-Alice-25").boundingBox();
+    expect(first).not.toBeNull();
+    expect(last).not.toBeNull();
+    if (!first || !last) return;
+    // Wrapped to ≥2 rows: the last chip sits below the first.
+    expect(last.y).toBeGreaterThan(first.y);
+
+    // Tap targets: every chip keeps the landscape 48px minimum height.
+    const heights = await chips.evaluate((el) =>
+      Array.from(el.querySelectorAll("button")).map((b) =>
+        b.getBoundingClientRect().height,
+      ),
+    );
+    expect(heights).toHaveLength(6);
+    for (const h of heights) expect(h).toBeGreaterThanOrEqual(48);
+  });
+
+  test("a two-chip set stretches to fill the row in portrait", async ({
+    page,
+  }) => {
+    // Cornhole-style 2-chip game: auto-fit collapses the empty third
+    // track, so both chips stretch to fill the row.
+    await createStartedGame(page, "Cornhole Game", ["Alice"], {
+      quickPicks: [1, 3],
+    });
+    await openPlayerCard(page, "Alice");
+
+    const chips = page.locator(".sheet-chips");
+    const chipsBox = await chips.boundingBox();
+    const first = await page.getByTestId("chip-Alice-1").boundingBox();
+    const second = await page.getByTestId("chip-Alice-3").boundingBox();
+    expect(chipsBox).not.toBeNull();
+    expect(first).not.toBeNull();
+    expect(second).not.toBeNull();
+    if (!chipsBox || !first || !second) return;
+
+    // The two chips span the full chip-container width — no dead track.
+    const span = second.x + second.width - first.x;
+    expect(span).toBeGreaterThan(chipsBox.width - 2);
+    expect(span).toBeLessThanOrEqual(chipsBox.width + 2);
+
+    // Each 2-chip track is ~1.5× a 3-chip track ((container − 2×8px
+    // gaps) / 3) — real stretching, not a narrower row.
+    const threeChipTrack = (chipsBox.width - 2 * 8) / 3;
+    expect(first.width).toBeGreaterThan(threeChipTrack * 1.4);
+    expect(second.width).toBeGreaterThan(threeChipTrack * 1.4);
+  });
+
+  test("an open sheet re-docks on rotation without reopening", async ({
+    page,
+  }) => {
+    await createStartedGame(page, "Rotate Game", ["Alice"]);
+    // Dismiss the first-run install hint (measurement precedent).
+    await expect(page.getByTestId("install-hint")).toBeVisible();
+    await page.getByTestId("dismiss-install-hint").click();
+    await expect(page.getByTestId("install-hint")).toHaveCount(0);
+    await expect(page.getByTestId("scoring-view")).toBeVisible();
+
+    // Alice (index 0 → top half) opens TOP-docked in portrait.
+    await openPlayerCard(page, "Alice");
+    await page.waitForTimeout(400);
+    const sheet = page.getByTestId("adjust-sheet");
+    const portraitBox = await sheet.boundingBox();
+    expect(portraitBox).not.toBeNull();
+    if (!portraitBox) return;
+    expect(portraitBox.y).toBeLessThanOrEqual(100);
+
+    // Rotate WITHOUT reopening: the dock classes are index-derived and the
+    // orientation MQs re-map them — Alice re-docks LEFT.
+    await page.setViewportSize({ width: 844, height: 390 });
+    // Let the re-dock transform transition settle.
+    await page.waitForTimeout(400);
+    const landscapeBox = await sheet.boundingBox();
+    expect(landscapeBox).not.toBeNull();
+    if (!landscapeBox) return;
+    expect(landscapeBox.x).toBeLessThanOrEqual(20);
   });
 
   test("adjustment sheet columns grid in landscape, stack in portrait", async ({
