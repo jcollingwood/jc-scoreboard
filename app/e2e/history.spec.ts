@@ -98,7 +98,10 @@ test.describe("history", () => {
   test("lists events newest-first with player, delta, kind, timestamp", async ({
     page,
   }) => {
-    await createStartedGame(page, "Timeline", ["Alice", "Bob"]);
+    // Quick picks extended with −1 so the decrement chip is the tap target.
+    await createStartedGame(page, "Timeline", ["Alice", "Bob"], {
+      quickPicks: [-1, 1, 5, 10],
+    });
 
     // Interleave players (A, B, A, B) so a timeline that grouped events by
     // player instead of by append order could not pass the assertions below.
@@ -111,7 +114,7 @@ test.describe("history", () => {
     await closePlayerCard(page);
 
     await openPlayerCard(page, "Alice");
-    await page.getByTestId("sub-Alice").click(); // −1 add (Alice)
+    await page.getByTestId("chip-Alice--1").click(); // −1 add (Alice)
     await closePlayerCard(page);
 
     await openPlayerCard(page, "Bob");

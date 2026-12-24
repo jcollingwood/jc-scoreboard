@@ -237,7 +237,8 @@ export default function TemplatesScreen() {
                   key={value}
                   className={`mini-chip${value > 0 ? " pos" : " neg"}`}
                 >
-                  {value}
+                  {/* Always signed: + for positives (negatives carry −). */}
+                  {value > 0 ? `+${value}` : value}
                 </span>
               ))}
             </span>
@@ -302,7 +303,8 @@ export default function TemplatesScreen() {
                   key={value}
                   className={`mini-chip${value > 0 ? " pos" : " neg"}`}
                 >
-                  {value}
+                  {/* Always signed: + for positives (negatives carry −). */}
+                  {value > 0 ? `+${value}` : value}
                 </span>
               ))}
             </span>

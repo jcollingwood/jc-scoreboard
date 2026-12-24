@@ -3,10 +3,13 @@ import { expect, test } from "@playwright/test";
 import { closePlayerCard, createStartedGame, openPlayerCard } from "./helpers";
 
 test.describe("scoring", () => {
-  test("quick-pick chips and − buttons append events and update totals instantly", async ({
+  test("quick-pick chips append events and update totals instantly", async ({
     page,
   }) => {
-    await createStartedGame(page, "Scoring Game", ["Alice", "Bob"]);
+    // Quick picks extended with −1 so the decrement chip is covered here.
+    await createStartedGame(page, "Scoring Game", ["Alice", "Bob"], {
+      quickPicks: [-1, 1, 5, 10],
+    });
     await expect(page.getByTestId("scoring-view")).toBeVisible();
     await expect(page.getByTestId("total-Alice")).toHaveText("0");
 
@@ -24,21 +27,23 @@ test.describe("scoring", () => {
     // Other players are unaffected.
     await expect(page.getByTestId("total-Bob")).toHaveText("0");
 
-    // Decrement.
-    await page.getByTestId("sub-Alice").click();
+    // Decrement via the −1 quick-pick chip (testid: chip-Alice--1).
+    await page.getByTestId("chip-Alice--1").click();
     await expect(page.getByTestId("total-Alice")).toHaveText("15");
   });
 
   test("decrement is clamped at 0 with a visible cue", async ({ page }) => {
     // Games are born ALLOW-negative (D-26) — the clamp path needs the
-    // option explicitly OFF to stay covered.
+    // option explicitly OFF to stay covered. Quick picks extended with −1
+    // so the decrement chip exercises the clamp.
     await createStartedGame(page, "Clamp Game", ["Bob"], {
       allowNegative: false,
+      quickPicks: [-1, 1, 5, 10],
     });
     await expect(page.getByTestId("total-Bob")).toHaveText("0");
 
     await openPlayerCard(page, "Bob");
-    await page.getByTestId("sub-Bob").click();
+    await page.getByTestId("chip-Bob--1").click();
     await expect(page.getByTestId("total-Bob")).toHaveText("0");
     // The clamp cue lives inside the adjustment card.
     await expect(page.getByTestId("clamp-cue")).toBeVisible();
@@ -53,13 +58,16 @@ test.describe("scoring", () => {
   test("with the option on (the default), −1 taps and free-form edits may go negative", async ({
     page,
   }) => {
-    // No opts: the game is born with negatives ALLOWED (D-26 default).
-    await createStartedGame(page, "Negative Allowed", ["Alice"]);
+    // No allowNegative opt: the game is born with negatives ALLOWED
+    // (D-26 default). Quick picks extended with −1 for the decrement chip.
+    await createStartedGame(page, "Negative Allowed", ["Alice"], {
+      quickPicks: [-1, 1, 5, 10],
+    });
     await expect(page.getByTestId("total-Alice")).toHaveText("0");
 
     await openPlayerCard(page, "Alice");
-    // Chip/penalty path: no clamp — the −1 tap takes the total below 0.
-    await page.getByTestId("sub-Alice").click();
+    // Quick-pick chip path: no clamp — the −1 chip takes the total below 0.
+    await page.getByTestId("chip-Alice--1").click();
     await expect(page.getByTestId("total-Alice")).toHaveText("-1");
     await expect(page.getByTestId("clamp-cue")).toHaveCount(0);
 
@@ -104,10 +112,10 @@ test.describe("scoring", () => {
     const box = await sheet.boundingBox();
     expect(box).not.toBeNull();
     if (!box) return;
-    // Docked on the right side (not a bottom sheet): right edge flush with
-    // the viewport, starting under the slim header without overlapping it.
+    // Docked on the right, expanded to fill available width (min(560px, 100vw-20px))
+    // while still leaving a visible strip of the player grid on the left.
     expect(box.x + box.width).toBeGreaterThan(844 - 20);
-    expect(box.x).toBeGreaterThan(844 / 2);
+    expect(box.x).toBeGreaterThan(100);
     expect(box.y).toBeLessThan(100);
     const header = await page.getByTestId("game-header").boundingBox();
     expect(header).not.toBeNull();
@@ -116,6 +124,24 @@ test.describe("scoring", () => {
       expect(box.y).toBeGreaterThanOrEqual(header.y + header.height);
     }
     await closePlayerCard(page);
+  });
+
+  test("adjustment sheet columns grid in landscape, stack in portrait", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await createStartedGame(page, "Cols Game", ["Alice", "Bob"]);
+    await openPlayerCard(page, "Alice");
+    const cols = page.getByTestId("adjust-sheet").locator(".sheet-cols");
+    expect(
+      await cols.evaluate((el) => getComputedStyle(el).display),
+    ).toBe("grid");
+    await closePlayerCard(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openPlayerCard(page, "Alice");
+    expect(
+      await cols.evaluate((el) => getComputedStyle(el).display),
+    ).toBe("contents");
   });
 
   test("adjustment card closes via scrim tap and Escape", async ({ page }) => {

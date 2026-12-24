@@ -212,7 +212,7 @@ test.describe("starting score", () => {
     // names the selected row's default while the values differ.
     await page.getByTestId("starting-score-input").fill("30");
     await page.getByTestId("template-chooser-row").click();
-    await page.locator("[data-template-name='Golf']").click();
+    await page.locator("[data-template-name='Basketball']").click();
     await expect(page.getByTestId("starting-score-input")).toHaveValue("30");
     await expect(page.getByTestId("starting-score-default-hint")).toHaveText(
       "Template default: 0",

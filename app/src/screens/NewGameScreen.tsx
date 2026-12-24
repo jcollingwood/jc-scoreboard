@@ -452,7 +452,9 @@ export default function NewGameScreen() {
                       data-testid={`mini-chip-${value}`}
                       className={`mini-chip${value > 0 ? " pos" : " neg"}`}
                     >
-                      {value}
+                      {/* Always signed: + for positives (negatives carry
+                          their own −), matching every other score display. */}
+                      {value > 0 ? `+${value}` : value}
                     </span>
                   ))}
                 </span>
@@ -653,7 +655,7 @@ export default function NewGameScreen() {
               data-testid="template-search-input"
               className="search"
               type="text"
-              placeholder="e.g. golf"
+              placeholder="e.g. classic"
               autoComplete="off"
               value={templateQuery}
               onChange={(event) => setTemplateQuery(event.target.value)}

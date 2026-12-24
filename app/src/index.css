@@ -189,6 +189,14 @@ button.danger {
   color: var(--color-danger);
 }
 
+/* Positive scoring chip: same pill shape as button.primary, filled success
+   green — positive values read green at a glance. */
+button.positive {
+  background: var(--color-success);
+  border-color: var(--color-border);
+  color: #fff;
+}
+
 /* Penalty chip (PLAN §2): same pill shape as the accent chips, filled
    danger with white text — penalties read as penalties at a glance. */
 button.penalty {
@@ -480,9 +488,12 @@ input::placeholder {
   overflow-wrap: anywhere;
 }
 
+/* The score is the card's hero numeral: sized to dominate the ~96px card
+   row ("as large as fits") without crowding the name column; tabular
+   figures keep multi-card totals visually aligned. */
 .player-total {
   flex: none;
-  font: var(--weight-display) var(--text-3xl)/1 var(--font-display);
+  font: var(--weight-display) 72px/1 var(--font-display);
   font-variant-numeric: tabular-nums;
   color: var(--crayon, var(--color-text));
 }
@@ -631,10 +642,27 @@ input::placeholder {
   padding: var(--space-4);
   transform: translateY(calc(100% + 24px));
   transition: transform var(--motion-base) var(--ease-standard);
+  /* Scroll fallback: landscape gives the sheet a definite height
+     (top+bottom), so tall content (edit row + clamp cue on short
+     viewports) scrolls inside the sheet instead of clipping. Portrait
+     sheets are content-height, so this never scrolls or clips there.
+     overflow-x clip blocks any stray horizontal scrollbar; overscroll
+     contain stops scroll-chaining to the grid behind the scrim. */
+  overflow-y: auto;
+  overflow-x: clip;
+  overscroll-behavior: contain;
 }
 
 .sheet.open {
   transform: translateY(0);
+}
+
+/* Two-column wrapper for the adjust sheet. In portrait `display: contents`
+   generates no box, so children lay out exactly as direct children of
+   .sheet — pixel-identical portrait. The landscape media query turns it
+   into the column grid. */
+.sheet-cols {
+  display: contents;
 }
 
 .sheet-head {
@@ -685,14 +713,6 @@ input::placeholder {
   font: var(--weight-display) var(--text-lg)/1 var(--font-display);
 }
 
-/* Ghost − penalty chip: quiet surface, danger ink, fixed narrow width. */
-.sheet-chips > .chip-sub {
-  flex: 0 0 var(--tap-target);
-  background: var(--color-surface);
-  color: var(--color-danger);
-  font-size: var(--text-xl);
-}
-
 .sheet-edit {
   flex-wrap: nowrap;
   margin-top: var(--space-3);
@@ -702,7 +722,8 @@ input::placeholder {
   margin: var(--space-3) 0 0;
 }
 
-/* Landscape: the adjustment card docks on the right; grid becomes 2×2. */
+/* Landscape: sheets dock on the right; the adjustment sheet widens to a
+   two-column layout (min(560px, 100vw-20px)); grid becomes 2×2. */
 @media (orientation: landscape) {
   .player-grid {
     grid-template-columns: repeat(2, 1fr);
@@ -713,9 +734,8 @@ input::placeholder {
     min-height: 0;
   }
 
-  .player-card .player-total {
-    font-size: var(--text-2xl);
-  }
+  /* .player-total keeps its 72px hero size in landscape too — the 2-col
+     cards are still wide enough, and the grid scrolls past ~3 rows. */
 
   .sheet {
     left: auto;
@@ -729,6 +749,38 @@ input::placeholder {
 
   .sheet.open {
     transform: translateX(0);
+  }
+
+  /* Adjust sheet only: widen to the two-column comfort floor, capped so a
+     visible strip of the player grid stays left of the sheet. The lifecycle
+     and template sheets keep the 340px dock above. */
+  .sheet.sheet-adjust {
+    width: min(560px, calc(100vw - 20px));
+  }
+
+  /* Two-column grid: primary (score, round cue, chips) left, secondary
+     (corrections, edit, stamp, clamp cue) right. minmax(0,·) tracks
+     prevent blowout; 12px gap matches the D-14 sticker-shadow clear-space
+     precedent used by .home-menu. */
+  .sheet-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  /* Flex columns: flex items never collapse margins, so each child's
+     existing margins apply verbatim — the same vertical rhythm as
+     portrait's collapsed layout. */
+  .sheet-col {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Narrower left column: a 6+-chip game wraps to a second row instead of
+     overflowing horizontally (chips keep flex: 1 1 0; min-width: 48px).
+     Landscape-only ⇒ portrait untouched. */
+  .sheet-chips {
+    flex-wrap: wrap;
   }
 
   .sheet-score {
@@ -990,8 +1042,8 @@ input::placeholder {
   transform: none;
 }
 
-/* Selected = filled by sign (accent for +, danger for −). */
-.pick-toggle.primary,
+/* Selected = filled by sign (success green for +, danger for −). */
+.pick-toggle.positive,
 .pick-toggle.danger-filled {
   border-style: solid;
   border-color: var(--color-border);
@@ -999,8 +1051,8 @@ input::placeholder {
   box-shadow: var(--shadow-1);
 }
 
-.pick-toggle.primary {
-  background: var(--color-accent);
+.pick-toggle.positive {
+  background: var(--color-success);
 }
 
 .pick-toggle.danger-filled {
@@ -1083,7 +1135,7 @@ input::placeholder {
 }
 
 /* Read-only mini chips (D-21): compact non-tappable value chips for
-   summaries — positive values filled accent. */
+   summaries — positive values filled success green. */
 .mini-chip {
   display: inline-grid;
   place-items: center;
@@ -1098,7 +1150,7 @@ input::placeholder {
 }
 
 .mini-chip.pos {
-  background: var(--color-accent);
+  background: var(--color-success);
   color: #fff;
 }
 

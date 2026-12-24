@@ -116,7 +116,6 @@ test.describe("game lifecycle — finish (GameScreen)", () => {
     await expect(page.getByTestId("finished-tag")).toBeVisible();
     for (const name of ["Alice", "Bob"]) {
       await expect(page.getByTestId(`chip-${name}-5`)).toHaveCount(0);
-      await expect(page.getByTestId(`sub-${name}`)).toHaveCount(0);
       await expect(page.getByTestId(`undo-${name}`)).toHaveCount(0);
       await expect(page.getByTestId(`edit-${name}`)).toHaveCount(0);
     }
