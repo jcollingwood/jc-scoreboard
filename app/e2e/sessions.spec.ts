@@ -7,6 +7,7 @@ import { expect, test } from "@playwright/test";
 import {
   closePlayerCard,
   createStartedGame,
+  openMoreOptions,
   openPlayerCard,
 } from "./helpers";
 
@@ -93,8 +94,10 @@ test.describe("session persistence & resume", () => {
     await expect(page.getByTestId("total-Cara")).toHaveText("5");
 
     // Undo uses the log reloaded from storage: compensating event, total 0,
-    // and the log grows (append-only) instead of shrinking.
+    // and the log grows (append-only) instead of shrinking. Fresh sheet →
+    // open the More-options disclosure first (D-28).
     await openPlayerCard(page, "Cara");
+    await openMoreOptions(page);
     await page.getByTestId("undo-Cara").click();
     await expect(page.getByTestId("total-Cara")).toHaveText("0");
     await closePlayerCard(page);

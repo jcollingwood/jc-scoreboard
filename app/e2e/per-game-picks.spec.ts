@@ -8,6 +8,7 @@ import {
   addPlayerViaSheet,
   closePlayerCard,
   createStartedGame,
+  openMoreOptions,
   openPlayerCard,
   setGameAllowNegative,
 } from "./helpers";
@@ -177,6 +178,7 @@ test.describe("per-game quick picks + penalties", () => {
     await page.getByTestId("history-back-button").click();
     await expect(page.getByTestId("scoring-view")).toBeVisible();
     await openPlayerCard(page, "Alice");
+    await openMoreOptions(page); // corrections are behind the disclosure (D-28)
     await page.getByTestId("undo-Alice").click();
     await expect(page.getByTestId("total-Alice")).toHaveText("8");
     const afterUndo = await readEventsForGame(page, gameId);
@@ -184,7 +186,7 @@ test.describe("per-game quick picks + penalties", () => {
     expect(afterUndo[5]).toMatchObject({ delta: 5, kind: "undo" });
   });
 
-  test("-5 at total 3 is blocked with the clamp cue and appends no event", async ({
+  test("-5 at total 3 clamps at the total: cue shown, −3 committed, total lands on 0 (D-28)", async ({
     page,
   }) => {
     await createPenaltyGame(page, "Clamped", ["Alice"], {
@@ -199,16 +201,21 @@ test.describe("per-game quick picks + penalties", () => {
     }
     await expect(page.getByTestId("total-Alice")).toHaveText("3");
 
-    // −5 would go below 0: blocked, cue shown (inside the card), total unchanged.
+    // −5 would go below 0 (D-28 clamp semantics, shared by chips and dial):
+    // the delta CLAMPS at the player's total, the standard clamp cue shows,
+    // and the clamped amount (−3) is COMMITTED — the total lands on 0.
+    // (The pre-D-28 behavior rejected the whole delta; the quick-pick chips
+    // share applyDelta's gate, so they clamp too — intended.)
     await page.getByTestId("chip-Alice--5").click();
     const cue = page.getByTestId("clamp-cue");
     await expect(cue).toBeVisible();
-    await expect(cue).toContainText("Alice");
-    await expect(page.getByTestId("total-Alice")).toHaveText("3");
+    await expect(cue).toContainText("Alice only has 3");
+    await expect(page.getByTestId("total-Alice")).toHaveText("0");
 
-    // Event count unchanged — nothing was appended.
+    // Exactly one event appended: the clamped −3 (append-only log intact).
     const events = await readEventsForGame(page, gameId);
-    expect(events).toHaveLength(3);
+    expect(events).toHaveLength(4);
+    expect(events[3]).toMatchObject({ delta: -3, kind: "add" });
   });
 
   test("-5 at total 5 lands exactly on 0", async ({ page }) => {

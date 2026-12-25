@@ -9,6 +9,7 @@ import {
   closePlayerCard,
   createStartedGame,
   finishGameViaLifecycleSheet,
+  openMoreOptions,
   openPlayerCard,
   openRoundSheet,
 } from "./helpers";
@@ -262,6 +263,9 @@ test.describe("rounds — game screen (D-23)", () => {
     await page.getByTestId("next-round-button").click();
     await expect(page.getByTestId("round-sheet")).toHaveCount(0);
     await openPlayerCard(page, "Alice");
+    // Corrections live behind the More-options disclosure (D-28) — open it
+    // first. The disclosure stays expanded across the save.
+    await openMoreOptions(page);
     await page.getByTestId("edit-Alice").click();
     await page.getByTestId("edit-input-Alice").fill("20");
     await page.getByTestId("save-edit-Alice").click();
@@ -466,6 +470,7 @@ test.describe("rounds — history (D-23)", () => {
     await page.getByTestId("next-round-button").click();
     await expect(page.getByTestId("round-sheet")).toHaveCount(0);
     await openPlayerCard(page, "Alice");
+    await openMoreOptions(page); // corrections are behind the disclosure (D-28)
     await page.getByTestId("undo-Alice").click();
     await closePlayerCard(page);
 
@@ -490,6 +495,7 @@ test.describe("rounds — history (D-23)", () => {
     // Same-round undos carry no note: undo again in R2 (undoes the R2 undo).
     await page.getByTestId("history-back-button").click();
     await openPlayerCard(page, "Alice");
+    await openMoreOptions(page); // fresh sheet → disclosure starts collapsed
     await page.getByTestId("undo-Alice").click();
     await closePlayerCard(page);
     await page.getByTestId("history-button").click();

@@ -7,6 +7,15 @@ export async function openPlayerCard(page: Page, name: string): Promise<void> {
   await expect(page.getByTestId("adjust-sheet")).toBeVisible();
 }
 
+/** Expand the More-options disclosure (D-28 flat sheet): Undo / Edit Score
+ * live behind a collapsed-by-default "More options" row and are UNMOUNTED
+ * while collapsed, so every spec that clicks a sheet correction must open
+ * the disclosure first. Callers open a fresh sheet before calling (the row
+ * is a toggle — calling it while expanded collapses it). */
+export async function openMoreOptions(page: Page): Promise<void> {
+  await page.getByTestId("more-options").click();
+}
+
 /** Close the adjustment card via its Done button (the scrim would otherwise
  * intercept taps on header/grid controls). */
 export async function closePlayerCard(page: Page): Promise<void> {

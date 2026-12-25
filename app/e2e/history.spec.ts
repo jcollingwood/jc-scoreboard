@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   closePlayerCard,
   createStartedGame,
+  openMoreOptions,
   openPlayerCard,
 } from "./helpers";
 
@@ -118,7 +119,9 @@ test.describe("history", () => {
     await closePlayerCard(page);
 
     await openPlayerCard(page, "Bob");
-    // Edit Bob to 12 → correct event (+2).
+    // Edit Bob to 12 → correct event (+2). Corrections live behind the
+    // More-options disclosure (D-28) — open it first.
+    await openMoreOptions(page);
     await page.getByTestId("edit-Bob").click();
     await page.getByTestId("edit-input-Bob").fill("12");
     await page.getByTestId("save-edit-Bob").click();
@@ -168,6 +171,7 @@ test.describe("history", () => {
     await createStartedGame(page, "Undo Timeline", ["Cara"]);
     await openPlayerCard(page, "Cara");
     await page.getByTestId("chip-Cara-5").click();
+    await openMoreOptions(page); // corrections are behind the disclosure (D-28)
     await page.getByTestId("undo-Cara").click();
     await closePlayerCard(page);
 

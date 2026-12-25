@@ -159,10 +159,11 @@ stays absent, D-26 pattern).
   no gating against the clamp-at-0 setting, no silent clamping. Validation
   is integer-only. The user-accepted consequence: in a "Clamped at 0" game
   (`allow_negative` OFF), `applyDelta`'s clamp gate
-  (`!allowNegative && current + delta < 0` → block, `GameScreen.tsx:406`)
+  (`!allowNegative && current + delta < 0` → block, `GameScreen.tsx:453`)
   rejects every increment that would leave the total below 0 — scoring is
   blocked until an increment lands the total at ≥ 0 (from a −5 start, +5
-  goes through; +1 is rejected with the clamp cue). See Known limitations.
+  goes through; +1 was rejected with the clamp cue — SUPERSEDED by D-28,
+  which commits the clamped amount at the total instead). See Known limitations.
   The leader gate (D-a, §2) reads derived totals, so a negative start also
   never triggers a star before the first scoring event.
 - **Quick-picks / per-game picks / rounds**: orthogonal, untouched. Rounds
@@ -322,9 +323,15 @@ E2E (`app/e2e/`), new `starting-score.spec.ts`:
 
 ## Known limitations (user-accepted — locked decision D-b)
 
+> **Partially superseded by D-28 (2026-12-24, scoring-flow):** the clamp gate
+> now commits the clamped amount at the player's total — below-0 deltas are no
+> longer rejected, so the "scoring freeze" below no longer applies to delta
+> scoring (+1 from a −5 start commits +5, lands on 0, cue shown; the §8 e2e
+> pins the new behavior). `saveEdit`'s negative-target gate is unchanged.
+
 - **A negative start in a "Clamped at 0" game blocks scoring.** With
   `starting_score` negative and `allow_negative` OFF, `applyDelta`'s clamp
-  gate (`GameScreen.tsx:406`) rejects every increment that would leave the
+  gate (`GameScreen.tsx:453`) rejects every increment that would leave the
   total below 0 (clamp cue, no event appended) — scoring resumes only when
   an increment lands the total at ≥ 0 (e.g. +5 from a −5 start goes
   through; +1 is rejected). From small starts with small chips this reads

@@ -643,12 +643,13 @@ input::placeholder {
   padding: var(--space-4);
   transform: translateY(calc(100% + 24px));
   transition: transform var(--motion-base) var(--ease-standard);
-  /* Scroll fallback: landscape gives the sheet a definite height
-     (top+bottom), so tall content (edit row + clamp cue on short
-     viewports) scrolls inside the sheet instead of clipping. Portrait
-     sheets are content-height, so this never scrolls or clips there.
-     overflow-x clip blocks any stray horizontal scrollbar; overscroll
-     contain stops scroll-chaining to the grid behind the scrim. */
+  /* Scroll fallback ONLY: the D-28 flat sheet is sized to fit both
+     orientations without scrolling (no-scroll proof: task 7). The fallback
+     remains for the edge states that grow the sheet beyond its box — the
+     edit row + expanded More on short viewports, the clamp cue box — so
+     they scroll inside the sheet instead of clipping. overflow-x clip
+     blocks any stray horizontal scrollbar; overscroll contain stops
+     scroll-chaining to the grid behind the scrim. */
   overflow-y: auto;
   overflow-x: clip;
   overscroll-behavior: contain;
@@ -656,14 +657,6 @@ input::placeholder {
 
 .sheet.open {
   transform: translateY(0);
-}
-
-/* Two-column wrapper for the adjust sheet. In portrait `display: contents`
-   generates no box, so children lay out exactly as direct children of
-   .sheet — pixel-identical portrait. The landscape media query turns it
-   into the column grid. */
-.sheet-cols {
-  display: contents;
 }
 
 .sheet-head {
@@ -731,36 +724,64 @@ input::placeholder {
   margin: var(--space-3) 0 0;
 }
 
-/* ---------- Custom-delta picker (D-27): "+/−" chip + rotary dial ---------- */
+/* ---------- Scoring-flow flat sheet (D-28) ---------- */
 
-/* The "+/−" chip lives in .sheet-chips with the quick picks. Neutral surface
-   fill (it is a mode toggle, not a value); accent fill while the picker is
-   open (aria-pressed). Sign is carried by the glyph, never color alone. */
-.sheet-chips > button.chip-custom {
-  background: var(--color-surface);
-  color: var(--color-text);
-  border-color: var(--color-border);
+/* "More options" disclosure: a flat dashed-ghost full-width row (48px, muted
+   bold, caret ▾) revealing the corrections ghosts — styling derived from the
+   D-14 corrections convention, no new token values. 12px clear space below
+   the shadowed Apply/chips (D-14). */
+.sheet-more {
+  margin-top: var(--space-3);
 }
 
-.sheet-chips > button.chip-custom[aria-pressed="true"] {
-  background: var(--color-accent);
-  color: #fff;
+.sheet-more-btn {
+  width: 100%;
+  min-height: var(--tap-target);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
+  color: var(--color-text-muted);
+  background: transparent;
+  border: 2px dashed var(--color-text-muted);
+  border-radius: var(--radius-md);
+  box-shadow: none;
 }
 
-/* The picker expands below the chip row inside the sheet (12px clear space,
-   D-14). The sheet's overflow-y:auto scrolls tall content in both orientations. */
+.sheet-more-btn:active:not(:disabled) {
+  transform: none;
+}
+
+.more-caret {
+  transition: transform var(--motion-fast) ease;
+}
+
+.sheet-more-btn[aria-expanded="true"] .more-caret {
+  transform: rotate(180deg);
+}
+
+/* ---------- Custom-delta picker (D-27; auto-shown per D-28) ---------- */
+
+/* D-28: the picker renders AUTOMATICALLY below the chip row whenever the
+   game allows custom deltas — no "+/−" chip, no toggle state. The 12px top
+   margin keeps the clear space below the shadowed chip row (D-14); the sheet
+   keeps its overflow-y:auto as a scroll fallback only (the flat sheet is
+   sized to fit without scrolling — see the no-scroll proof). In landscape
+   the picker dissolves into the sheet's two-column grid (display:contents). */
 .delta-picker {
   margin-top: var(--space-3);
 }
 
 /* Rotary dial: 270° tick ring + draggable handle, signed readout centred.
-   Scales to the .dialwrap box (240px portrait / 180px landscape); the pointer
-   math in CustomDeltaPicker.tsx divides by the rendered width, so it is
-   size-independent. */
+   Scales to the .dialwrap box (210px portrait / 180px landscape — D-28
+   shrinks portrait so the auto-shown picker fits the sheet without
+   scrolling); the pointer math in CustomDeltaPicker.tsx divides by the
+   rendered width, so it is size-independent. */
 .dialwrap {
   position: relative;
-  width: 240px;
-  height: 240px;
+  width: 210px;
+  height: 210px;
   margin: var(--space-3) auto 0;
 }
 
@@ -794,7 +815,8 @@ input::placeholder {
   color: var(--color-text-muted);
 }
 
-/* Picker actions — Apply (accent, wider) + Cancel (surface). */
+/* Picker action — Apply (accent). D-28: no Cancel button; Done in the sheet
+   head closes the sheet (prototype control inventory). */
 .delta-actions {
   display: flex;
   gap: var(--space-3);
@@ -813,25 +835,12 @@ input::placeholder {
   box-shadow: var(--shadow-1);
 }
 
-.delta-cancel {
-  flex: 1;
-  min-height: 56px;
-  font: var(--weight-bold) var(--text-lg)/1 var(--font-display);
-  color: var(--color-text);
-  background: var(--color-surface);
-  border: 2.5px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-1);
-}
-
-.delta-apply:active:not(:disabled),
-.delta-cancel:active:not(:disabled) {
+.delta-apply:active:not(:disabled) {
   transform: translate(1px, 2px);
   box-shadow: 1px 2px 0 rgba(43, 49, 56, 0.85);
 }
 
-.delta-apply:disabled,
-.delta-cancel:disabled {
+.delta-apply:disabled {
   opacity: 0.5;
 }
 
@@ -862,8 +871,10 @@ input::placeholder {
   .sheet {
     left: auto;
     right: 10px;
-    /* Clear the slim header bar entirely (bar bottom ≈ 68px). */
-    top: 76px;
+    /* Clear the slim header bar (bar bottom ≈ 68px) with a 4px gap. 72px
+       rather than 76 reclaims 4px of dock height for the D-28 two-column
+       landscape sheet, where the 180px dial column is height-bound. */
+    top: 72px;
     bottom: 10px;
     width: 340px;
     transform: translateX(calc(100% + 24px));
@@ -895,30 +906,104 @@ input::placeholder {
     transform: translateX(0);
   }
 
-  /* Two-column grid: primary (score, round cue, chips) left, secondary
-     (corrections, edit, stamp, clamp cue) right. minmax(0,·) tracks
-     prevent blowout; 12px gap matches the D-14 sticker-shadow clear-space
-     precedent used by .home-menu. */
-  .sheet-cols {
-    display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-    gap: var(--space-3);
-  }
-
-  /* Flex columns: flex items never collapse margins, so each child's
-     existing margins apply verbatim — the same vertical rhythm as
-     portrait's collapsed layout. */
-  .sheet-col {
-    display: flex;
-    flex-direction: column;
-  }
-
   .sheet-score {
     font-size: var(--text-2xl);
     margin: var(--space-1) 0 var(--space-2);
   }
 
   .sheet-chips > button {
+    min-height: var(--tap-target);
+  }
+
+  /* Flat-sheet two-column landscape grid (D-28, prototype
+     docs/features/scoring-flow/design/01-flat-sheet.html): left column =
+     head / score / chips / More / cue, right column = direction seg +
+     180px dial + Apply — the dial is never below the fold. The sheet's
+     direct children are the grid items (the old .sheet-cols wrapper is
+     retired); CustomDeltaPicker dissolves via `display: contents` so its
+     seg / dial / actions join the same grid. The 206px dial column fits
+     the 180px dial; minmax(0,·) tracks prevent blowout. The muted
+     round-cue/stamp lines are hidden here — the prototype's landscape left
+     column is exactly head/score/chips/More/cue, and they don't fit the
+     390px-tall dock without pushing the dial out of its column. */
+  .sheet.sheet-adjust {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 206px;
+    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto auto;
+    column-gap: var(--space-4);
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .sheet.sheet-adjust > .sheet-head {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: center;
+  }
+
+  .sheet.sheet-adjust > .sheet-score {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: center;
+  }
+
+  .sheet.sheet-adjust > .sheet-round-cue {
+    display: none;
+  }
+
+  .sheet.sheet-adjust > .sheet-chips {
+    grid-column: 1;
+    grid-row: 4;
+    align-self: start;
+  }
+
+  .sheet.sheet-adjust > .sheet-more {
+    grid-column: 1;
+    grid-row: 5;
+    align-self: start;
+  }
+
+  .sheet.sheet-adjust > .sheet-stamp {
+    display: none;
+  }
+
+  .sheet.sheet-adjust > .clamp-cue {
+    grid-column: 1;
+    grid-row: 7;
+    align-self: end;
+    margin-top: var(--space-2);
+  }
+
+  .delta-picker {
+    display: contents;
+  }
+
+  .delta-picker > .seg {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+  }
+
+  .delta-picker > .dialwrap {
+    grid-column: 2;
+    grid-row: 2 / 6;
+    align-self: center;
+    margin: 0;
+  }
+
+  .delta-picker > .dial-hint {
+    display: none;
+  }
+
+  .delta-picker > .delta-actions {
+    grid-column: 2;
+    grid-row: 7;
+    align-self: end;
+    margin-top: 0;
+  }
+
+  /* Landscape Apply: 48px tap target per the prototype's docked sheet
+     (base rule is 56px — the dock is height-bound). */
+  .delta-apply {
     min-height: var(--tap-target);
   }
 

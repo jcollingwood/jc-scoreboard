@@ -34,6 +34,41 @@
      Group by topic in <section> blocks; keep newest topics on top. -->
 
 <section>
+  <h2>scoring-flow — fewer clicks to record a score (rework of the D-18 adjustment sheet)</h2>
+  <p class="meta">Three directions for cutting clicks AND screen real estate in the scoring sheet, on the approved D-18 sheet + D-27 dial as the baseline. All three: custom-delta ON shows the dial AUTOMATICALLY (no "+/−" chip tap), Undo/Edit collapsed behind a "More options" disclosure, and zero scrolling at 390×844 and 844×390 (the dial gets its own landscape column). Mock: "Friday Night", Alice 42 / Bob 37 / Cy 28, custom-delta ON, sheet open. Interactive; hooks: 03 <code>#committed</code>. <strong>01 ADOPTED 2026-12-24 (D-28) — implemented from the canonical copy <code>docs/features/scoring-flow/design/01-flat-sheet.html</code>; 02 kept as an explored alternative; 03 rejected ("tricky to use").</strong> <a href="../explore/scoring-flow/notes.md">notes</a></p>
+  <div class="row">
+    <figure>
+      <div class="frame"><iframe src="../explore/scoring-flow/01-flat-sheet.html" title="01 — flat sheet, portrait"></iframe></div>
+      <figcaption>01 · flat sheet (conservative) — "How little can we change the approved sheet?" auto-shown dial, collapsed More options; PROPOSAL — pending review</figcaption>
+    </figure>
+    <figure>
+      <div class="frame land"><iframe src="../explore/scoring-flow/01-flat-sheet.html" title="01 — flat sheet, landscape"></iframe></div>
+      <figcaption>01 landscape · two-column sheet — dial in its own column (180px), never below the fold; no scroll; PROPOSAL — pending review</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/scoring-flow/02-instrument.html" title="02 — instrument dock, portrait"></iframe></div>
+      <figcaption>02 · instrument dock (aggressive) — "What if landscape scoring never needed a modal?" portrait keeps 01's flat sheet; PROPOSAL — pending review</figcaption>
+    </figure>
+    <figure>
+      <div class="frame land"><iframe src="../explore/scoring-flow/02-instrument.html" title="02 — instrument dock, landscape"></iframe></div>
+      <figcaption>02 landscape · permanent scoring dock — tap a card to SELECT (ring + ✓), score from the dock, no modal; ⋯ opens collapsed corrections; PROPOSAL — pending review</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/scoring-flow/03-release-to-score.html" title="03 — release-to-score, portrait"></iframe></div>
+      <figcaption>03 · release-to-score (interaction-minimal) — "2 actions: tap row → drag → release?" no Apply; releasing commits; PROPOSAL — pending review</figcaption>
+    </figure>
+    <figure>
+      <div class="frame land"><iframe src="../explore/scoring-flow/03-release-to-score.html" title="03 — release-to-score, landscape"></iframe></div>
+      <figcaption>03 landscape · same two-column sheet as 01, minus Apply — "Release to score" hint under the dial; PROPOSAL — pending review</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/scoring-flow/03-release-to-score.html#committed" title="03 — committed state with toast"></iframe></div>
+      <figcaption>03 committed (#committed) — after release: updated score + toast "Added +12 to Alice · Undo" (clamp cue covers the destructive direction); PROPOSAL — pending review</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section>
   <h2>custom-delta — a generic "+/−" chip that opens an arbitrary add/subtract picker</h2>
   <p class="meta">A special configurable scoring chip for "add/subtract any X" — the gap between fixed quick-picks and absolute "Edit score". The picker expands below the chip row inside the adjustment sheet; three directions for the value control. <strong>SELECTED (2026-12-24): 02 rotary dial</strong> — landscape composition = side-docked sheet with a two-column scoring view (picker closed) and a focused "instrument" dial view (picker open). All variants: "+/−" chip (label decided 2026-12-24), signed glyph + color readout, clamp cue when negatives are off. Open on a phone — 01/02 are interactive; 02 has landscape previews (#open / #picker). <a href="../explore/custom-delta/notes.md">notes</a></p>
   <div class="row">
