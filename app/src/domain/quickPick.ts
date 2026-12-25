@@ -46,6 +46,14 @@ export function effectiveQuickPicks(
   game: { quick_picks?: unknown } | undefined,
   fallback: readonly number[],
 ): number[] {
-  if (game && isValidPickList(game.quick_picks)) return [...game.quick_picks];
+  if (game) {
+    const qp = game.quick_picks;
+    // An explicit empty list is a deliberate "no quick picks" choice — the
+    // custom-delta "custom-only" preset (D-27) ships quick_picks: [] so its
+    // chip row shows only the "+/−" chip. Preserve it; absent/invalid still
+    // falls back (legacy rows, bad data).
+    if (Array.isArray(qp) && qp.length === 0) return [];
+    if (isValidPickList(qp)) return [...qp];
+  }
   return [...fallback];
 }

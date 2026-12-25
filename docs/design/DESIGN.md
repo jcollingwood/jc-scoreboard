@@ -49,6 +49,7 @@ conform to them.
 | `--color-border` | `#2b3138` | ink outlines (2.5px on cards/buttons) |
 | `--scrim` | `rgba(43, 49, 56, 0.35)` | translucent ink behind modal panels (adjustment sheet) |
 | `--star` | `#ffd43b` | leader star fill (avatar-corner sticker badge, D-19) |
+| `--dial-track` | `rgba(43, 49, 56, 0.14)` | unfilled custom-delta dial arc — the track behind the progress sweep (D-27) |
 
 Decorative per-player crayon palette — **decorative only**: identifies a
 player's avatar/name/total; state meaning must never ride on color alone, and
@@ -272,6 +273,13 @@ hand-drawn leader star (inline SVG, `--star` fill, `1.6` stroke
 
 ## Change log
 
+- 2026-12-24 — v1.8 (D-27): `custom-delta` exploration adopted (prototype 02
+  rotary dial) — custom-delta scoring conventions: a "+/−" chip in the
+  adjustment sheet's chip row (opt-in per game) opens an in-sheet dial picker —
+  add/subtract direction segment + a 270° rotary dial (1–100, signed
+  glyph+color readout, Apply/Cancel). New token `--dial-track` (unfilled dial
+  arc); landscape "instrument" view (focused dial, chips/corrections hidden).
+  Approved prototype: `docs/design/explore/custom-delta/02-dial.html`.
 - 2026-12-18 — v1.7 (D-25): `template-picker` exploration adopted —
   template picker conventions: "Choose template…" collapsed row (name +
   caret) + picker sheet with name-only rows (presets tagged "Preset", user

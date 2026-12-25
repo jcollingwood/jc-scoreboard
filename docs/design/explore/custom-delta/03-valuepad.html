@@ -1,0 +1,441 @@
+<!-- Exploration: custom-delta scoring chip — 03 VALUE PAD direction (fixed grid + typed entry).
+     See notes.md. NOT adopted — design exploration only. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>custom-delta · 03 — value pad</title>
+<style>
+  /* Tokens: DESIGN.md v1.7 "Crayon Box" (canonical values copied verbatim).
+     No new tokens proposed by this variant (see notes.md). */
+  :root {
+    --color-bg: #eef6fc;
+    --color-surface: #ffffff;
+    --color-text: #2b3138;
+    --color-text-muted: #5c6672;
+    --color-accent: #1864ab;
+    --color-danger: #e03131;
+    --color-success: #2b8a3e;
+    --color-border: #2b3138;
+
+    --crayon-red: #e03131;
+    --crayon-blue: #1971c2;
+    --crayon-green: #2f7a33;
+    --crayon-purple: #9c36b5;
+
+    --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-display: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --text-xs: 11px; --text-sm: 13px; --text-md: 15px; --text-lg: 18px;
+    --text-xl: 24px; --text-2xl: 32px; --text-3xl: 42px;
+    --weight-regular: 400; --weight-bold: 700; --weight-display: 800;
+
+    --space-1: 4px; --space-2: 8px; --space-3: 12px;
+    --space-4: 16px; --space-5: 24px; --space-6: 32px;
+    --radius-sm: 10px 14px 11px 15px / 14px 10px 15px 11px;
+    --radius-md: 16px 20px 17px 21px / 20px 16px 21px 17px;
+    --radius-lg: 20px 26px 22px 27px / 26px 20px 27px 22px;
+    --tap-target: 48px;
+
+    --shadow-1: 3px 4px 0 rgba(43, 49, 56, 0.85);
+    --motion-fast: 120ms; --motion-base: 240ms;
+    --ease-standard: cubic-bezier(0.34, 1.4, 0.64, 1);
+
+    --scrim: rgba(43, 49, 56, 0.35);
+    --avatar-wobble: 47% 53% 45% 55% / 52% 46% 54% 48%;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh; overflow-x: hidden;
+    /* Review scaffolding only (neutral surround — explore/README). */
+    background: #e9edf1;
+    font: var(--weight-regular) var(--text-md)/1.45 var(--font-body);
+    color: var(--color-text);
+  }
+  .phone {
+    position: relative;
+    width: 390px; height: 844px; margin: 0 auto; overflow: hidden;
+    display: flex; flex-direction: column;
+    background:
+      repeating-linear-gradient(to bottom, transparent 0 27px, rgba(28,126,214,.10) 27px 28px),
+      var(--color-bg);
+    box-shadow: 0 4px 18px rgba(43, 49, 56, 0.18);
+  }
+
+  /* ---------- slim header bar (D-18) ---------- */
+  .bar {
+    display: flex; align-items: center; gap: var(--space-2);
+    padding: var(--space-1) var(--space-3);
+    min-height: 56px; flex: none;
+  }
+  .back {
+    flex: none; width: var(--tap-target); height: var(--tap-target);
+    display: grid; place-items: center;
+    font: var(--weight-bold) var(--text-lg)/1 var(--font-display);
+    color: var(--color-text); background: var(--color-surface);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1); cursor: pointer;
+  }
+  .game-name {
+    flex: 1; min-width: 0;
+    font: var(--weight-display) var(--text-md)/1.2 var(--font-display);
+    transform: rotate(-1deg);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .hbtn {
+    flex: none; min-height: var(--tap-target); padding: 0 var(--space-3);
+    display: inline-flex; align-items: center;
+    font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
+    background: var(--color-surface); border: 2px solid var(--color-border);
+    border-radius: var(--radius-md); box-shadow: 2px 3px 0 rgba(43,49,56,.85);
+    cursor: pointer; transform: rotate(.6deg);
+  }
+  .hbtn.danger { color: var(--color-danger); transform: rotate(-.8deg); }
+  .hbtn:active { transform: translate(1px, 2px); box-shadow: 1px 1px 0 rgba(43,49,56,.85); }
+
+  /* ---------- score grid: full-width rows filling height, capped 250px (D-19) ---------- */
+  .grid {
+    display: grid; grid-template-columns: 1fr;
+    grid-auto-rows: minmax(96px, 250px);
+    align-content: start;
+    gap: var(--space-3); padding: var(--space-2) var(--space-3) var(--space-4);
+    flex: 1; min-height: 0; overflow-y: auto;
+  }
+  .pcard {
+    position: relative; text-align: left; cursor: pointer;
+    display: flex; align-items: center; gap: var(--space-3);
+    min-height: 96px; padding: var(--space-3) var(--space-4);
+    background: var(--color-surface); border: 2.5px solid var(--color-border);
+    border-radius: var(--radius-lg); box-shadow: var(--shadow-1);
+    font: inherit; color: inherit;
+  }
+  .pcard:nth-child(odd) { transform: rotate(-0.6deg); }
+  .pcard:nth-child(even) { transform: rotate(0.5deg); }
+  .avatar-wrap { position: relative; flex: none; }
+  .avatar {
+    flex: none; width: 44px; height: 44px; display: grid; place-items: center;
+    border: 2px solid var(--color-border);
+    border-radius: var(--avatar-wobble);
+    font: var(--weight-display) var(--text-md)/1 var(--font-display);
+    transform: rotate(-4deg);
+  }
+  .star-badge {
+    position: absolute; top: -8px; right: -8px;
+    transform: rotate(12deg);
+    filter: drop-shadow(1px 1.5px 0 rgba(43, 49, 56, 0.35));
+  }
+  .c-red .avatar { background: var(--crayon-red); color: #fff; }
+  .c-blue .avatar { background: var(--crayon-blue); color: #fff; }
+  .c-green .avatar { background: var(--crayon-green); color: #fff; }
+  .c-purple .avatar { background: var(--crayon-purple); color: #fff; }
+  .pname {
+    flex: 1; min-width: 0;
+    font: var(--weight-bold) var(--text-xl)/1.2 var(--font-display);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .pscore {
+    flex: none;
+    font: var(--weight-display) var(--text-3xl)/1 var(--font-display);
+    font-variant-numeric: tabular-nums;
+  }
+  .c-red .pscore { color: var(--crayon-red); }
+  .c-blue .pscore { color: var(--crayon-blue); }
+  .c-green .pscore { color: var(--crayon-green); }
+  .c-purple .pscore { color: var(--crayon-purple); }
+
+  /* ---------- adjustment card: bottom sheet (D-18, portrait) ---------- */
+  .scrim {
+    position: absolute; inset: 0; z-index: 5; background: var(--scrim);
+    opacity: 0; pointer-events: none; transition: opacity var(--motion-base) ease;
+  }
+  .scrim.show { opacity: 1; pointer-events: auto; }
+  .sheet {
+    position: absolute; z-index: 6;
+    left: var(--space-3); right: var(--space-3); bottom: 10px;
+    background: var(--color-surface); border: 2.5px solid var(--color-border);
+    border-radius: var(--radius-lg); box-shadow: var(--shadow-1);
+    padding: var(--space-4);
+  }
+  .shead { display: flex; align-items: center; gap: var(--space-2); }
+  .shead .avatar { width: 36px; height: 36px; }
+  .sname {
+    flex: 1; min-width: 0;
+    font: var(--weight-display) var(--text-lg)/1.2 var(--font-display);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .c-green .sname { color: var(--crayon-green); }
+  .done {
+    flex: none; min-height: var(--tap-target); padding: 0 var(--space-4);
+    font: var(--weight-bold) var(--text-md)/1 var(--font-display);
+    color: var(--color-accent); background: var(--color-surface);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1); cursor: pointer;
+  }
+  .sscore {
+    text-align: center; margin: var(--space-2) 0 var(--space-3);
+    font: var(--weight-display) var(--text-3xl)/1.1 var(--font-display);
+    font-variant-numeric: tabular-nums;
+  }
+  .chips { display: flex; gap: var(--space-2); }
+  .chip {
+    flex: 1; min-height: 56px; cursor: pointer;
+    font: var(--weight-display) var(--text-lg)/1 var(--font-display);
+    font-variant-numeric: tabular-nums;
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1);
+  }
+  .chip.add { background: var(--color-accent); color: #fff; }
+  .chip.sub { background: var(--color-danger); color: #fff; }
+  .chip.custom { background: var(--color-surface); color: var(--color-text); }
+  .chip.custom[aria-pressed="true"] { background: var(--color-accent); color: #fff; }
+  .chip:active { transform: translate(1px, 2px); box-shadow: 1px 2px 0 rgba(43,49,56,.85); }
+
+  /* ---------- custom-delta picker: expands BELOW the chips ---------- */
+  .picker { margin-top: var(--space-3); } /* ≥12px below shadowed chips (D-14) */
+  .picker[hidden] { display: none; }
+
+  /* calculator-style grid of common deltas — sticker tiles, 12px gaps (shadow rule) */
+  .pad {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: var(--space-3);
+  }
+  .tile {
+    min-height: 56px; cursor: pointer;
+    font: var(--weight-display) var(--text-md)/1 var(--font-display);
+    font-variant-numeric: tabular-nums;
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1);
+  }
+  .tile.pos { background: var(--color-accent); color: #fff; }
+  .tile.neg { background: var(--color-danger); color: #fff; }
+  /* selected tile = D-25 selection language: 2.5px ink ring (box-shadow spread —
+     Chrome snaps fractional outlines) over the sticker shadow; shape, not color alone */
+  .tile[aria-pressed="true"] {
+    box-shadow: 0 0 0 2.5px var(--color-surface), 0 0 0 5px var(--color-border), var(--shadow-1);
+  }
+  .tile:active { transform: translate(1px, 2px); }
+
+  /* numeric entry row for arbitrary values (input + Apply) */
+  .entryrow { display: flex; gap: var(--space-3); margin-top: var(--space-3); }
+  .entryrow input {
+    flex: 1; min-width: 0; min-height: var(--tap-target); padding: 0 var(--space-3);
+    font: var(--weight-bold) var(--text-lg)/1 var(--font-display);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text); background: var(--color-surface);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+  }
+  .entryrow input::placeholder { color: var(--color-text-muted); font-weight: var(--weight-regular); }
+  .apply {
+    flex: none; min-width: 104px; min-height: var(--tap-target); cursor: pointer;
+    font: var(--weight-display) var(--text-lg)/1 var(--font-display);
+    color: #fff; background: var(--color-accent);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1);
+  }
+  .apply:active { transform: translate(1px, 2px); box-shadow: 1px 2px 0 rgba(43,49,56,.85); }
+
+  /* ---------- corrections: dashed ghosts, ≥12px below (D-14/D-18) ---------- */
+  .corrections { display: flex; gap: var(--space-2); margin-top: var(--space-3); }
+  .fix {
+    flex: 1; min-height: var(--tap-target); cursor: pointer;
+    font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
+    color: var(--color-text-muted); background: transparent;
+    border: 2px dashed var(--color-text-muted); border-radius: var(--radius-md);
+  }
+  .fix:disabled { opacity: .45; cursor: default; }
+  .editrow { display: none; gap: var(--space-2); margin-top: var(--space-3); }
+  .editrow.show { display: flex; }
+  .editrow input {
+    flex: 1; min-width: 0; min-height: var(--tap-target); padding: 0 var(--space-3);
+    font: var(--weight-bold) var(--text-md)/1 var(--font-display);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text); background: var(--color-surface);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+  }
+  .save {
+    min-height: var(--tap-target); padding: 0 var(--space-4); cursor: pointer;
+    font: var(--weight-bold) var(--text-md)/1 var(--font-display);
+    color: #fff; background: var(--color-accent);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1);
+  }
+  .cue { min-height: 18px; margin: var(--space-2) 0 0; font: var(--weight-bold) var(--text-sm)/1.2 var(--font-display); color: var(--color-danger); }
+</style>
+</head>
+<body>
+<div class="phone">
+  <header class="bar">
+    <button class="back" aria-label="Back to games">←</button>
+    <h1 class="game-name">Friday Card Night</h1>
+    <button class="hbtn">History</button>
+    <button class="hbtn danger">End Game</button>
+  </header>
+
+  <main class="grid" id="grid" aria-label="Players — tap a card to adjust their score"></main>
+
+  <div class="scrim show" id="scrim"></div>
+  <section class="sheet c-green open" role="dialog" aria-modal="true" aria-label="Adjust Sam's score">
+    <div class="shead">
+      <span class="avatar" aria-hidden="true">S</span>
+      <span class="sname">Sam</span>
+      <button class="done" id="done">Done</button>
+    </div>
+    <div class="sscore" id="sscore">52</div>
+    <div class="chips">
+      <button class="chip add" data-delta="1" aria-label="Add 1 to Sam">+1</button>
+      <button class="chip add" data-delta="5" aria-label="Add 5 to Sam">+5</button>
+      <button class="chip add" data-delta="10" aria-label="Add 10 to Sam">+10</button>
+      <button class="chip sub" data-delta="-5" aria-label="Subtract 5 from Sam">−5</button>
+      <button class="chip custom" id="custom-chip" aria-pressed="true"
+              aria-label="Custom delta — add or subtract any amount">±</button>
+    </div>
+
+    <!-- custom-delta picker: common-value pad + typed entry row -->
+    <div class="picker" id="picker">
+      <div class="pad" role="group" aria-label="Common amounts">
+        <button class="tile pos" data-v="10" aria-pressed="false">+10</button>
+        <button class="tile pos" data-v="25" aria-pressed="false">+25</button>
+        <button class="tile pos" data-v="50" aria-pressed="true">+50</button>
+        <button class="tile pos" data-v="100" aria-pressed="false">+100</button>
+        <button class="tile neg" data-v="-10" aria-pressed="false">−10</button>
+        <button class="tile neg" data-v="-25" aria-pressed="false">−25</button>
+        <button class="tile neg" data-v="-50" aria-pressed="false">−50</button>
+        <button class="tile neg" data-v="-100" aria-pressed="false">−100</button>
+      </div>
+      <div class="entryrow">
+        <input type="number" id="amount" min="-999" max="999" step="1" inputmode="numeric"
+               value="50" placeholder="Custom amount"
+               aria-label="Custom amount — negative to subtract">
+        <button class="apply" id="apply">Apply</button>
+      </div>
+    </div>
+
+    <div class="corrections">
+      <button class="fix" id="undo" disabled>Undo</button>
+      <button class="fix" id="edit">Edit score</button>
+    </div>
+    <div class="editrow" id="editrow">
+      <input type="number" id="edit-input" min="0" step="1" aria-label="New score">
+      <button class="save" id="save">Save</button>
+    </div>
+    <p class="cue" id="cue" role="status"></p>
+  </section>
+</div>
+
+<script>
+  const PLAYERS = [
+    { name: "Joel", score: 64, color: "blue" },
+    { name: "Sam",  score: 52, color: "green" },
+  ];
+  const SHEET = 1; // Sam's adjustment sheet is open (mock state)
+
+  const grid = document.getElementById("grid");
+  const picker = document.getElementById("picker");
+  const customChip = document.getElementById("custom-chip");
+  const amountInput = document.getElementById("amount");
+  const cue = document.getElementById("cue");
+  const editrow = document.getElementById("editrow");
+  const editInput = document.getElementById("edit-input");
+  const tiles = Array.from(document.querySelectorAll(".tile"));
+
+  function markTiles() {
+    const v = parseInt(amountInput.value, 10);
+    tiles.forEach((t) => t.setAttribute("aria-pressed", String(+t.dataset.v === v)));
+  }
+
+  // tap-to-select: a tile fills the entry row (and mirrors back when typed)
+  tiles.forEach((t) => {
+    t.addEventListener("click", () => {
+      amountInput.value = t.dataset.v;
+      markTiles();
+      cue.textContent = "";
+    });
+  });
+  amountInput.addEventListener("input", markTiles);
+
+  function setPickerOpen(open) {
+    picker.hidden = !open;
+    customChip.setAttribute("aria-pressed", String(open));
+    cue.textContent = "";
+  }
+  customChip.addEventListener("click", () => setPickerOpen(picker.hidden));
+
+  /** Apply a signed delta; clamp when the total would go below 0 (app invariant). */
+  function applyDelta(delta) {
+    const p = PLAYERS[SHEET];
+    if (p.score + delta < 0) {
+      cue.textContent = p.name + " only has " + p.score + " — scores can't go below 0.";
+      return;
+    }
+    p.score += delta;
+    renderGrid();
+    document.getElementById("sscore").textContent = p.score;
+    setPickerOpen(false);
+  }
+
+  document.getElementById("apply").addEventListener("click", () => {
+    const v = parseInt(amountInput.value, 10);
+    // parsePickValue invariant: non-zero whole number, |v| <= 999
+    if (Number.isNaN(v) || v === 0 || Math.abs(v) > 999) {
+      cue.textContent = "Enter a whole number from 1 to 999 (negative to subtract).";
+      return;
+    }
+    applyDelta(v);
+  });
+
+  document.querySelectorAll(".chip[data-delta]").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      setPickerOpen(false);
+      applyDelta(+chip.dataset.delta);
+    });
+  });
+
+  // Edit score (absolute value — contrast case for the custom delta) + Done/scrim.
+  document.getElementById("edit").addEventListener("click", () => {
+    editrow.classList.toggle("show");
+    editInput.value = PLAYERS[SHEET].score;
+    if (editrow.classList.contains("show")) editInput.focus();
+  });
+  document.getElementById("save").addEventListener("click", () => {
+    const v = parseInt(editInput.value, 10);
+    if (Number.isNaN(v) || v < 0) { cue.textContent = "Enter a score of 0 or more."; return; }
+    PLAYERS[SHEET].score = v;
+    editrow.classList.remove("show");
+    renderGrid();
+    document.getElementById("sscore").textContent = v;
+  });
+  function close() {
+    document.querySelector(".sheet").classList.remove("open");
+    document.getElementById("scrim").classList.remove("show");
+  }
+  document.getElementById("done").addEventListener("click", close);
+  document.getElementById("scrim").addEventListener("click", close);
+
+  function renderGrid() {
+    const lead = PLAYERS.reduce((b, p, i) => (p.score > PLAYERS[b].score ? i : b), 0);
+    grid.innerHTML = "";
+    PLAYERS.forEach((p, i) => {
+      const card = document.createElement("button");
+      card.className = "pcard c-" + p.color;
+      card.setAttribute("aria-label", p.name + ", " + p.score + " points — adjust score");
+      card.innerHTML =
+        '<span class="avatar-wrap">' +
+          '<span class="avatar" aria-hidden="true">' + p.name[0] + "</span>" +
+          (i === lead
+            ? '<svg class="star-badge" width="20" height="20" viewBox="0 0 24 24" aria-label="Leading">' +
+              '<path d="M12 2.5 L14.6 8.6 L21.5 9.2 L16.3 13.7 L18 20.4 L12 16.8 L6 20.4 L7.7 13.7 L2.5 9.2 L9.4 8.6 Z" ' +
+              'fill="#ffd43b" stroke="#2b3138" stroke-width="1.6" stroke-linejoin="round"/></svg>'
+            : "") +
+        "</span>" +
+        '<span class="pname">' + p.name + "</span>" +
+        '<span class="pscore">' + p.score + "</span>";
+      grid.appendChild(card);
+    });
+  }
+
+  renderGrid();
+  markTiles();
+</script>
+</body>
+</html>

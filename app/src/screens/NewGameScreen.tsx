@@ -7,6 +7,7 @@ import { PickSelector } from "../components/PickSelector";
 import {
   CRAYON_COLORS,
   effectiveAllowNegative,
+  effectiveCustomDelta,
   effectiveStartingScore,
   isValidStartingScore,
 } from "../domain/gameConfig";
@@ -74,6 +75,11 @@ export default function NewGameScreen() {
   // presets carry no field and resolve to true, so the draft starts at the
   // same value. Draft retention: switching templates never resets it.
   const [allowNegative, setAllowNegative] = useState(true);
+  // Custom-delta draft option (D-27): opt-in "+/−" arbitrary add/subtract
+  // chip. OFF by default — built-in presets carry no field and resolve to
+  // false ("Free scoring" is the exception, carrying true). Draft retention:
+  // switching templates never resets it.
+  const [customDelta, setCustomDelta] = useState(false);
   // Starting score (starting-score): per-game draft in the Template card,
   // uniform across selection kinds. Controlled text draft (initial "0" —
   // Classic carries no default); `touched` marks a manual edit so the
@@ -203,6 +209,8 @@ export default function NewGameScreen() {
       leader_rule: leaderRule,
       // Carry the draft's resolved option (D-26) into the saved template.
       allow_negative: allowNegative,
+      // Carry the custom-delta draft into the saved template (D-27).
+      custom_delta: customDelta,
       // Carry the starting-score draft into the template default.
       starting_score: startingScore,
     };
@@ -306,6 +314,12 @@ export default function NewGameScreen() {
         // onto the game row — uniform across selection kinds (explicit,
         // even 0; the screen always passes the resolved draft).
         startingScore,
+        // Custom delta (D-27): opt-in "+/−" chip. Custom drafts carry their
+        // toggle value; template selections carry the template's stored value
+        // (presets/legacy resolve to OFF; the "Free scoring" preset → true).
+        selectedRow.kind === "custom"
+          ? customDelta
+          : effectiveCustomDelta(selectedRow),
       );
       navigate(`/game/${game.id}`);
     } catch (error) {
@@ -424,6 +438,35 @@ export default function NewGameScreen() {
                   Clamped at 0
                 </button>
               </div>
+              {/* Custom-delta option (D-27): opt-in "+/−" chip for arbitrary
+                  add/subtract. Segmented control, same convention as the
+                  leader rule / negatives. Snapshotted at creation. */}
+              <span className="sublabel">Custom ± scoring</span>
+              <div
+                className="seg"
+                role="group"
+                aria-label="Custom delta scoring"
+                data-testid="custom-delta-control"
+              >
+                <button
+                  type="button"
+                  data-testid="custom-delta-off"
+                  className={`seg-btn${customDelta ? "" : " sel"}`}
+                  aria-pressed={!customDelta}
+                  onClick={() => setCustomDelta(false)}
+                >
+                  Off
+                </button>
+                <button
+                  type="button"
+                  data-testid="custom-delta-on"
+                  className={`seg-btn${customDelta ? " sel" : ""}`}
+                  aria-pressed={customDelta}
+                  onClick={() => setCustomDelta(true)}
+                >
+                  On
+                </button>
+              </div>
               {/* Contextual ghost, Custom state ONLY (D-25): save the
                   current draft as a user template. */}
               <div className="saveas-row">
@@ -490,6 +533,13 @@ export default function NewGameScreen() {
                     ? "Negatives allowed"
                     : "Clamped at 0"}
                 </span>
+                {/* Custom-delta indicator (D-27), read-only: this template
+                    opts into the "+/−" chip (e.g. the Free scoring preset). */}
+                {effectiveCustomDelta(selectedRow) && (
+                  <span className="leader" data-testid="template-view-custom">
+                    Custom ± scoring
+                  </span>
+                )}
               </div>
             </div>
           )}

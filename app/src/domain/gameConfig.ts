@@ -43,6 +43,17 @@ export function effectiveAllowNegative(
   return typeof row?.allow_negative === "boolean" ? row.allow_negative : true;
 }
 
+/** Custom-delta resolution (custom-delta D-27): the stored boolean when
+ * present and valid, else false — legacy games/templates (no field) have no
+ * "+/−" chip, so the feature is opt-in. Mirrors effectiveAllowNegative's
+ * unknown-tolerant shape, with the opposite default (allow_negative defaults
+ * true; custom_delta defaults false). */
+export function effectiveCustomDelta(
+  row: { custom_delta?: unknown } | undefined,
+): boolean {
+  return typeof row?.custom_delta === "boolean" ? row.custom_delta : false;
+}
+
 /** Starting-score validation (starting-score, locked D-b): integer only —
  * negative starting scores are allowed EVERYWHERE (no clamp-at-0 gating, no
  * silent clamping) and there is NO magnitude cap (consistent with the

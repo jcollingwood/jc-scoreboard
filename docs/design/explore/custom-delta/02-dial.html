@@ -1,0 +1,589 @@
+<!-- Exploration: custom-delta scoring chip — 02 DIAL direction (rotary control).
+     See notes.md. NOT adopted — design exploration only. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>custom-delta · 02 — dial</title>
+<style>
+  /* Tokens: DESIGN.md v1.7 "Crayon Box" (canonical values copied verbatim).
+     PROPOSED (see notes.md): --dial-track (unfilled dial arc). */
+  :root {
+    --color-bg: #eef6fc;
+    --color-surface: #ffffff;
+    --color-text: #2b3138;
+    --color-text-muted: #5c6672;
+    --color-accent: #1864ab;
+    --color-danger: #e03131;
+    --color-success: #2b8a3e;
+    --color-border: #2b3138;
+
+    --crayon-red: #e03131;
+    --crayon-blue: #1971c2;
+    --crayon-green: #2f7a33;
+    --crayon-purple: #9c36b5;
+
+    --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-display: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --text-xs: 11px; --text-sm: 13px; --text-md: 15px; --text-lg: 18px;
+    --text-xl: 24px; --text-2xl: 32px; --text-3xl: 42px;
+    --weight-regular: 400; --weight-bold: 700; --weight-display: 800;
+
+    --space-1: 4px; --space-2: 8px; --space-3: 12px;
+    --space-4: 16px; --space-5: 24px; --space-6: 32px;
+    --radius-sm: 10px 14px 11px 15px / 14px 10px 15px 11px;
+    --radius-md: 16px 20px 17px 21px / 20px 16px 21px 17px;
+    --radius-lg: 20px 26px 22px 27px / 26px 20px 27px 22px;
+    --tap-target: 48px;
+
+    --shadow-1: 3px 4px 0 rgba(43, 49, 56, 0.85);
+    --motion-fast: 120ms; --motion-base: 240ms;
+    --ease-standard: cubic-bezier(0.34, 1.4, 0.64, 1);
+
+    --scrim: rgba(43, 49, 56, 0.35);
+    --avatar-wobble: 47% 53% 45% 55% / 52% 46% 54% 48%;
+
+    /* PROPOSED — unfilled dial arc (not yet in DESIGN.md) */
+    --dial-track: rgba(43, 49, 56, 0.14);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh; overflow-x: hidden;
+    /* Review scaffolding only (neutral surround — explore/README). */
+    background: #e9edf1;
+    font: var(--weight-regular) var(--text-md)/1.45 var(--font-body);
+    color: var(--color-text);
+  }
+  .phone {
+    position: relative;
+    width: 390px; height: 844px; margin: 0 auto; overflow: hidden;
+    display: flex; flex-direction: column;
+    background:
+      repeating-linear-gradient(to bottom, transparent 0 27px, rgba(28,126,214,.10) 27px 28px),
+      var(--color-bg);
+    box-shadow: 0 4px 18px rgba(43, 49, 56, 0.18);
+  }
+
+  /* ---------- slim header bar (D-18) ---------- */
+  .bar {
+    display: flex; align-items: center; gap: var(--space-2);
+    padding: var(--space-1) var(--space-3);
+    min-height: 56px; flex: none;
+  }
+  .back {
+    flex: none; width: var(--tap-target); height: var(--tap-target);
+    display: grid; place-items: center;
+    font: var(--weight-bold) var(--text-lg)/1 var(--font-display);
+    color: var(--color-text); background: var(--color-surface);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1); cursor: pointer;
+  }
+  .game-name {
+    flex: 1; min-width: 0;
+    font: var(--weight-display) var(--text-md)/1.2 var(--font-display);
+    transform: rotate(-1deg);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .hbtn {
+    flex: none; min-height: var(--tap-target); padding: 0 var(--space-3);
+    display: inline-flex; align-items: center;
+    font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
+    background: var(--color-surface); border: 2px solid var(--color-border);
+    border-radius: var(--radius-md); box-shadow: 2px 3px 0 rgba(43,49,56,.85);
+    cursor: pointer; transform: rotate(.6deg);
+  }
+  .hbtn.danger { color: var(--color-danger); transform: rotate(-.8deg); }
+  .hbtn:active { transform: translate(1px, 2px); box-shadow: 1px 1px 0 rgba(43,49,56,.85); }
+
+  /* ---------- score grid: full-width rows filling height, capped 250px (D-19) ---------- */
+  .grid {
+    display: grid; grid-template-columns: 1fr;
+    grid-auto-rows: minmax(96px, 250px);
+    align-content: start;
+    gap: var(--space-3); padding: var(--space-2) var(--space-3) var(--space-4);
+    flex: 1; min-height: 0; overflow-y: auto;
+  }
+  .pcard {
+    position: relative; text-align: left; cursor: pointer;
+    display: flex; align-items: center; gap: var(--space-3);
+    min-height: 96px; padding: var(--space-3) var(--space-4);
+    background: var(--color-surface); border: 2.5px solid var(--color-border);
+    border-radius: var(--radius-lg); box-shadow: var(--shadow-1);
+    font: inherit; color: inherit;
+  }
+  .pcard:nth-child(odd) { transform: rotate(-0.6deg); }
+  .pcard:nth-child(even) { transform: rotate(0.5deg); }
+  .avatar-wrap { position: relative; flex: none; }
+  .avatar {
+    flex: none; width: 44px; height: 44px; display: grid; place-items: center;
+    border: 2px solid var(--color-border);
+    border-radius: var(--avatar-wobble);
+    font: var(--weight-display) var(--text-md)/1 var(--font-display);
+    transform: rotate(-4deg);
+  }
+  .star-badge {
+    position: absolute; top: -8px; right: -8px;
+    transform: rotate(12deg);
+    filter: drop-shadow(1px 1.5px 0 rgba(43, 49, 56, 0.35));
+  }
+  .c-red .avatar { background: var(--crayon-red); color: #fff; }
+  .c-blue .avatar { background: var(--crayon-blue); color: #fff; }
+  .c-green .avatar { background: var(--crayon-green); color: #fff; }
+  .c-purple .avatar { background: var(--crayon-purple); color: #fff; }
+  .pname {
+    flex: 1; min-width: 0;
+    font: var(--weight-bold) var(--text-xl)/1.2 var(--font-display);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .pscore {
+    flex: none;
+    font: var(--weight-display) var(--text-3xl)/1 var(--font-display);
+    font-variant-numeric: tabular-nums;
+  }
+  .c-red .pscore { color: var(--crayon-red); }
+  .c-blue .pscore { color: var(--crayon-blue); }
+  .c-green .pscore { color: var(--crayon-green); }
+  .c-purple .pscore { color: var(--crayon-purple); }
+
+  /* ---------- adjustment card: bottom sheet (D-18, portrait) ---------- */
+  .scrim {
+    position: absolute; inset: 0; z-index: 5; background: var(--scrim);
+    opacity: 0; pointer-events: none; transition: opacity var(--motion-base) ease;
+  }
+  .scrim.show { opacity: 1; pointer-events: auto; }
+  .sheet {
+    position: absolute; z-index: 6;
+    left: var(--space-3); right: var(--space-3); bottom: 10px;
+    background: var(--color-surface); border: 2.5px solid var(--color-border);
+    border-radius: var(--radius-lg); box-shadow: var(--shadow-1);
+    padding: var(--space-4);
+  }
+  .shead { display: flex; align-items: center; gap: var(--space-2); }
+  .shead .avatar { width: 36px; height: 36px; }
+  .sname {
+    flex: 1; min-width: 0;
+    font: var(--weight-display) var(--text-lg)/1.2 var(--font-display);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .c-green .sname { color: var(--crayon-green); }
+  .done {
+    flex: none; min-height: var(--tap-target); padding: 0 var(--space-4);
+    font: var(--weight-bold) var(--text-md)/1 var(--font-display);
+    color: var(--color-accent); background: var(--color-surface);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1); cursor: pointer;
+  }
+  .sscore {
+    text-align: center; margin: var(--space-2) 0 var(--space-3);
+    font: var(--weight-display) var(--text-3xl)/1.1 var(--font-display);
+    font-variant-numeric: tabular-nums;
+  }
+  .chips { display: flex; gap: var(--space-2); }
+  .chip {
+    flex: 1; min-height: 56px; cursor: pointer;
+    font: var(--weight-display) var(--text-lg)/1 var(--font-display);
+    font-variant-numeric: tabular-nums;
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1);
+  }
+  .chip.add { background: var(--color-accent); color: #fff; }
+  .chip.sub { background: var(--color-danger); color: #fff; }
+  .chip.custom { background: var(--color-surface); color: var(--color-text); }
+  .chip.custom[aria-pressed="true"] { background: var(--color-accent); color: #fff; }
+  .chip:active { transform: translate(1px, 2px); box-shadow: 1px 2px 0 rgba(43,49,56,.85); }
+
+  /* ---------- custom-delta picker: expands BELOW the chips ---------- */
+  .picker { margin-top: 0; } /* the lifted .seg above carries the chips→picker gap (D-14) */
+  .picker[hidden] { display: none; }
+
+  /* flat segmented control (D-21 convention — no sticker shadow) */
+  .seg { display: flex; gap: var(--space-2); margin-top: var(--space-3); } /* ≥12px below shadowed chips (D-14) */
+  .seg[hidden] { display: none; }
+  .seg button {
+    flex: 1; min-height: var(--tap-target); cursor: pointer;
+    font: var(--weight-bold) var(--text-md)/1 var(--font-display);
+    color: var(--color-text); background: var(--color-surface);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+  }
+  .seg button[aria-pressed="true"] { background: var(--color-accent); color: #fff; }
+
+  /* rotary dial: 270° tick ring + draggable handle, signed value in the center */
+  .dialwrap {
+    position: relative;
+    width: 240px; height: 240px;
+    margin: var(--space-3) auto 0;
+  }
+  .dialwrap svg { display: block; touch-action: none; cursor: pointer; }
+  .dial-readout {
+    position: absolute; inset: 0;
+    display: grid; place-items: center;
+    pointer-events: none;
+    font: var(--weight-display) var(--text-2xl)/1 var(--font-display);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-accent);
+  }
+  .picker.neg .dial-readout { color: var(--color-danger); }
+  .dial-hint {
+    margin: var(--space-2) 0 0; text-align: center;
+    font: var(--weight-regular) var(--text-sm)/1.2 var(--font-body);
+    color: var(--color-text-muted);
+  }
+
+  /* picker actions — lower half of the sheet ("one thumb, anywhere") */
+  .actions { display: flex; gap: var(--space-3); margin-top: var(--space-3); }
+  .actions[hidden] { display: none; }
+  .apply {
+    flex: 1.6; min-height: 56px; cursor: pointer;
+    font: var(--weight-display) var(--text-lg)/1 var(--font-display);
+    font-variant-numeric: tabular-nums;
+    color: #fff; background: var(--color-accent);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1);
+  }
+  .cancel {
+    flex: 1; min-height: 56px; cursor: pointer;
+    font: var(--weight-bold) var(--text-lg)/1 var(--font-display);
+    color: var(--color-text); background: var(--color-surface);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1);
+  }
+  .apply:active, .cancel:active { transform: translate(1px, 2px); box-shadow: 1px 2px 0 rgba(43,49,56,.85); }
+
+  /* ---------- corrections: dashed ghosts, ≥12px below (D-14/D-18) ---------- */
+  .corrections { display: flex; gap: var(--space-2); margin-top: var(--space-3); }
+  .fix {
+    flex: 1; min-height: var(--tap-target); cursor: pointer;
+    font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
+    color: var(--color-text-muted); background: transparent;
+    border: 2px dashed var(--color-text-muted); border-radius: var(--radius-md);
+  }
+  .fix:disabled { opacity: .45; cursor: default; }
+  .editrow { display: none; gap: var(--space-2); margin-top: var(--space-3); }
+  .editrow.show { display: flex; }
+  .editrow input {
+    flex: 1; min-width: 0; min-height: var(--tap-target); padding: 0 var(--space-3);
+    font: var(--weight-bold) var(--text-md)/1 var(--font-display);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text); background: var(--color-surface);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+  }
+  .save {
+    min-height: var(--tap-target); padding: 0 var(--space-4); cursor: pointer;
+    font: var(--weight-bold) var(--text-md)/1 var(--font-display);
+    color: #fff; background: var(--color-accent);
+    border: 2.5px solid var(--color-border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1);
+  }
+  .cue { min-height: 18px; margin: var(--space-2) 0 0; font: var(--weight-bold) var(--text-sm)/1.2 var(--font-display); color: var(--color-danger); }
+
+  /* ---------- landscape: side dock + instrument mode ---------- */
+  @media (orientation: landscape) {
+    .phone { width: 100vw; height: 100vh; }
+    .grid { grid-template-columns: repeat(2, 1fr); }
+    .sheet {
+      left: auto; right: 10px; top: 64px; bottom: 10px;
+      width: min(560px, calc(100vw - 20px));
+    }
+
+    /* picker closed -> two-column scoring view (mirrors the app's landscape dock) */
+    .sheet:has(#picker[hidden]) {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      column-gap: 12px;
+      align-content: start;
+    }
+    .sheet:has(#picker[hidden]) .shead       { grid-area: 1 / 1 / 2 / 3; }
+    .sheet:has(#picker[hidden]) .sscore      { grid-area: 2 / 1 / 3 / 2; align-self: center; font-size: var(--text-2xl); margin: var(--space-1) 0 var(--space-2); }
+    .sheet:has(#picker[hidden]) .chips       { grid-area: 3 / 1 / 4 / 2; align-self: start; }
+    .sheet:has(#picker[hidden]) .corrections { grid-area: 2 / 2 / 3 / 3; align-self: start; margin-top: 0; }
+    .sheet:has(#picker[hidden]) .editrow     { grid-area: 3 / 2 / 4 / 3; align-self: start; margin-top: 0; }
+    .sheet:has(#picker[hidden]) .cue         { grid-area: 4 / 2 / 5 / 3; }
+
+    /* picker open -> instrument mode: dial left, direction + actions right */
+    .sheet:has(#picker:not([hidden])) {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+      grid-template-areas:
+        "head  head"
+        "score score"
+        "dial  seg"
+        "dial  actions"
+        "cue   cue";
+      column-gap: var(--space-4);
+      padding: var(--space-3) var(--space-4);
+    }
+    .sheet:has(#picker:not([hidden])) .shead   { grid-area: head; }
+    .sheet:has(#picker:not([hidden])) .sscore  { grid-area: score; margin: 0; font-size: var(--text-xl); }
+    .sheet:has(#picker:not([hidden])) .picker  { grid-area: dial; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .sheet:has(#picker:not([hidden])) .seg     { grid-area: seg; align-self: end; margin: 0 0 var(--space-3); }
+    .sheet:has(#picker:not([hidden])) .actions { grid-area: actions; flex-direction: column; margin-top: 0; }
+    .sheet:has(#picker:not([hidden])) .cue     { grid-area: cue; }
+    .sheet:has(#picker:not([hidden])) .chips,
+    .sheet:has(#picker:not([hidden])) .corrections,
+    .sheet:has(#picker:not([hidden])) .editrow,
+    .sheet:has(#picker:not([hidden])) .dial-hint { display: none; }
+    .sheet:has(#picker:not([hidden])) .dialwrap { width: 180px; height: 180px; margin-top: 0; }
+    .sheet:has(#picker:not([hidden])) .dialwrap svg { width: 100%; height: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+  <header class="bar">
+    <button class="back" aria-label="Back to games">←</button>
+    <h1 class="game-name">Friday Card Night</h1>
+    <button class="hbtn">History</button>
+    <button class="hbtn danger">End Game</button>
+  </header>
+
+  <main class="grid" id="grid" aria-label="Players — tap a card to adjust their score"></main>
+
+  <div class="scrim show" id="scrim"></div>
+  <section class="sheet c-green open" role="dialog" aria-modal="true" aria-label="Adjust Sam's score">
+    <div class="shead">
+      <span class="avatar" aria-hidden="true">S</span>
+      <span class="sname">Sam</span>
+      <button class="done" id="done">Done</button>
+    </div>
+    <div class="sscore" id="sscore">52</div>
+    <div class="chips">
+      <button class="chip add" data-delta="1" aria-label="Add 1 to Sam">+1</button>
+      <button class="chip add" data-delta="5" aria-label="Add 5 to Sam">+5</button>
+      <button class="chip add" data-delta="10" aria-label="Add 10 to Sam">+10</button>
+      <button class="chip sub" data-delta="-5" aria-label="Subtract 5 from Sam">−5</button>
+      <button class="chip custom" id="custom-chip" aria-pressed="true"
+              aria-label="Custom delta — add or subtract any amount">+/−</button>
+    </div>
+
+    <!-- custom-delta picker: direction → rotary dial (magnitude) → signed readout in center.
+         .seg is a direct sheet child (not inside #picker) so the landscape instrument-mode
+         grid can place it independently; portrait flow/spacing is unchanged. -->
+    <div class="seg" id="seg" role="group" aria-label="Direction">
+      <button id="dir-add" aria-pressed="true">+ Add</button>
+      <button id="dir-sub" aria-pressed="false">− Subtract</button>
+    </div>
+    <div class="picker" id="picker">
+      <div class="dialwrap" id="dialwrap">
+        <svg id="dial" width="240" height="240" viewBox="0 0 240 240"
+             role="slider" aria-label="Amount, 1 to 100" aria-valuemin="1" aria-valuemax="100" aria-valuenow="37">
+          <circle cx="120" cy="120" r="118" fill="transparent" pointer-events="all"></circle><!-- hit area: taps on empty dial space -->
+          <g id="ticks"></g>
+          <path id="track" fill="none" stroke="var(--dial-track)" stroke-width="12" stroke-linecap="round"></path>
+          <path id="progress" fill="none" stroke="var(--color-accent)" stroke-width="12" stroke-linecap="round"></path>
+          <g id="handle">
+            <circle r="24" fill="var(--color-surface)" stroke="var(--color-border)" stroke-width="2.5"></circle>
+            <circle r="5" fill="var(--color-accent)" id="handle-dot"></circle>
+          </g>
+        </svg>
+        <div class="dial-readout" id="readout">+37</div>
+      </div>
+      <p class="dial-hint">Drag the handle, or tap the ring</p>
+    </div>
+
+    <div class="actions" id="actions">
+      <button class="apply" id="apply">Apply +37</button>
+      <button class="cancel" id="cancel">Cancel</button>
+    </div>
+
+    <div class="corrections">
+      <button class="fix" id="undo" disabled>Undo</button>
+      <button class="fix" id="edit">Edit score</button>
+    </div>
+    <div class="editrow" id="editrow">
+      <input type="number" id="edit-input" min="0" step="1" aria-label="New score">
+      <button class="save" id="save">Save</button>
+    </div>
+    <p class="cue" id="cue" role="status"></p>
+  </section>
+</div>
+
+<script>
+  const PLAYERS = [
+    { name: "Joel", score: 64, color: "blue" },
+    { name: "Sam",  score: 52, color: "green" },
+  ];
+  const SHEET = 1; // Sam's adjustment sheet is open (mock state)
+
+  const grid = document.getElementById("grid");
+  const picker = document.getElementById("picker");
+  const customChip = document.getElementById("custom-chip");
+  const readout = document.getElementById("readout");
+  const dial = document.getElementById("dial");
+  const trackPath = document.getElementById("track");
+  const progressPath = document.getElementById("progress");
+  const handleG = document.getElementById("handle");
+  const handleDot = document.getElementById("handle-dot");
+  const seg = document.getElementById("seg");
+  const dirAdd = document.getElementById("dir-add");
+  const dirSub = document.getElementById("dir-sub");
+  const applyBtn = document.getElementById("apply");
+  const cue = document.getElementById("cue");
+  const editrow = document.getElementById("editrow");
+  const editInput = document.getElementById("edit-input");
+
+  const state = { dir: 1, amount: 37 };
+  const sign = () => (state.dir > 0 ? "+" : "−");
+
+  // ---- dial geometry: 270° sweep, θ clockwise from 12 o'clock; gap at bottom ----
+  const CX = 120, CY = 120, R = 92, TH0 = -135, SWEEP = 270;
+  const rad = d => d * Math.PI / 180;
+  const pt = (theta, r) => [CX + r * Math.sin(rad(theta)), CY - r * Math.cos(rad(theta))];
+  const thetaOf = v => TH0 + (v / 100) * SWEEP; // v in 0..100
+  function arc(r, a0, a1) {
+    const [x0, y0] = pt(a0, r), [x1, y1] = pt(a1, r);
+    const large = a1 - a0 > 180 ? 1 : 0;
+    return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+  }
+
+  function buildTicks() {
+    const g = document.getElementById("ticks");
+    let html = "";
+    for (let v = 0; v <= 100; v += 5) {
+      const t = thetaOf(v);
+      const major = v % 25 === 0;
+      const [x1, y1] = pt(t, major ? 106 : 109);
+      const [x2, y2] = pt(t, 116);
+      html += `<line x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}"
+        stroke="${major ? 'var(--color-text)' : 'var(--color-text-muted)'}"
+        stroke-width="${major ? 3 : 2}" stroke-linecap="round" opacity="${major ? 1 : 0.6}"/>`;
+    }
+    g.innerHTML = html;
+    trackPath.setAttribute("d", arc(R, TH0, TH0 + SWEEP));
+  }
+
+  function renderDial() {
+    const t = thetaOf(state.amount);
+    const [hx, hy] = pt(t, R);
+    handleG.setAttribute("transform", `translate(${hx.toFixed(2)} ${hy.toFixed(2)})`);
+    progressPath.setAttribute("d", state.amount > 0 ? arc(R, TH0, t) : "");
+    const col = state.dir > 0 ? "var(--color-accent)" : "var(--color-danger)";
+    progressPath.setAttribute("stroke", col);
+    handleDot.setAttribute("fill", col);
+    readout.textContent = sign() + state.amount;
+    picker.classList.toggle("neg", state.dir < 0);
+    applyBtn.textContent = "Apply " + sign() + state.amount;
+    dirAdd.setAttribute("aria-pressed", String(state.dir > 0));
+    dirSub.setAttribute("aria-pressed", String(state.dir < 0));
+    dial.setAttribute("aria-valuenow", String(state.amount));
+  }
+
+  function setDirection(dir) { state.dir = dir; renderDial(); }
+  dirAdd.addEventListener("click", () => setDirection(1));
+  dirSub.addEventListener("click", () => setDirection(-1));
+
+  // pointer drag: angle from dial center → value (snap to nearest end in the bottom gap)
+  let dragging = false;
+  function valueFromEvent(e) {
+    const rect = dial.getBoundingClientRect();
+    const dx = e.clientX - rect.left - CX * (rect.width / 240);
+    const dy = e.clientY - rect.top - CY * (rect.height / 240);
+    let theta = Math.atan2(dx, -dy) * 180 / Math.PI; // -180..180, 0 at 12 o'clock
+    if (theta > 135 && theta <= 180) theta = 135;      // bottom gap → nearest end
+    if (theta < -135 && theta >= -180) theta = -135;
+    theta = Math.max(TH0, Math.min(TH0 + SWEEP, theta));
+    return Math.max(1, Math.min(100, Math.round((theta - TH0) / SWEEP * 100)));
+  }
+  dial.addEventListener("pointerdown", (e) => {
+    dragging = true;
+    dial.setPointerCapture(e.pointerId);
+    state.amount = valueFromEvent(e);
+    renderDial();
+  });
+  dial.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    state.amount = valueFromEvent(e);
+    renderDial();
+  });
+  const endDrag = () => { dragging = false; };
+  dial.addEventListener("pointerup", endDrag);
+  dial.addEventListener("pointercancel", endDrag);
+
+  function setPickerOpen(open) {
+    picker.hidden = !open;
+    seg.hidden = !open;
+    document.getElementById("actions").hidden = !open;
+    customChip.setAttribute("aria-pressed", String(open));
+    cue.textContent = "";
+  }
+  customChip.addEventListener("click", () => setPickerOpen(picker.hidden));
+  document.getElementById("cancel").addEventListener("click", () => setPickerOpen(false));
+
+  /** Apply a signed delta; clamp when the total would go below 0 (app invariant). */
+  function applyDelta(delta) {
+    const p = PLAYERS[SHEET];
+    if (p.score + delta < 0) {
+      cue.textContent = p.name + " only has " + p.score + " — scores can't go below 0.";
+      return;
+    }
+    p.score += delta;
+    renderGrid();
+    document.getElementById("sscore").textContent = p.score;
+    setPickerOpen(false);
+  }
+
+  applyBtn.addEventListener("click", () => applyDelta(state.dir * state.amount));
+
+  document.querySelectorAll(".chip[data-delta]").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      setPickerOpen(false);
+      applyDelta(+chip.dataset.delta);
+    });
+  });
+
+  // Edit score (absolute value — contrast case for the custom delta) + Done/scrim.
+  document.getElementById("edit").addEventListener("click", () => {
+    editrow.classList.toggle("show");
+    editInput.value = PLAYERS[SHEET].score;
+    if (editrow.classList.contains("show")) editInput.focus();
+  });
+  document.getElementById("save").addEventListener("click", () => {
+    const v = parseInt(editInput.value, 10);
+    if (Number.isNaN(v) || v < 0) { cue.textContent = "Enter a score of 0 or more."; return; }
+    PLAYERS[SHEET].score = v;
+    editrow.classList.remove("show");
+    renderGrid();
+    document.getElementById("sscore").textContent = v;
+  });
+  function close() {
+    document.querySelector(".sheet").classList.remove("open");
+    document.getElementById("scrim").classList.remove("show");
+  }
+  document.getElementById("done").addEventListener("click", close);
+  document.getElementById("scrim").addEventListener("click", close);
+
+  function renderGrid() {
+    const lead = PLAYERS.reduce((b, p, i) => (p.score > PLAYERS[b].score ? i : b), 0);
+    grid.innerHTML = "";
+    PLAYERS.forEach((p, i) => {
+      const card = document.createElement("button");
+      card.className = "pcard c-" + p.color;
+      card.setAttribute("aria-label", p.name + ", " + p.score + " points — adjust score");
+      card.innerHTML =
+        '<span class="avatar-wrap">' +
+          '<span class="avatar" aria-hidden="true">' + p.name[0] + "</span>" +
+          (i === lead
+            ? '<svg class="star-badge" width="20" height="20" viewBox="0 0 24 24" aria-label="Leading">' +
+              '<path d="M12 2.5 L14.6 8.6 L21.5 9.2 L16.3 13.7 L18 20.4 L12 16.8 L6 20.4 L7.7 13.7 L2.5 9.2 L9.4 8.6 Z" ' +
+              'fill="#ffd43b" stroke="#2b3138" stroke-width="1.6" stroke-linejoin="round"/></svg>'
+            : "") +
+        "</span>" +
+        '<span class="pname">' + p.name + "</span>" +
+        '<span class="pscore">' + p.score + "</span>";
+      grid.appendChild(card);
+    });
+  }
+
+  buildTicks();
+  renderGrid();
+  renderDial();
+
+  // Hash hooks for design review: #open = sheet open, picker closed;
+  // #picker = sheet open, picker open (default load state is unchanged).
+  if (location.hash === "#open") setPickerOpen(false);
+  else if (location.hash === "#picker") setPickerOpen(true);
+</script>
+</body>
+</html>

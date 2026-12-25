@@ -108,6 +108,30 @@ describe("TemplatesRepository", () => {
     expect((await repo.get(omitted.id))?.starting_score).toBe(0);
   });
 
+  it("save persists custom_delta explicitly: given verbatim, omitted → false (D-27)", async () => {
+    const repo = new TemplatesRepository(freshDb());
+
+    const given = await repo.save({ ...input, custom_delta: true });
+    expect(given.custom_delta).toBe(true);
+    expect((await repo.get(given.id))?.custom_delta).toBe(true);
+
+    // Omitted input materializes the false (opt-in OFF) default.
+    const omitted = await repo.save(input);
+    expect(omitted.custom_delta).toBe(false);
+    expect((await repo.get(omitted.id))?.custom_delta).toBe(false);
+  });
+
+  it("save accepts empty quick_picks when custom_delta is on (D-27 custom-only)", async () => {
+    const repo = new TemplatesRepository(freshDb());
+    const saved = await repo.save({
+      ...input,
+      quick_picks: [],
+      custom_delta: true,
+    });
+    expect(saved.quick_picks).toEqual([]);
+    expect(saved.custom_delta).toBe(true);
+  });
+
   it("save update path carries starting_score (negatives accepted — D-b)", async () => {
     freezeNow(1_000);
     const repo = new TemplatesRepository(freshDb());

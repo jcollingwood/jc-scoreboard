@@ -11,12 +11,14 @@ import {
 import {
   effectiveAllowNegative,
   effectiveCrayonColor,
+  effectiveCustomDelta,
   effectiveLeaderRule,
   effectiveStartingScore,
 } from "../domain/gameConfig";
 import type { Game, Player } from "../db/games";
 import type { ScoreEvent } from "../domain/types";
 import type { ReplayResult } from "../domain/replay";
+import { CustomDeltaPicker } from "../components/CustomDeltaPicker";
 import { GameHeader } from "./GameHeader";
 
 interface Props {
@@ -96,6 +98,10 @@ export default function GameScreen({ gameId }: Props) {
   // → ALLOW). When allowed, BOTH clamp paths below are skipped; when off,
   // today's clamp-at-0 behavior and cues are preserved verbatim.
   const allowNegative = effectiveAllowNegative(game);
+  // Custom-delta chip (D-27): opt-in "+/−" arbitrary add/subtract control,
+  // resolved from the game row (snapshot at creation). OFF unless the game
+  // was created with custom_delta (e.g. the "Free scoring" preset).
+  const customDeltaEnabled = effectiveCustomDelta(game);
   // Quick-pick increments: resolved ONCE on mount (not in refresh(), which
   // re-runs after every mutation) as effectiveQuickPicks(game, classic) —
   // the game's own set when valid, else the built-in Classic default
@@ -140,6 +146,9 @@ export default function GameScreen({ gameId }: Props) {
   // it on a later frame so the CSS transition actually runs.
   const [sheetPlayerId, setSheetPlayerId] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  // Custom-delta picker (D-27): open state for the in-sheet rotary dial.
+  // Reset every time the adjustment sheet opens (see openSheet).
+  const [customPickerOpen, setCustomPickerOpen] = useState(false);
   const closeTimer = useRef<number | undefined>(undefined);
   const sheetRef = useRef<HTMLElement | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -425,11 +434,15 @@ export default function GameScreen({ gameId }: Props) {
     await refresh();
   }
 
-  /** Apply a signed delta (every quick-pick chip routes through here). Clamp
-   * invariant (only when the game does NOT allow negatives, D-26): block
-   * with the clamp cue when total + delta < 0 — no event is appended. So
-   * penalties can never push a total below 0 when the option is off. */
-  async function applyDelta(player: Player, delta: number) {
+  /** Apply a signed delta (every quick-pick chip + the custom-delta picker
+   * route through here). Clamp invariant (only when the game does NOT allow
+   * negatives, D-26): block with the clamp cue when total + delta < 0 — no
+   * event is appended. So penalties can never push a total below 0 when the
+   * option is off. Resolves true only when the delta was actually appended
+   * (false on clamp or when a mutation is already in flight), so callers —
+   * the custom-delta picker — can close on success only. */
+  async function applyDelta(player: Player, delta: number): Promise<boolean> {
+    let applied = false;
     await guard(async () => {
       const current = rows.find((r) => r.player.id === player.id)?.total ?? 0;
       if (!allowNegative && current + delta < 0) {
@@ -440,7 +453,9 @@ export default function GameScreen({ gameId }: Props) {
       }
       await append(player.id, delta);
       setClampCue(null);
+      applied = true;
     });
+    return applied;
   }
 
   /** Free-form edit: append a `correct` event (signed diff desired−derived)
@@ -501,6 +516,7 @@ export default function GameScreen({ gameId }: Props) {
     window.clearTimeout(closeTimer.current);
     setEditingPlayerId(null);
     setClampCue(null);
+    setCustomPickerOpen(false);
     if (sheetPlayerId === player.id) {
       // Same player re-tapped while the card is closing: slide back in.
       setSheetOpen(true);
@@ -791,12 +807,38 @@ export default function GameScreen({ gameId }: Props) {
                           ? `Add ${increment} to ${sheetPlayer.name}`
                           : `Subtract ${-increment} from ${sheetPlayer.name}`
                       }
-                      onClick={() => void applyDelta(sheetPlayer, increment)}
+                      onClick={() => {
+                        setCustomPickerOpen(false);
+                        void applyDelta(sheetPlayer, increment);
+                      }}
                     >
                       {`${increment > 0 ? "+" : ""}${increment}`}
                     </button>
                   ))}
+                  {customDeltaEnabled && (
+                    <button
+                      data-testid={`chip-custom-${sheetPlayer.name}`}
+                      className="chip-custom"
+                      disabled={mutationPending}
+                      aria-pressed={customPickerOpen}
+                      aria-label={`Custom delta — add or subtract any amount for ${sheetPlayer.name}`}
+                      onClick={() => setCustomPickerOpen((open) => !open)}
+                    >
+                      +/−
+                    </button>
+                  )}
                 </div>
+                {customDeltaEnabled && customPickerOpen && (
+                  <CustomDeltaPicker
+                    playerName={sheetPlayer.name}
+                    disabled={mutationPending}
+                    onApply={async (delta) => {
+                      const applied = await applyDelta(sheetPlayer, delta);
+                      if (applied) setCustomPickerOpen(false);
+                    }}
+                    onCancel={() => setCustomPickerOpen(false)}
+                  />
+                )}
               </div>
               <div className="sheet-col sheet-col-secondary">
                 <div className="row corrections">

@@ -24,14 +24,17 @@ describe("BUILT_IN_TEMPLATES", () => {
       "Cornhole",
       "Basketball",
       "Penalty",
+      "Free scoring",
     ]);
     expect(BUILT_IN_TEMPLATES.map((t) => t.quick_picks)).toEqual([
       [1, 5, 10],
       [1, 3],
       [1, 2, 3],
       [-1, -5, -10],
+      [],
     ]);
     expect(BUILT_IN_TEMPLATES.map((t) => t.leader_rule)).toEqual([
+      "high",
       "high",
       "high",
       "high",
@@ -100,6 +103,26 @@ describe("isValidTemplateInput", () => {
     expect(isValidTemplateInput({ ...valid, quick_picks: [1, 0, 2] })).toBe(false);
     expect(isValidTemplateInput({ ...valid, quick_picks: [1, 2.5] })).toBe(false);
     expect(isValidTemplateInput({ ...valid, quick_picks: ["1" as never] })).toBe(false);
+  });
+
+  it("accepts empty quick_picks ONLY when custom_delta is on (D-27 custom-only preset)", () => {
+    expect(
+      isValidTemplateInput({ ...valid, quick_picks: [], custom_delta: true }),
+    ).toBe(true);
+    // Empty picks without custom_delta stay invalid.
+    expect(isValidTemplateInput({ ...valid, quick_picks: [] })).toBe(false);
+    expect(
+      isValidTemplateInput({ ...valid, quick_picks: [], custom_delta: false }),
+    ).toBe(false);
+  });
+
+  it("rejects a non-boolean custom_delta; absent stays valid", () => {
+    expect(isValidTemplateInput({ ...valid, custom_delta: true })).toBe(true);
+    expect(isValidTemplateInput({ ...valid, custom_delta: false })).toBe(true);
+    expect(isValidTemplateInput(valid)).toBe(true);
+    expect(
+      isValidTemplateInput({ ...valid, custom_delta: "yes" as never }),
+    ).toBe(false);
   });
 
   it("rejects invalid leader rules", () => {
@@ -172,6 +195,7 @@ describe("picker row helpers (D-25)", () => {
       "Cornhole",
       "Basketball",
       "Penalty",
+      "Free scoring",
       // users alphabetical, case-insensitive ("Alpha" < "mid" < "zebra")
       "Alpha",
       "mid",
@@ -213,6 +237,25 @@ describe("picker row helpers (D-25)", () => {
     }
   });
 
+  it("carries custom_delta on preset + user rows; absent stays absent (D-27)", () => {
+    const rows = buildPickerRows([
+      { ...userTemplate("u1", "Dial"), custom_delta: true },
+      userTemplate("u2", "Plain"),
+    ]);
+    // The Free scoring preset (catalog index 4) carries custom_delta: true.
+    const freeScoring = rows.find((r) => r.key === "preset:4");
+    expect(
+      freeScoring && "custom_delta" in freeScoring && freeScoring.custom_delta,
+    ).toBe(true);
+    // A user template that stored custom_delta carries it; a legacy row stays absent.
+    const userDial = rows.find((r) => r.key === "user:u1");
+    expect(userDial && "custom_delta" in userDial && userDial.custom_delta).toBe(
+      true,
+    );
+    const userPlain = rows.find((r) => r.key === "user:u2");
+    expect(userPlain && !("custom_delta" in userPlain)).toBe(true);
+  });
+
   it("user rows carry their stored values; the Custom row carries none", () => {
     const rows = buildPickerRows([userTemplate("abc", "My picks")]);
     const userRow = rows.find((r) => r.kind === "user");
@@ -228,6 +271,7 @@ describe("picker row helpers (D-25)", () => {
     const rows = buildPickerRows([]);
     expect(filterPickerRows(rows, "COR").map((r) => r.name)).toEqual([
       "Cornhole",
+      "Free scoring", // "sCORing" — substring match includes the D-27 preset
     ]);
     expect(filterPickerRows(rows, "custom").map((r) => r.name)).toEqual([
       "Custom",

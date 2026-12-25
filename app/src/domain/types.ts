@@ -111,6 +111,14 @@ export interface Game {
    * Non-indexed — no Dexie version bump (D-16 precedent); legacy rows lack
    * it and resolve to 0 via effectiveStartingScore. */
   starting_score?: number;
+  /** Whether this game uses the custom-delta "+/−" chip (custom-delta D-27),
+   * written once at creation: resolved from the Custom draft toggle or the
+   * selected template (default OFF — opt-in). When true, the adjustment sheet
+   * shows a "+/−" chip that opens a rotary dial for arbitrary add/subtract
+   * deltas, routed through applyDelta (the clamp gate, D-26, is unchanged).
+   * Non-indexed — no Dexie version bump (D-16 precedent); legacy rows lack it
+   * and resolve to false via effectiveCustomDelta. */
+  custom_delta?: boolean;
 }
 
 export interface Player {
@@ -162,6 +170,11 @@ export interface GameTemplate {
    * resolve to 0 via effectiveStartingScore — the same unknown-tolerant
    * shape as the games-row field. */
   starting_score?: number;
+  /** Whether games started from this template use the custom-delta "+/−"
+   * chip (custom-delta D-27; default OFF — opt-in). Optional: legacy rows and
+   * presets carry no field and resolve to false via effectiveCustomDelta — the
+   * same unknown-tolerant shape as the games-row field. */
+  custom_delta?: boolean;
 }
 
 /** Key-value app setting (Dexie `settings` table, v3). The table survives

@@ -34,6 +34,33 @@
      Group by topic in <section> blocks; keep newest topics on top. -->
 
 <section>
+  <h2>custom-delta — a generic "+/−" chip that opens an arbitrary add/subtract picker</h2>
+  <p class="meta">A special configurable scoring chip for "add/subtract any X" — the gap between fixed quick-picks and absolute "Edit score". The picker expands below the chip row inside the adjustment sheet; three directions for the value control. <strong>SELECTED (2026-12-24): 02 rotary dial</strong> — landscape composition = side-docked sheet with a two-column scoring view (picker closed) and a focused "instrument" dial view (picker open). All variants: "+/−" chip (label decided 2026-12-24), signed glyph + color readout, clamp cue when negatives are off. Open on a phone — 01/02 are interactive; 02 has landscape previews (#open / #picker). <a href="../explore/custom-delta/notes.md">notes</a></p>
+  <div class="row">
+    <figure>
+      <div class="frame"><iframe src="../explore/custom-delta/01-slider.html" title="01 — slider picker"></iframe></div>
+      <figcaption>01 · slider (recommended) — direction toggle + 1–100 slider + exact-amount entry, live signed readout</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/custom-delta/02-dial.html" title="02 — rotary dial picker"></iframe></div>
+      <figcaption>02 · rotary dial (SELECTED) — playful tick-ring with drag handle; signed readout in the center</figcaption>
+    </figure>
+    <figure>
+      <div class="frame land"><iframe src="../explore/custom-delta/02-dial.html#open" title="02 — landscape two-column dock (picker closed)"></iframe></div>
+      <figcaption>02 · landscape — side dock, picker closed: two-column scoring view (score + quick-picks left; corrections + Edit score right)</figcaption>
+    </figure>
+    <figure>
+      <div class="frame land"><iframe src="../explore/custom-delta/02-dial.html#picker" title="02 — landscape instrument mode (picker open)"></iframe></div>
+      <figcaption>02 · landscape — picker open: "instrument mode", dial left (180px), direction + Apply/Cancel right; chips/corrections hidden for focus</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/custom-delta/03-valuepad.html" title="03 — value pad picker"></iframe></div>
+      <figcaption>03 · value pad — common-delta grid + typed entry; fastest for repeated values, opinionated about which</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section>
   <h2>template-picker — choosing a game format from the template library</h2>
   <p class="meta">The template picker REPLACES the Classic/Custom game-type card (game-templates PLAN §4–6). <strong>Final decision (2026-12-18): 02's sheet picker is the canonical selection flow for ALL library sizes</strong> — the early ≤6/≥7 threshold is retired. The collapsed "Choose template…" row (name + caret) opens a bottom sheet with name-filter search (presets first with a "Preset" tag, then user templates alphabetical, Custom last); the selected template's config shows in the <strong>bottom viewing section</strong> — preset: read-only mini chips + leader star; Custom: manual quick-pick controls + a contextual "Save as template…" ghost. 01 is a <strong>frozen reference</strong> (the early inline-grid direction, kept as precedent). Management lives on <code>#/templates</code> (03), reached from the <strong>Home-screen entry</strong> (05 — option A, approved 2026-12-18): presets tagged "Preset", Duplicate only; user templates Edit/Duplicate/two-step Delete; "New template" dashed card at the end. 04 is the single editor sheet serving both Save-as and Edit (negative picks danger-filled, Highest/Lowest/Off segmented control). Selection is never color-alone — ink ring + ✓ badge. Mock: 5 presets (Classic/Cornhole/Basketball/Golf/Penalty) + "Dog walk points" [1,2,5] + "My picks" [-1,1,5]. Interactive: tap rows, search filter, delete confirm. Hooks: 02 <code>#closed</code>, 03 <code>#confirm</code>. <a href="../explore/template-picker/notes.md">notes</a></p>
   <div class="row">
