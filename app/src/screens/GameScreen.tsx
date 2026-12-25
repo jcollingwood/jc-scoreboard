@@ -98,9 +98,10 @@ export default function GameScreen({ gameId }: Props) {
   // → ALLOW). When allowed, BOTH clamp paths below are skipped; when off,
   // today's clamp-at-0 behavior and cues are preserved verbatim.
   const allowNegative = effectiveAllowNegative(game);
-  // Custom-delta chip (D-27): opt-in "+/−" arbitrary add/subtract control,
-  // resolved from the game row (snapshot at creation). OFF unless the game
-  // was created with custom_delta (e.g. the "Free scoring" preset).
+  // Custom-delta game (D-27, flattened by D-28): resolved from the game row
+  // (snapshot at creation). OFF unless the game was created with custom_delta
+  // (e.g. the "Free scoring"). When on, the rotary dial renders AUTOMATICALLY
+  // in the adjustment sheet — no "+/−" chip toggle anymore.
   const customDeltaEnabled = effectiveCustomDelta(game);
   // Quick-pick increments: resolved ONCE on mount (not in refresh(), which
   // re-runs after every mutation) as effectiveQuickPicks(game, classic) —
@@ -146,9 +147,11 @@ export default function GameScreen({ gameId }: Props) {
   // it on a later frame so the CSS transition actually runs.
   const [sheetPlayerId, setSheetPlayerId] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
-  // Custom-delta picker (D-27): open state for the in-sheet rotary dial.
-  // Reset every time the adjustment sheet opens (see openSheet).
-  const [customPickerOpen, setCustomPickerOpen] = useState(false);
+  // More-options disclosure (D-28): Undo + Edit Score collapse behind a
+  // "More options" row, collapsed by default. Reset every time the
+  // adjustment sheet opens (see openSheet). The custom-delta dial needs no
+  // toggle state anymore — it renders automatically (D-28).
+  const [moreOptionsOpen, setMoreOptionsOpen] = useState(false);
   const closeTimer = useRef<number | undefined>(undefined);
   const sheetRef = useRef<HTMLElement | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -435,12 +438,14 @@ export default function GameScreen({ gameId }: Props) {
   }
 
   /** Apply a signed delta (every quick-pick chip + the custom-delta picker
-   * route through here). Clamp invariant (only when the game does NOT allow
-   * negatives, D-26): block with the clamp cue when total + delta < 0 — no
-   * event is appended. So penalties can never push a total below 0 when the
-   * option is off. Resolves true only when the delta was actually appended
-   * (false on clamp or when a mutation is already in flight), so callers —
-   * the custom-delta picker — can close on success only. */
+   * route through here). Clamp semantics (only when the game does NOT allow
+   * negatives, D-26; clamp-at-total refinement D-28): when total + delta < 0
+   * the delta CLAMPS at the player's total (delta = -current) and the clamped
+   * amount is committed, together with the standard clamp cue — a clamped
+   * delta of 0 appends no event. So penalties can never push a total below 0
+   * when the option is off. Resolves true only when an event was actually
+   * appended (false on the zero-clamp edge or when a mutation is already in
+   * flight). */
   async function applyDelta(player: Player, delta: number): Promise<boolean> {
     let applied = false;
     await guard(async () => {
@@ -449,11 +454,14 @@ export default function GameScreen({ gameId }: Props) {
         setClampCue(
           `${player.name} only has ${current} — scores can't go below 0.`,
         );
-        return;
+        delta = -current; // clamp at the player's total (D-28)
+      } else {
+        setClampCue(null);
       }
-      await append(player.id, delta);
-      setClampCue(null);
-      applied = true;
+      if (delta !== 0) {
+        await append(player.id, delta);
+        applied = true;
+      }
     });
     return applied;
   }
@@ -516,7 +524,7 @@ export default function GameScreen({ gameId }: Props) {
     window.clearTimeout(closeTimer.current);
     setEditingPlayerId(null);
     setClampCue(null);
-    setCustomPickerOpen(false);
+    setMoreOptionsOpen(false);
     if (sheetPlayerId === player.id) {
       // Same player re-tapped while the card is closing: slide back in.
       setSheetOpen(true);
@@ -787,124 +795,122 @@ export default function GameScreen({ gameId }: Props) {
                 Done
               </button>
             </div>
-            <div className="sheet-cols">
-              <div className="sheet-col sheet-col-primary">
-                <div className="sheet-score">
-                  {sheetRow?.total ?? 0}
-                </div>
-                <p data-testid="sheet-round-cue" className="sheet-round-cue">
-                  Recording in Round {activeRound}
-                </p>
-                <div className="sheet-chips">
-                  {increments.map((increment) => (
+            <div className="sheet-score">
+              {sheetRow?.total ?? 0}
+            </div>
+            <p data-testid="sheet-round-cue" className="sheet-round-cue">
+              Recording in Round {activeRound}
+            </p>
+            <div className="sheet-chips">
+              {increments.map((increment) => (
+                <button
+                  key={increment}
+                  data-testid={`chip-${sheetPlayer.name}-${increment}`}
+                  className={increment > 0 ? "positive" : "penalty"}
+                  disabled={mutationPending}
+                  aria-label={
+                    increment > 0
+                      ? `Add ${increment} to ${sheetPlayer.name}`
+                      : `Subtract ${-increment} from ${sheetPlayer.name}`
+                  }
+                  onClick={() => void applyDelta(sheetPlayer, increment)}
+                >
+                  {`${increment > 0 ? "+" : ""}${increment}`}
+                </button>
+              ))}
+            </div>
+            {/* Flat sheet (D-28): the dial renders automatically whenever the
+                game allows custom deltas — no "+/−" chip tap. Quick-picks
+                coexist with it (notes.md shared decision). */}
+            {customDeltaEnabled && (
+              <CustomDeltaPicker
+                playerName={sheetPlayer.name}
+                disabled={mutationPending}
+                onApply={(delta) => {
+                  void applyDelta(sheetPlayer, delta);
+                }}
+              />
+            )}
+            {/* More-options disclosure (D-28): corrections collapse behind a
+                flat dashed-ghost row; unmounted while collapsed, reset on
+                every sheet open (openSheet). */}
+            <div className="sheet-more">
+              <button
+                type="button"
+                data-testid="more-options"
+                className="sheet-more-btn"
+                aria-expanded={moreOptionsOpen}
+                aria-controls="sheet-corrections"
+                onClick={() => setMoreOptionsOpen((open) => !open)}
+              >
+                More options
+                <span className="more-caret" aria-hidden="true">
+                  ▾
+                </span>
+              </button>
+              {moreOptionsOpen && (
+                <div id="sheet-corrections" className="sheet-more-body">
+                  <div className="row corrections">
                     <button
-                      key={increment}
-                      data-testid={`chip-${sheetPlayer.name}-${increment}`}
-                      className={increment > 0 ? "positive" : "penalty"}
-                      disabled={mutationPending}
-                      aria-label={
-                        increment > 0
-                          ? `Add ${increment} to ${sheetPlayer.name}`
-                          : `Subtract ${-increment} from ${sheetPlayer.name}`
+                      data-testid={`undo-${sheetPlayer.name}`}
+                      disabled={
+                        mutationPending || !lastEventByPlayer[sheetPlayer.id]
                       }
-                      onClick={() => {
-                        setCustomPickerOpen(false);
-                        void applyDelta(sheetPlayer, increment);
-                      }}
+                      aria-label={`Undo ${sheetPlayer.name}'s latest change`}
+                      onClick={() => void undo(sheetPlayer)}
                     >
-                      {`${increment > 0 ? "+" : ""}${increment}`}
+                      Undo
                     </button>
-                  ))}
-                  {customDeltaEnabled && (
                     <button
-                      data-testid={`chip-custom-${sheetPlayer.name}`}
-                      className="chip-custom"
+                      data-testid={`edit-${sheetPlayer.name}`}
                       disabled={mutationPending}
-                      aria-pressed={customPickerOpen}
-                      aria-label={`Custom delta — add or subtract any amount for ${sheetPlayer.name}`}
-                      onClick={() => setCustomPickerOpen((open) => !open)}
+                      aria-label={`Edit ${sheetPlayer.name}'s score`}
+                      onClick={() =>
+                        setEditingPlayerId(
+                          editingPlayerId === sheetPlayer.id
+                            ? null
+                            : sheetPlayer.id,
+                        )
+                      }
                     >
-                      +/−
-                    </button>
-                  )}
-                </div>
-                {customDeltaEnabled && customPickerOpen && (
-                  <CustomDeltaPicker
-                    playerName={sheetPlayer.name}
-                    disabled={mutationPending}
-                    onApply={async (delta) => {
-                      const applied = await applyDelta(sheetPlayer, delta);
-                      if (applied) setCustomPickerOpen(false);
-                    }}
-                    onCancel={() => setCustomPickerOpen(false)}
-                  />
-                )}
-              </div>
-              <div className="sheet-col sheet-col-secondary">
-                <div className="row corrections">
-                  <button
-                    data-testid={`undo-${sheetPlayer.name}`}
-                    disabled={
-                      mutationPending || !lastEventByPlayer[sheetPlayer.id]
-                    }
-                    aria-label={`Undo ${sheetPlayer.name}'s latest change`}
-                    onClick={() => void undo(sheetPlayer)}
-                  >
-                    Undo
-                  </button>
-                  <button
-                    data-testid={`edit-${sheetPlayer.name}`}
-                    disabled={mutationPending}
-                    aria-label={`Edit ${sheetPlayer.name}'s score`}
-                    onClick={() =>
-                      setEditingPlayerId(
-                        editingPlayerId === sheetPlayer.id
-                          ? null
-                          : sheetPlayer.id,
-                      )
-                    }
-                  >
-                    Edit score
-                  </button>
-                </div>
-                {editingPlayerId === sheetPlayer.id && (
-                  <div className="row sheet-edit">
-                    <input
-                      ref={editInput}
-                      data-testid={`edit-input-${sheetPlayer.name}`}
-                      type="number"
-                      // min=0 only mirrors the clamp when negatives are off
-                      // (D-26); with the option allowed the input goes negative.
-                      min={allowNegative ? undefined : 0}
-                      step={1}
-                      inputMode="numeric"
-                      placeholder={`Set ${sheetPlayer.name}'s score`}
-                      aria-label={`New score for ${sheetPlayer.name}`}
-                    />
-                    <button
-                      data-testid={`save-edit-${sheetPlayer.name}`}
-                      className="primary"
-                      disabled={mutationPending}
-                      onClick={() => void saveEdit(sheetPlayer)}
-                    >
-                      Save
+                      Edit score
                     </button>
                   </div>
-                )}
-                <p data-testid="sheet-stamp" className="sheet-stamp">
-                  New points are stamped with Round {activeRound}.
-                </p>
-                {clampCue && (
-                  <p
-                    data-testid="clamp-cue"
-                    role="status"
-                    className="clamp-cue"
-                  >
-                    {clampCue}
-                  </p>
-                )}
-              </div>
+                  {editingPlayerId === sheetPlayer.id && (
+                    <div className="row sheet-edit">
+                      <input
+                        ref={editInput}
+                        data-testid={`edit-input-${sheetPlayer.name}`}
+                        type="number"
+                        // min=0 only mirrors the clamp when negatives are off
+                        // (D-26); with the option allowed the input goes negative.
+                        min={allowNegative ? undefined : 0}
+                        step={1}
+                        inputMode="numeric"
+                        placeholder={`Set ${sheetPlayer.name}'s score`}
+                        aria-label={`New score for ${sheetPlayer.name}`}
+                      />
+                      <button
+                        data-testid={`save-edit-${sheetPlayer.name}`}
+                        className="primary"
+                        disabled={mutationPending}
+                        onClick={() => void saveEdit(sheetPlayer)}
+                      >
+                        Save
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
+            <p data-testid="sheet-stamp" className="sheet-stamp">
+              New points are stamped with Round {activeRound}.
+            </p>
+            {clampCue && (
+              <p data-testid="clamp-cue" role="status" className="clamp-cue">
+                {clampCue}
+              </p>
+            )}
           </section>
         </>
       )}

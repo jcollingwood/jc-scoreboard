@@ -1,6 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { closePlayerCard, createStartedGame, openPlayerCard } from "./helpers";
+import {
+  closePlayerCard,
+  createStartedGame,
+  openMoreOptions,
+  openPlayerCard,
+} from "./helpers";
 
 /** Read the raw score_events rows straight from IndexedDB so the spec can
  * prove the log is append-only (nothing deleted or mutated). */
@@ -42,7 +47,9 @@ test.describe("corrections", () => {
     const before = await readRawEvents(page);
     expect(before).toHaveLength(4);
 
-    // Edit Alice's score to 10 → correct event with delta +2.
+    // Edit Alice's score to 10 → correct event with delta +2. Corrections
+    // live behind the More-options disclosure (D-28) — open it first.
+    await openMoreOptions(page);
     await page.getByTestId("edit-Alice").click();
     await page.getByTestId("edit-input-Alice").fill("10");
     await page.getByTestId("save-edit-Alice").click();
@@ -78,7 +85,9 @@ test.describe("corrections", () => {
     expect(before).toHaveLength(3);
 
     // Undo Bob's latest event (the −1) → compensating +1, Bob back to 5.
+    // Fresh sheet → open the More-options disclosure first (D-28).
     await openPlayerCard(page, "Bob");
+    await openMoreOptions(page);
     await page.getByTestId("undo-Bob").click();
     await expect(page.getByTestId("total-Bob")).toHaveText("5");
 
@@ -100,12 +109,14 @@ test.describe("corrections", () => {
     await page.getByTestId("chip-Dave-5").click();
     await expect(page.getByTestId("total-Dave")).toHaveText("5");
 
+    await openMoreOptions(page);
     await page.getByTestId("edit-Dave").click();
     await page.getByTestId("edit-input-Dave").fill("20");
     await page.getByTestId("save-edit-Dave").click();
     await expect(page.getByTestId("total-Dave")).toHaveText("20");
 
     // Latest event is the correction (+15); undo cancels it → back to 5.
+    // (The disclosure stays expanded across the save — no re-open needed.)
     await page.getByTestId("undo-Dave").click();
     await expect(page.getByTestId("total-Dave")).toHaveText("5");
 

@@ -263,6 +263,20 @@ read as "no padding" once the shadow overlaps them.
   something"), min-height 56px, the WHOLE row the tap surface; ≥ 12px gaps
   in the stack (sticker-shadow rule). Carries the "Game templates" entry
   into `#/templates`.
+- **Scoring sheet flattening (D-28):** the adjustment sheet AUTO-SHOWS the
+  custom-delta dial picker (direction segment + 270° rotary with
+  `--dial-track` arc) directly below the quick-pick chips when the game opts
+  in — the "+/−" chip toggle (D-27) is retired. Undo / Edit Score live behind
+  a **"More options" disclosure row**: flat dashed-ghost full-width row, 48px
+  min-height, muted `--text-sm` bold + caret `▾`, `aria-expanded`, collapsed
+  by default and reset on every sheet open; expanded reveals the D-18
+  corrections ghosts. The landscape sheet is a TWO-COLUMN grid on the docked
+  card — left: head/score/chips/More/cue, right: direction segment + 180px
+  dial + Apply — the dial never sits below the fold and no orientation
+  scrolls. Dial sizes: 210px portrait / 180px landscape. Clamp refinement
+  (D-26 gate): a below-zero subtract COMMITS the clamped amount at the
+  player's total + the standard clamp cue (was: reject the whole delta; a
+  clamped-to-zero delta appends no event).
 
 ## Iconography
 
@@ -273,6 +287,15 @@ hand-drawn leader star (inline SVG, `--star` fill, `1.6` stroke
 
 ## Change log
 
+- 2026-12-24 — v1.9 (D-28): `scoring-flow` exploration adopted (prototype 01
+  flat sheet) — scoring-sheet conventions: the custom-delta dial auto-shows
+  in the adjustment sheet (the "+/−" chip toggle is RETIRED); Undo / Edit
+  Score collapse behind a "More options" disclosure row; the landscape sheet
+  becomes two-column (dial in its own column — no scrolling at 390×844 or
+  844×390); portrait dial 210px (landscape 180px); the D-26 clamp gate now
+  COMMITS the clamped amount at the player's total + cue (was: reject the
+  whole delta). Approved prototype:
+  `docs/features/scoring-flow/design/01-flat-sheet.html`.
 - 2026-12-24 — v1.8 (D-27): `custom-delta` exploration adopted (prototype 02
   rotary dial) — custom-delta scoring conventions: a "+/−" chip in the
   adjustment sheet's chip row (opt-in per game) opens an in-sheet dial picker —

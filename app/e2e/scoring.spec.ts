@@ -1,6 +1,11 @@
 import { expect, test } from "@playwright/test";
 
-import { closePlayerCard, createStartedGame, openPlayerCard } from "./helpers";
+import {
+  closePlayerCard,
+  createStartedGame,
+  openMoreOptions,
+  openPlayerCard,
+} from "./helpers";
 
 test.describe("scoring", () => {
   test("quick-pick chips append events and update totals instantly", async ({
@@ -71,7 +76,9 @@ test.describe("scoring", () => {
     await expect(page.getByTestId("total-Alice")).toHaveText("-1");
     await expect(page.getByTestId("clamp-cue")).toHaveCount(0);
 
-    // Free-form edit path: a negative target is accepted too.
+    // Free-form edit path: a negative target is accepted too. Corrections
+    // live behind the More-options disclosure (D-28) — open it first.
+    await openMoreOptions(page);
     await page.getByTestId("edit-Alice").click();
     await page.getByTestId("edit-input-Alice").fill("-7");
     await page.getByTestId("save-edit-Alice").click();
@@ -270,22 +277,32 @@ test.describe("scoring", () => {
     expect(landscapeBox.x).toBeLessThanOrEqual(20);
   });
 
-  test("adjustment sheet columns grid in landscape, stack in portrait", async ({
+  test("adjustment sheet is a two-column grid in landscape, block flow in portrait", async ({
     page,
   }) => {
+    // D-28 flat sheet: the landscape dock becomes a two-column grid
+    // (left: head/score/chips/More/cue — right: dial column); portrait is
+    // plain block flow. (Replaces the old .sheet-cols wrapper check — the
+    // wrapper is retired; the sheet itself carries the grid now.)
     await page.setViewportSize({ width: 844, height: 390 });
     await createStartedGame(page, "Cols Game", ["Alice", "Bob"]);
     await openPlayerCard(page, "Alice");
-    const cols = page.getByTestId("adjust-sheet").locator(".sheet-cols");
+    const sheet = page.getByTestId("adjust-sheet");
     expect(
-      await cols.evaluate((el) => getComputedStyle(el).display),
+      await sheet.evaluate((el) => getComputedStyle(el).display),
     ).toBe("grid");
+    // Two tracks: a flexible left column + the 206px dial column.
+    const tracks = await sheet.evaluate((el) =>
+      getComputedStyle(el).gridTemplateColumns.split(" "),
+    );
+    expect(tracks).toHaveLength(2);
+    expect(tracks[1]).toBe("206px");
     await closePlayerCard(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await openPlayerCard(page, "Alice");
     expect(
-      await cols.evaluate((el) => getComputedStyle(el).display),
-    ).toBe("contents");
+      await sheet.evaluate((el) => getComputedStyle(el).display),
+    ).toBe("block");
   });
 
   test("adjustment card closes via scrim tap and Escape", async ({ page }) => {

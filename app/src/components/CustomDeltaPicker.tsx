@@ -1,16 +1,22 @@
 import { useRef, useState } from "react";
 
 /**
- * CustomDeltaPicker (D-27) — rotary dial for arbitrary add/subtract deltas.
+ * CustomDeltaPicker (D-27, flattened by D-28) — rotary dial for arbitrary
+ * add/subtract deltas.
  *
- * Ported from the approved design docs/design/explore/custom-delta/02-dial.html.
- * A direction segment (+ Add / − Subtract) plus a 270° rotary dial (1–100)
- * with a signed readout in the centre. Emits ONE signed delta via onApply;
- * GameScreen routes it through applyDelta, which owns the D-26 clamp gate —
- * this component never touches scores itself.
+ * Ported from the approved design docs/design/explore/custom-delta/02-dial.html
+ * and the scoring-flow flat sheet (docs/features/scoring-flow/design/
+ * 01-flat-sheet.html). A direction segment (+ Add / − Subtract) plus a 270°
+ * rotary dial (1–100) with a signed readout in the centre. Emits ONE signed
+ * delta via onApply; GameScreen routes it through applyDelta, which owns the
+ * D-26/D-28 clamp gate — this component never touches scores itself.
+ *
+ * D-28: the picker renders AUTOMATICALLY in the adjustment sheet of a
+ * custom-delta game (no "+/−" chip tap) and has no Cancel button — Done in
+ * the sheet head closes it (prototype control inventory).
  *
  * The dial is a plain <svg role="slider"> driven by pointer events. Scaling
- * (portrait 240px / landscape 180px) works because the pointer math divides
+ * (portrait 210px / landscape 180px) works because the pointer math divides
  * by the rendered rect width, so the angle→value mapping is size-independent.
  */
 
@@ -41,12 +47,10 @@ export function CustomDeltaPicker({
   playerName,
   disabled,
   onApply,
-  onCancel,
 }: {
   playerName: string;
   disabled?: boolean;
   onApply: (delta: number) => void;
-  onCancel: () => void;
 }) {
   const [dir, setDir] = useState<1 | -1>(1);
   const [amount, setAmount] = useState(1);
@@ -179,15 +183,6 @@ export function CustomDeltaPicker({
           onClick={() => onApply(dir * amount)}
         >
           {`Apply ${sign}${amount}`}
-        </button>
-        <button
-          type="button"
-          data-testid="delta-cancel"
-          className="delta-cancel"
-          disabled={disabled}
-          onClick={onCancel}
-        >
-          Cancel
         </button>
       </div>
     </div>

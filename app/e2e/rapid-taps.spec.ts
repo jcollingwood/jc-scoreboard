@@ -12,7 +12,7 @@
 // corrections.spec.ts to assert what was actually stored.
 import { expect, test, type Page } from "@playwright/test";
 
-import { createStartedGame, openPlayerCard } from "./helpers";
+import { createStartedGame, openMoreOptions, openPlayerCard } from "./helpers";
 
 /** Read raw score_events rows straight from IndexedDB (same as
  * corrections.spec.ts), sorted per-game seq order. */
@@ -101,6 +101,9 @@ test.describe("rapid-tap races (M1 regression)", () => {
 
     // Undo compensates the latest event (−1) with +1 → total 5. A
     // double-tap on a stale snapshot would append TWO +1 events (total 6).
+    // Corrections are behind the More-options disclosure (D-28) — open it
+    // first, then double-tap the (now mounted) Undo button.
+    await openMoreOptions(page);
     await doubleTap(page, "undo-Bob");
     await expect(page.getByTestId("total-Bob")).toHaveText("5");
 

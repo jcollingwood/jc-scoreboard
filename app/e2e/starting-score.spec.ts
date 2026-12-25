@@ -5,13 +5,16 @@
 // replay-derived, pre-offset totals). Negative starts are allowed everywhere
 // (locked D-b) — including the accepted freeze under "Clamped at 0". Legacy
 // rows (no field) resolve to 0; the value is fixed at creation (snapshot
-// invariant).
+// invariant). NOTE: the "accepted freeze" for negative starts in a
+// clamp-at-0 game is superseded by D-28 (clamp-at-total commits) — see the
+// negative-start test below.
 import { expect, test, type Page } from "@playwright/test";
 
 import {
   addPlayerViaSheet,
   closePlayerCard,
   createStartedGame,
+  openMoreOptions,
   openPlayerCard,
 } from "./helpers";
 
@@ -164,7 +167,9 @@ test.describe("starting score", () => {
     await expect(page.getByTestId("total-Alice")).toHaveText("25");
 
     // Free-form edit to 30 lands as a `correct` diff against the ABSOLUTE
-    // total (30 − 25 = +5), not against the derived-only total.
+    // total (30 − 25 = +5), not against the derived-only total. Corrections
+    // live behind the More-options disclosure (D-28) — open it first.
+    await openMoreOptions(page);
     await page.getByTestId("edit-Alice").click();
     await page.getByTestId("edit-input-Alice").fill("30");
     await page.getByTestId("save-edit-Alice").click();
@@ -299,7 +304,7 @@ test.describe("starting score", () => {
     );
   });
 
-  test("negative start (D-b): allowed in a clamp-at-0 game with the accepted freeze; an allow-negatives game scores freely", async ({
+  test("negative start (D-b): allowed in a clamp-at-0 game (D-28 clamp-at-total supersede the old freeze); an allow-negatives game scores freely", async ({
     page,
   }) => {
     // Clamp-at-0 game (Custom + "Clamped at 0"): a −5 start is creatable
@@ -317,14 +322,21 @@ test.describe("starting score", () => {
     await expect(page.getByTestId("total-Alice")).toHaveText("-5");
     await expect(page.getByTestId("starting-score-error")).toHaveCount(0);
 
-    // The accepted freeze: +1 would land below 0 → clamp cue, total stays
-    // −5. +5 lands exactly on 0 → scoring resumes (PLAN Known limitations).
+    // D-28 supersedes the old "accepted freeze" (starting-score PLAN Known
+    // limitations): a delta that would land below 0 now CLAMPS at the
+    // player's total and commits — +1 from −5 commits the clamped +5, the
+    // standard cue shows, and the total lands on 0. Scoring then continues
+    // normally from 0 (no frozen window left).
     await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-1").click();
     await expect(page.getByTestId("clamp-cue")).toBeVisible();
-    await expect(page.getByTestId("total-Alice")).toHaveText("-5");
-    await page.getByTestId("chip-Alice-5").click();
+    await expect(page.getByTestId("clamp-cue")).toContainText(
+      "Alice only has -5",
+    );
     await expect(page.getByTestId("total-Alice")).toHaveText("0");
+    await page.getByTestId("chip-Alice-5").click();
+    await expect(page.getByTestId("clamp-cue")).toHaveCount(0);
+    await expect(page.getByTestId("total-Alice")).toHaveText("5");
     await closePlayerCard(page);
 
     // Allow-negatives game (born ALLOW, D-26): scores freely from −5.
