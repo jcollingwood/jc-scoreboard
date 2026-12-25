@@ -76,8 +76,8 @@ describe("effectiveQuickPicks", () => {
     expect(effectiveQuickPicks({}, fallback)).toEqual(fallback);
   });
 
-  it("falls back for an empty array", () => {
-    expect(effectiveQuickPicks({ quick_picks: [] }, fallback)).toEqual(fallback);
+  it("preserves an explicit empty array (custom-only preset, D-27)", () => {
+    expect(effectiveQuickPicks({ quick_picks: [] }, fallback)).toEqual([]);
   });
 
   it("falls back for non-int entries", () => {

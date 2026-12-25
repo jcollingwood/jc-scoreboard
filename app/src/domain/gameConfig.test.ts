@@ -6,6 +6,7 @@ import {
   CRAYON_COLORS,
   effectiveAllowNegative,
   effectiveCrayonColor,
+  effectiveCustomDelta,
   effectiveLeaderRule,
   effectiveStartingScore,
   isValidStartingScore,
@@ -51,6 +52,25 @@ describe("effectiveAllowNegative", () => {
     expect(effectiveAllowNegative({ allow_negative: 1 })).toBe(true);
     expect(effectiveAllowNegative({ allow_negative: 0 })).toBe(true);
     expect(effectiveAllowNegative(undefined)).toBe(true);
+  });
+});
+
+describe("effectiveCustomDelta", () => {
+  it("passes through stored booleans", () => {
+    expect(effectiveCustomDelta({ custom_delta: true })).toBe(true);
+    expect(effectiveCustomDelta({ custom_delta: false })).toBe(false);
+  });
+
+  it("defaults to OFF for a missing field (opt-in, D-27)", () => {
+    expect(effectiveCustomDelta({})).toBe(false);
+    expect(effectiveCustomDelta({ custom_delta: undefined })).toBe(false);
+  });
+
+  it("defaults to OFF for invalid values or a missing row", () => {
+    expect(effectiveCustomDelta({ custom_delta: "yes" })).toBe(false);
+    expect(effectiveCustomDelta({ custom_delta: 1 })).toBe(false);
+    expect(effectiveCustomDelta({ custom_delta: null })).toBe(false);
+    expect(effectiveCustomDelta(undefined)).toBe(false);
   });
 });
 

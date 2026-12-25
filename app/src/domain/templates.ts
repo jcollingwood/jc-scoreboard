@@ -26,6 +26,11 @@ export interface TemplateInput {
    * integer (omitted → 0), so half-typed callers stay valid. Integers
    * only — negatives allowed everywhere, no cap (locked D-b). */
   starting_score?: number;
+  /** Whether games started from this template use the custom-delta "+/−"
+   * chip (D-27). Optional: the repository persists an explicit boolean
+   * (omitted → false, the opt-in OFF default), so half-typed callers stay
+   * valid. */
+  custom_delta?: boolean;
 }
 
 /** Ordered built-in catalog (PLAN §6). Classic is pinned first because it is
@@ -47,6 +52,9 @@ export const BUILT_IN_TEMPLATES: readonly TemplateInput[] = [
   // All-negative counting, closest to zero leads; demonstrates negative picks
   // (revives D-21's deferred "Penalty template").
   { name: "Penalty", quick_picks: [-1, -5, -10], leader_rule: "high" },
+  // Custom-delta only (D-27): no quick picks — the "+/−" dial chip is the
+  // sole scoring control, for games with variable, non-increment scoring.
+  { name: "Free scoring", quick_picks: [], leader_rule: "high", custom_delta: true },
 ];
 
 function isLeaderRule(value: unknown): value is LeaderRule {
@@ -67,6 +75,13 @@ function isStartingScore(value: unknown): boolean {
   return value === undefined || isValidStartingScore(value);
 }
 
+/** custom_delta is unknown-tolerant like the rest of the shape: absent is
+ * valid (the repository defaults it to false — the opt-in OFF default), a
+ * stored boolean passes, anything else is rejected (D-27). */
+function isCustomDelta(value: unknown): boolean {
+  return value === undefined || typeof value === "boolean";
+}
+
 /** Template names are non-empty after trim; NOT unique (ids are). */
 export function isValidTemplateName(name: unknown): boolean {
   return typeof name === "string" && name.trim().length > 0;
@@ -84,10 +99,19 @@ export function isValidTemplateName(name: unknown): boolean {
 export function isValidTemplateInput(input: TemplateInput): boolean {
   return (
     isValidTemplateName(input.name) &&
-    isValidPickList(input.quick_picks) &&
+    // Quick picks: a valid non-empty list, OR an explicit empty list when the
+    // custom-delta chip is on (the "custom-only" preset, D-27 — the dial is
+    // the sole scoring control, so no quick picks are required). The empty
+    // check runs FIRST — before isValidPickList's type guard — so the
+    // number[]-typed field isn't narrowed to `never` for the `.length` read.
+    ((Array.isArray(input.quick_picks) &&
+      input.quick_picks.length === 0 &&
+      input.custom_delta === true) ||
+      isValidPickList(input.quick_picks)) &&
     isLeaderRule(input.leader_rule) &&
     isAllowNegative(input.allow_negative) &&
-    isStartingScore(input.starting_score)
+    isStartingScore(input.starting_score) &&
+    isCustomDelta(input.custom_delta)
   );
 }
 
@@ -110,6 +134,9 @@ export type PickerRow =
       /** Default starting score (starting-score); presets carry no field —
        * it resolves to 0 via effectiveStartingScore. */
       starting_score?: number;
+      /** Whether games from this preset use the custom-delta chip (D-27);
+       * presets without it resolve to false via effectiveCustomDelta. */
+      custom_delta?: boolean;
     }
   | {
       kind: "user";
@@ -124,6 +151,9 @@ export type PickerRow =
       /** Carried from the stored row (starting-score); ABSENT on legacy
        * rows — resolves to 0 via effectiveStartingScore. */
       starting_score?: number;
+      /** Carried from the stored row (D-27); ABSENT on legacy rows —
+       * resolves to false via effectiveCustomDelta. */
+      custom_delta?: boolean;
     }
   | { kind: "custom"; key: string; name: string };
 
@@ -151,6 +181,11 @@ export function buildPickerRows(
       ...(template.starting_score !== undefined
         ? { starting_score: template.starting_score }
         : {}),
+      // D-27: carry custom_delta; presets without it keep it absent so
+      // effectiveCustomDelta resolves the OFF default.
+      ...(template.custom_delta !== undefined
+        ? { custom_delta: template.custom_delta }
+        : {}),
     }),
   );
   const userRows: PickerRow[] = [...userTemplates]
@@ -173,6 +208,10 @@ export function buildPickerRows(
         // absent (resolves to 0).
         ...(template.starting_score !== undefined
           ? { starting_score: template.starting_score }
+          : {}),
+        // D-27: carry the stored custom_delta; legacy rows keep it absent.
+        ...(template.custom_delta !== undefined
+          ? { custom_delta: template.custom_delta }
           : {}),
       }),
     );

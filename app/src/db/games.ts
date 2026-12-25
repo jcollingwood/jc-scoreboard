@@ -34,7 +34,10 @@ export class GamesRepository {
    * treatment of quick_picks/leader_rule/allow_negative); omitted keeps the
    * field ABSENT (legacy shape — readers resolve 0 via
    * effectiveStartingScore). There is no update path for it: fixed at
-   * creation. Each roster entry may carry the crayon
+   * creation. `customDelta` (custom-delta D-27) is the OPTIONAL 8th param,
+   * same optional-tail move: provided → persisted EXPLICITLY; omitted → the
+   * field stays ABSENT (readers resolve false via effectiveCustomDelta).
+   * Each roster entry may carry the crayon
    * color chosen in the add sheet; entries without one omit the field
    * (legacy-style rows fall back to index-cycling via effectiveCrayonColor).
    * Every player is stamped `position` = its roster-array index, so
@@ -48,6 +51,7 @@ export class GamesRepository {
     allowNegative: boolean,
     templateId?: string,
     startingScore?: number,
+    customDelta?: boolean,
   ): Promise<Game> {
     const game: Game = {
       id: crypto.randomUUID(),
@@ -61,6 +65,7 @@ export class GamesRepository {
       ...(startingScore !== undefined
         ? { starting_score: startingScore }
         : {}),
+      ...(customDelta !== undefined ? { custom_delta: customDelta } : {}),
     };
     await this.db.transaction("rw", this.db.games, this.db.players, async () => {
       await this.db.games.add(game);

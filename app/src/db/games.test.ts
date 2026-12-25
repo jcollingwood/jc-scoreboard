@@ -30,6 +30,7 @@ function createGame(
     allowNegative?: boolean;
     templateId?: string;
     startingScore?: number;
+    customDelta?: boolean;
   } = {},
 ): Promise<Game> {
   return repo.createStartedGame(
@@ -40,6 +41,7 @@ function createGame(
     opts.allowNegative ?? true,
     opts.templateId,
     opts.startingScore,
+    opts.customDelta,
   );
 }
 
@@ -163,6 +165,28 @@ describe("GamesRepository", () => {
     expect(clamped.allow_negative).toBe(false);
     expect((await repo.getGame(allowed.id))?.allow_negative).toBe(true);
     expect((await repo.getGame(clamped.id))?.allow_negative).toBe(false);
+  });
+
+  it("createStartedGame persists custom_delta when given, absent when omitted (D-27)", async () => {
+    const db = freshDb();
+    const repo = new GamesRepository(db);
+
+    const on = await createGame(repo, "Dial game", [1, 5], [], {
+      customDelta: true,
+    });
+    expect(on.custom_delta).toBe(true);
+    expect((await repo.getGame(on.id))?.custom_delta).toBe(true);
+
+    const off = await createGame(repo, "No delta", [1, 5], [], {
+      customDelta: false,
+    });
+    expect(off.custom_delta).toBe(false);
+    expect((await repo.getGame(off.id))?.custom_delta).toBe(false);
+
+    // Omitted → field ABSENT (legacy shape; effectiveCustomDelta → false).
+    const omitted = await createGame(repo, "Legacy", [1, 5], []);
+    const stored = await repo.getGame(omitted.id);
+    expect(stored !== undefined && "custom_delta" in stored).toBe(false);
   });
 
   it("createStartedGame stamps position = roster index; playersForGame returns add order (D-26)", async () => {
