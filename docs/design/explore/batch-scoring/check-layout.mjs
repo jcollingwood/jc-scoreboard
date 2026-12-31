@@ -545,19 +545,19 @@ for (const v of VARIANTS) {
   await page.close();
 }
 
-// ---------------- 05 clamp (fresh pages): ±100 spin cap + D-26 floor ----------------
+// ---------------- 05 clamp (fresh pages): unbounded spin + D-26 floor ----------------
 {
   const { page, errs } = await newPage('05-odometer.html', PORTRAIT);
-  await spinDial(page, -1980);                       // −110 points → caps at −100
-  await page.click('.chip.sub[data-delta="-5"]');   // feeds −105 → caps at −100
+  await spinDial(page, -1980);                       // −110 points — UNBOUNDED (D5 decision), keeps full amount
+  await page.click('.chip.sub[data-delta="-5"]');   // feeds −115
   const clamp = await page.evaluate(() => ({
     readout: document.getElementById('readout').textContent,
     cue: document.getElementById('cue').textContent,
     to: document.getElementById('prev-to').textContent,
     apply: document.getElementById('apply').textContent,
   }));
-  ok('05: spins cap at ±100; below-zero draft → cue + "42 → 0" + Apply −42',
-    clamp.readout === '−100' && /can't go below 0/.test(clamp.cue) && clamp.to === '0' && clamp.apply === 'Apply −42',
+  ok('05: unbounded spin keeps −115; below-zero draft → cue + "42 → 0" + Apply −42',
+    clamp.readout === '−115' && /can't go below 0/.test(clamp.cue) && clamp.to === '0' && clamp.apply === 'Apply −42',
     JSON.stringify(clamp));
   await page.click('#apply');
   const done = await page.evaluate(() => ({
@@ -572,14 +572,14 @@ for (const v of VARIANTS) {
 }
 {
   const { page } = await newPage('05-odometer.html', PORTRAIT);
-  await spinDial(page, 1980);                        // +110 → caps at +100
-  await page.click('.chip.add[data-delta="5"]');    // feeds +105 → caps at +100
+  await spinDial(page, 1980);                        // +110 points — UNBOUNDED (D5 decision), keeps full amount
+  await page.click('.chip.add[data-delta="5"]');    // feeds +115
   const cap = await page.evaluate(() => ({
     readout: document.getElementById('readout').textContent,
     to: document.getElementById('prev-to').textContent,
   }));
-  ok('05: positive spin cap (+110 → +100; chip +5 keeps +100)',
-    cap.readout === '+100' && cap.to === '142', JSON.stringify(cap));
+  ok('05: unbounded spin keeps +115 ("42 → 157")',
+    cap.readout === '+115' && cap.to === '157', JSON.stringify(cap));
   await page.close();
 }
 

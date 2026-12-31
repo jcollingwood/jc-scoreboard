@@ -452,7 +452,7 @@
     <div class="picker zero" id="picker">
       <div class="dialwrap">
         <svg id="dial" viewBox="0 0 240 240"
-             role="slider" aria-label="Score change — spin clockwise to add, counterclockwise to subtract" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
+             role="slider" aria-label="Score change — spin clockwise to add, counterclockwise to subtract" aria-valuenow="0">
           <circle cx="120" cy="120" r="118" fill="transparent" pointer-events="all"></circle>
           <g id="ticks"></g>
           <path id="track" fill="none" stroke="var(--dial-track)" stroke-width="12" stroke-linecap="round"></path>
@@ -508,9 +508,9 @@
   // chips all feed it; nothing else tracks state; nothing commits until submit.
   // PER_TURN points per full revolution, accumulating past 12 o'clock (odometer-style).
   const PER_TURN = 20;   // points per full revolution — CONFIGURABLE (user wants it exposed later)
-  const MAX_ABS  = 100;  // session cap on |val| (carried from 04)
+  // UNBOUNDED draft (user decision 2026-12-26, plan D5): no session cap on |val| —
+  // big spins keep their full amount; the only gate is the D-26 below-zero clamp on COMMIT.
   let val = 0;   // the dial number (signed delta)
-  const clampVal = v => Math.max(-MAX_ABS, Math.min(MAX_ABS, v));
   function effectiveDelta() {
     const p = PLAYERS[current];
     return p.score + val < 0 ? -p.score : val; // D-26 clamp: commit the clamped amount
@@ -596,8 +596,8 @@
   }
 
   // ---- draft mutations: everything feeds the one dial number ----
-  function feedDelta(d) {    // quick-pick chips: nudge the number (±MAX_ABS cap)
-    val = clampVal(val + d);
+  function feedDelta(d) {    // quick-pick chips: nudge the number (unbounded)
+    val = val + d;
     render(); renderDial();
   }
   function resetDial() {     // clear the session back to 0
@@ -745,7 +745,7 @@
     d = ((d + 540) % 360) - 180;   // normalize to (−180, 180] — survives the ±180 wrap
     lastA = a;
     if (d === 0) return;
-    dragAcc = Math.max(-MAX_ABS, Math.min(MAX_ABS, dragAcc + (d / 360) * PER_TURN));
+    dragAcc = dragAcc + (d / 360) * PER_TURN;   // unbounded (D5 decision)
     const nv = Math.round(dragAcc);
     if (nv !== val) { val = nv; render(); renderDial(); }
   });

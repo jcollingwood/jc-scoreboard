@@ -1,7 +1,7 @@
 # Batch scoring — composed single-form sheet — PLAN
 
-Status: DRAFT — pending user approval (2026-12-26).
-Design of record: `docs/design/explore/batch-scoring/05-odometer.html` (user-approved 2026-12-26; adoption stamp pending plan approval).
+Status: DRAFT — all 7 decisions APPROVED by the user 2026-12-26; implementation awaits explicit go-ahead.
+Design of record: `docs/design/explore/batch-scoring/05-odometer.html` (user-approved 2026-12-26; adoption stamp pending implementation kickoff).
 Refines: D-27 (custom-delta dial) + D-28 (flat sheet) — both stay valid as the baseline this feature reworks.
 
 ## Why
@@ -41,8 +41,9 @@ stepper and no per-turn caption "will complete what we want for this design."
 ## What (technical)
 
 - **New `src/domain/revolve.ts`** — pure, unit-tested math ported from the
-  prototype: `PER_TURN`, `MAX_ABS`, `posOf`, `thetaOf`, spin accumulation
-  (float accumulator + integer snap + clamp), composed clamp preview.
+  prototype: `PER_TURN` (20), `posOf`, `thetaOf`, spin accumulation (float
+  accumulator + integer snap, UNBOUNDED — no session cap, D5), composed
+  clamp preview (D-26 floor on commit).
 - **New `src/components/RevolveDial.tsx`** — SVG rendering + relative pointer
   drag; emits spin deltas into the sheet's draft (no `onApply` — the sheet
   owns submit); slider aria semantics keyed to the composed value.
@@ -70,34 +71,29 @@ stepper and no per-turn caption "will complete what we want for this design."
   (`effectiveQuickPicks`, D-16/D-25); ↺ reset (dashed ghost chip) is the only
   new chip.
 
-## Decisions (pending user approval)
+## Decisions (ALL approved by the user, 2026-12-26)
 
-1. **Composed-model scope.** Recommend: ALL games get draft + single submit +
-   stepper + toast; the revolve dial stays custom-delta-gated. Alternative:
-   new flow only for custom-delta games (smaller diff, but quick-picks-only
-   games keep per-tap commits and no undo bundle). Rationale: one mental
-   model everywhere; per-tap commits were exactly the friction the user
-   called out; the undo bundle benefits every game.
-2. **History event model.** Recommend: ONE composed `add` event per submit
-   (history renders "+17" exactly like a single tap today; Undo cancels the
-   whole bundle). Alternative: itemized events appended at submit (richer
-   timeline, but Undo would cancel only the last item — contradicts the
-   prototype's Undo semantics and the sheet's single Undo affordance).
-3. **Draft discard.** Recommend: silent discard on Done/scrim (baseline
-   convention; the approved prototype cancels silently even with a non-empty
-   draft). Alternative: confirm dialog when the draft is non-empty (protects
-   a long spin; adds a modal to the most common dismissal path).
-4. **PER_TURN.** Recommend: code constant `20` in `domain/revolve.ts` now;
+1. **Composed-model scope — APPROVED: ALL games.** Draft + single submit +
+   stepper + toast for every game; the revolve dial stays custom-delta-gated
+   (D-27 opt-in untouched). (Alternative considered: custom-delta games only —
+   rejected; one mental model everywhere.)
+2. **History event model — APPROVED: ONE composed `add` event per submit.**
+   History renders "+17" exactly like a single tap today; Undo cancels the
+   whole bundle. (Alternative: itemized events — rejected; Undo would cancel
+   only the last item.)
+3. **Draft discard — APPROVED: silent** on Done/scrim (baseline convention;
+   the approved prototype cancels silently even with a non-empty draft).
+4. **PER_TURN — APPROVED: code constant `20`** in `domain/revolve.ts` now;
    per-game setting wiring OUT of scope (user intends to expose it later —
    separate feature).
-5. **MAX_ABS session cap.** Recommend: keep ±100 (continuity with today's
-   1–100 dial; guards fat-finger marathons). Alternative: unbounded (the ring
-   no longer represents the total, but an unbounded draft has no backstop).
-6. **Toast copy/duration.** Recommend: "✓ +17 applied to Alice · Undo", 5s
-   (prototype-verified). Alternative: toast without Undo (More-menu Undo is
-   behind a disclosure — the inline Undo is the point of the toast).
-7. **Stepper exposure.** Recommend: ±1 only (prototype); long-press
-   acceleration / ±5 step OUT of scope (explore notes OQ5).
+5. **Session cap — APPROVED: UNBOUNDED.** No `MAX_ABS` — big spins keep their
+   full amount (prototype cap removed 2026-12-26 to match). The only gate is
+   the D-26 below-zero floor on COMMIT (negatives-off games). Note: this
+   reverses the plan's original recommendation (keep ±100) by user choice.
+6. **Toast — APPROVED:** "✓ +17 applied to Alice · Undo", 5s auto-dismiss,
+   inline Undo wired to the existing compensating-event undo.
+7. **Stepper — APPROVED: ±1 only**; long-press acceleration / ±5 step OUT of
+   scope (explore notes OQ5).
 
 ## Out of scope
 
@@ -122,7 +118,9 @@ suite + build, from `app/`.
   disabled at 0.
 - Spin math: CW 1.5 revolutions = +30 (`PER_TURN` 20 → 18°/point); CCW
   negative; a tap without movement changes nothing; sub-tick movements stack
-  (float accumulator); values snap to integers; clamp at ±`MAX_ABS`.
+  (float accumulator); values snap to integers; the draft is UNBOUNDED (a
+  +115 spin keeps +115 — no session cap, D5); the below-zero floor applies on
+  COMMIT only (D-26, negatives-off games).
 - No direction segment anywhere in the sheet; no "per turn" caption; idle
   "spin to score" sub-caption only at 0.
 - Submit routes through `applyDelta`: negatives-off games clamp to the player

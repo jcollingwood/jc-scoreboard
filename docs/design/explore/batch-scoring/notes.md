@@ -134,8 +134,10 @@ continue spinning around to stack the next 20.
 - Drag is RELATIVE: the spin delta feeds the number; start position is irrelevant; a tap
   without movement changes nothing. CW = positive, CCW = negative — the sign comes from
   the spin direction, so no direction segment is needed.
-- `PER_TURN = 20` points per revolution — a CONFIGURABLE constant (user wants it exposed
-  later); `MAX_ABS = 100` session cap carried from 04 (open question 10).
+- `PER_TURN = 20` points per revolution — a CONFIGURABLE constant (user confirmed 20,
+  wants it exposed later). Draft is **UNBOUNDED** — no session cap (user decision
+  2026-12-26, plan D5; resolves open question 10); the only gate is the D-26
+  below-zero clamp on COMMIT.
 - Odometer accumulation: keep revolving past 12 o'clock and the value keeps growing
   (+20 = one full lap → the progress ring completes a full circle).
 - Progress arc shows the within-lap position (clockwise from 12 o'clock when positive,
@@ -186,10 +188,11 @@ Landscape: two-column dock (controls | dial), 6-row grid (segment row gone; step
 8. ~~Stepper removal (05)~~ — **RESOLVED at user review (2026-12-26):** the ±1 stepper
    stays ("a static +/- incrementer for the final adjustments … will complete what we
    want for this design").
-9. **PER_TURN default (05):** 20 points per revolution — right number to start? Expose
-   as a per-game setting later (user intends to)?
-10. **±100 cap (05):** kept from 04 (`MAX_ABS`). Now that the ring no longer represents
-    the total, should the session cap be higher or unbounded?
+9. **PER_TURN default (05):** RESOLVED 2026-12-26 — 20 confirmed ("yes 20 is good");
+   code constant now, per-game setting wiring later (separate feature).
+10. **±100 cap (05):** RESOLVED 2026-12-26 — **UNBOUNDED** (user decision, plan D5).
+    `MAX_ABS` removed from the prototype + harness; big spins keep their full amount;
+    the D-26 below-zero floor on commit is unchanged.
 
 ## Verification
 
@@ -217,5 +220,5 @@ D-22 removable-chip pattern to score actions), 01's capped tally region + 180px 
 04 adds: ↺ reset button (dashed ghost, disabled-at-zero pattern), direction segment as
 sign-flipper + indicator, ±100 input cap, two-column landscape dock (strip column removed).
 05 adds: full-360° relative-spin dial (spin direction = sign; float accumulator + 1-point
-snap), `PER_TURN`/`MAX_ABS` constants, `.dial-sub` idle hint inside the dial ("spin to
+snap), `PER_TURN` constant (draft unbounded per D5), `.dial-sub` idle hint inside the dial ("spin to
 score" at 0 only), `.chip.ghost` reset variant, 6-row landscape dock.
