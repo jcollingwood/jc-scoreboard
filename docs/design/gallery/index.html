@@ -34,6 +34,57 @@
      Group by topic in <section> blocks; keep newest topics on top. -->
 
 <section>
+  <h2>batch-scoring — the scoring sheet as ONE form (dial + chips + fine-tune → one submit)</h2>
+  <p class="meta">Rework of the scoring flow into a single-form experience: tap a player → adjust the dial → optionally tap chips to add/remove further → fine ±N stepper — steps 2–4 in ANY order — then one submit closes the sheet, applies the score, and toasts. <strong>Shared draft model across all variants:</strong> nothing commits until submit; the dial is one replaceable action, each chip tap is one removable action, the stepper is one replaceable "Fine ±N" action; a composed band (signed delta badge + "42 → 59" preview) and the D-26 clamp cue live in-sheet; submit label carries the signed total ("Apply +17"); toast with inline Undo (5s). Variants 01–03 answer three questions: <strong>01</strong> "should every action be visible and removable?" — itemized tally-receipt draft (leans itemized history events); <strong>02</strong> "can we stay compact and result-focused?" — composed hero + removable mini-chip strip (leans one composed event per submit); <strong>03</strong> "is the dial a delta or an absolute target?" — dial sets the resulting score directly (no direction segment). <strong>User review (2026-12-26): 02 preferred — "most complete, least confusing"; 04 added per feedback: every control (quick-picks, fine stepper, direction segment) feeds the ONE signed dial number — no action list, the dial readout IS the draft, ↺ resets it; 05 added per further feedback: the dial is fully revolvable (360° odometer) — spin CW to add / CCW to subtract (no direction buttons), 20 points per revolution accumulating past 12 o'clock; the ±1 incrementer stays for final adjustments; the "20 per turn" caption was removed as self-evident.</strong> All: no sheet/phone scrolling at 390×844 and 844×390, ≥48px targets. Interactive; hooks: <code>#draft</code> (mid-session), <code>#toast</code> (post-submit), <code>#grid</code> (closed). Harness: 109/109 assertions (<code>check-layout.mjs</code>). <strong>PROPOSAL — pending review; open questions in notes.md (event model, dial semantics, toast copy, discard confirm, stepper step size, 04's direction segment + ±100 cap, 05's stepper removal + PER_TURN default + session cap).</strong> <a href="../explore/batch-scoring/notes.md">notes</a></p>
+  <div class="row">
+    <figure>
+      <div class="frame"><iframe src="../explore/batch-scoring/01-tally.html#draft" title="01 — tally receipt, draft state"></iframe></div>
+      <figcaption>01 · tally receipt (#draft) — "should every action be visible and removable?" one row per action with a ✕, composed band + "Apply +14" below; portrait dial 180px (D-28 deviation), tally caps at 3 rows + internal scroll</figcaption>
+    </figure>
+    <figure>
+      <div class="frame land"><iframe src="../explore/batch-scoring/01-tally.html" title="01 — tally receipt, landscape"></iframe></div>
+      <figcaption>01 landscape · three-column sheet — tally column right, dial center, chips/stepper left; no scroll</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/batch-scoring/01-tally.html#toast" title="01 — post-submit toast"></iframe></div>
+      <figcaption>01 submitted (#toast) — sheet closed, score updated, toast "✓ +14 applied to Alice · Undo" (top, under header; 5s auto-dismiss; Undo reverts the commit)</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/batch-scoring/02-composed.html#draft" title="02 — composed result first, draft state"></iframe></div>
+      <figcaption>02 · composed result first (#draft) — "can we stay compact and result-focused?" big "42 → 56" hero + removable mini-chip strip (D-22 pattern); dial stays 210px portrait</figcaption>
+    </figure>
+    <figure>
+      <div class="frame land"><iframe src="../explore/batch-scoring/02-composed.html" title="02 — composed result first, landscape"></iframe></div>
+      <figcaption>02 landscape · three-column sheet — composed hero + strip right column; no scroll</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/batch-scoring/03-absolute.html#draft" title="03 — absolute dial, draft state"></iframe></div>
+      <figcaption>03 · absolute dial (#draft) — "is the dial a delta or the target?" dial sets the resulting score (ring = absolute 0–100, center readout = target, no direction segment); chips/stepper add deltas on top; here: target 55 +5 −3 → "42 → 57"</figcaption>
+    </figure>
+    <figure>
+      <div class="frame land"><iframe src="../explore/batch-scoring/03-absolute.html" title="03 — absolute dial, landscape"></iframe></div>
+      <figcaption>03 landscape · same three-column sheet; idle dial rests on the current score (readout muted "current")</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/batch-scoring/04-unified-dial.html#draft" title="04 — unified dial, draft state"></iframe></div>
+      <figcaption>04 · unified dial (#draft) — user feedback on 02: quick-picks, fine stepper, and direction all feed the ONE signed dial number (here +14); ↺ resets it; no action list — the dial readout IS the draft</figcaption>
+    </figure>
+    <figure>
+      <div class="frame land"><iframe src="../explore/batch-scoring/04-unified-dial.html" title="04 — unified dial, landscape"></iframe></div>
+      <figcaption>04 landscape · two-column dock — controls left, dial right; the strip column is gone; no scroll</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><iframe src="../explore/batch-scoring/05-odometer.html#draft" title="05 — revolve dial, draft state"></iframe></div>
+      <figcaption>05 · revolve dial (#draft) — 360° odometer: spin CW to add / CCW to subtract (no direction buttons; ±1 incrementer for final adjustments), 20 points per revolution accumulating past 12 o'clock; the dial readout IS the draft</figcaption>
+    </figure>
+    <figure>
+      <div class="frame land"><iframe src="../explore/batch-scoring/05-odometer.html" title="05 — revolve dial, landscape"></iframe></div>
+      <figcaption>05 landscape · two-column dock — controls left, dial right; the dial column is the whole right side</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section>
   <h2>scoring-flow — fewer clicks to record a score (rework of the D-18 adjustment sheet)</h2>
   <p class="meta">Three directions for cutting clicks AND screen real estate in the scoring sheet, on the approved D-18 sheet + D-27 dial as the baseline. All three: custom-delta ON shows the dial AUTOMATICALLY (no "+/−" chip tap), Undo/Edit collapsed behind a "More options" disclosure, and zero scrolling at 390×844 and 844×390 (the dial gets its own landscape column). Mock: "Friday Night", Alice 42 / Bob 37 / Cy 28, custom-delta ON, sheet open. Interactive; hooks: 03 <code>#committed</code>. <strong>01 ADOPTED 2026-12-24 (D-28) — implemented from the canonical copy <code>docs/features/scoring-flow/design/01-flat-sheet.html</code>; 02 kept as an explored alternative; 03 rejected ("tricky to use").</strong> <a href="../explore/scoring-flow/notes.md">notes</a></p>
   <div class="row">
