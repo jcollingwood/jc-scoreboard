@@ -517,29 +517,6 @@ input::placeholder {
   margin-right: var(--space-1);
 }
 
-/* Corrections (Undo / Edit): dashed ghost buttons, deliberately quiet,
-   below the chip row inside the adjustment card. */
-.corrections {
-  /* 12px below the shadowed chip row (sticker-shadow clear space, D-14). */
-  margin-top: var(--space-3);
-}
-
-.corrections > button {
-  flex: 1 1 0;
-  /* 48px tap target comes from the base button rule — D-6. */
-  padding: 0;
-  border: 2px dashed var(--color-text-muted);
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--color-text-muted);
-  font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
-  box-shadow: none;
-}
-
-.corrections > button:active:not(:disabled) {
-  transform: none;
-}
-
 .clamp-cue {
   background: #fff0f0;
   border: 2px solid var(--color-danger);
@@ -643,13 +620,12 @@ input::placeholder {
   padding: var(--space-4);
   transform: translateY(calc(100% + 24px));
   transition: transform var(--motion-base) var(--ease-standard);
-  /* Scroll fallback ONLY: the D-28 flat sheet is sized to fit both
-     orientations without scrolling (no-scroll proof: task 7). The fallback
-     remains for the edge states that grow the sheet beyond its box — the
-     edit row + expanded More on short viewports, the clamp cue box — so
-     they scroll inside the sheet instead of clipping. overflow-x clip
-     blocks any stray horizontal scrollbar; overscroll contain stops
-     scroll-chaining to the grid behind the scrim. */
+  /* Scroll fallback ONLY: the flat sheet is sized to fit both orientations
+     without scrolling (no-scroll proof). The fallback remains for the edge
+     state that can still grow the sheet beyond its box on short viewports —
+     the clamp cue box — so it scrolls inside the sheet instead of clipping.
+     overflow-x clip blocks any stray horizontal scrollbar; overscroll
+     contain stops scroll-chaining to the grid behind the scrim. */
   overflow-y: auto;
   overflow-x: clip;
   overscroll-behavior: contain;
@@ -657,6 +633,21 @@ input::placeholder {
 
 .sheet.open {
   transform: translateY(0);
+}
+
+/* Double-tap guard (2026-01 refinements): every sheet button opts out of
+   the browser's double-tap-zoom gesture detection, so rapid taps dispatch
+   exactly one click per tap — no phantom extra increment on the chip rows.
+   user-select:none stops rapid taps from smearing a text selection. The
+   revolve dial's svg keeps its own touch-action:none (drag control).
+   Scope is deliberately ALL `.sheet` buttons (scoring, history filters,
+   template editor) — button-only selector, inputs unaffected; every sheet
+   benefits from the dropped double-tap-zoom delay (reviewer NIT-2, accepted
+   breadth). */
+.sheet button {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .sheet-head {
@@ -676,14 +667,6 @@ input::placeholder {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.sheet-done {
-  flex: none;
-  min-height: var(--tap-target);
-  padding: 0 var(--space-4);
-  color: var(--color-accent);
-  font-size: var(--text-md);
 }
 
 /* Composed hero (D-29): current → projected + the signed delta badge.
@@ -774,50 +757,8 @@ input::placeholder {
   font: var(--weight-display) var(--text-lg)/1 var(--font-display);
 }
 
-.sheet-edit {
-  flex-wrap: nowrap;
-  margin-top: var(--space-3);
-}
-
 .sheet .clamp-cue {
   margin: var(--space-3) 0 0;
-}
-
-/* ---------- Scoring-flow flat sheet (D-28) ---------- */
-
-/* "More options" disclosure: a flat dashed-ghost full-width row (48px, muted
-   bold, caret ▾) revealing the corrections ghosts — styling derived from the
-   D-14 corrections convention, no new token values. 12px clear space below
-   the shadowed Apply/chips (D-14). */
-.sheet-more {
-  margin-top: var(--space-3);
-}
-
-.sheet-more-btn {
-  width: 100%;
-  min-height: var(--tap-target);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
-  color: var(--color-text-muted);
-  background: transparent;
-  border: 2px dashed var(--color-text-muted);
-  border-radius: var(--radius-md);
-  box-shadow: none;
-}
-
-.sheet-more-btn:active:not(:disabled) {
-  transform: none;
-}
-
-.more-caret {
-  transition: transform var(--motion-fast) ease;
-}
-
-.sheet-more-btn[aria-expanded="true"] .more-caret {
-  transform: rotate(180deg);
 }
 
 /* ---------- Custom-delta picker (D-27; auto-shown per D-28) ---------- */
@@ -828,7 +769,7 @@ input::placeholder {
    allows custom deltas (D-27 gate, opt-in untouched) — it supersedes the
    D-27/D-28 dial picker. Ported from the approved prototype
    (docs/features/batch-scoring/design/05-odometer.html). The 12px top margin
-   on .dialwrap keeps the clear space below the shadowed stepper row (D-14);
+   on .dialwrap keeps the clear space below the shadowed chip row (D-14);
    the sheet keeps its overflow-y:auto as a scroll fallback only. In landscape
    the dial block dissolves into the sheet's two-column grid
    (display:contents). */
@@ -909,81 +850,27 @@ input::placeholder {
   cursor: default;
 }
 
-/* Fine-tune stepper (D-29): ±1 per tap; the readout MIRRORS the draft
-   number — the stepper has no state of its own. */
-.stepper {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--tap-target);
-  margin-top: var(--space-3);
-}
-
-.s-label {
-  flex: none;
-  font: var(--weight-bold) var(--text-sm)/1.1 var(--font-display);
-  color: var(--color-text-muted);
-}
-
-.s-spacer {
-  flex: 1;
-}
-
-.s-btn {
-  flex: none;
-  width: var(--tap-target);
-  height: var(--tap-target);
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  font: var(--weight-display) var(--text-xl)/1 var(--font-display);
-  background: var(--color-surface);
-  border: 2.5px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-1);
-}
-
-.s-btn:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.s-btn.minus {
-  color: var(--color-danger);
-}
-
-.s-btn.plus {
-  background: var(--color-accent);
-  color: #fff;
-}
-
-.s-btn:active:not(:disabled) {
-  transform: translate(1px, 2px);
-  box-shadow: 1px 2px 0 rgba(43, 49, 56, 0.85);
-}
-
-.s-val {
-  flex: none;
-  width: 64px;
-  text-align: center;
-  font: var(--weight-display) var(--text-lg)/1 var(--font-display);
-  font-variant-numeric: tabular-nums;
-  color: var(--color-text-muted);
-}
-
-.s-val.pos {
-  color: var(--color-accent);
-}
-
-.s-val.neg {
-  color: var(--color-danger);
-}
-
-/* Composed commit (D-29): the single Apply button. D-28 carried over: no
-   Cancel button; Done in the sheet head closes the sheet. */
+/* Composed commit (D-29; 2026-01 refinements): Cancel (discard, secondary
+   ghost) LEFT of Apply (commit, primary rightmost) — this pair replaced the
+   old Done-in-head. */
 .actions {
   display: flex;
+  gap: var(--space-2);
   margin-top: var(--space-3);
+}
+
+/* Cancel: the quiet dashed ghost that replaces Done-in-head — same
+   closeSheet/discard path, D-14 corrections styling. */
+.cancel {
+  flex: none;
+  min-height: 56px;
+  padding: 0 var(--space-4);
+  font: var(--weight-bold) var(--text-lg)/1 var(--font-display);
+  color: var(--color-text-muted);
+  background: transparent;
+  border: 2px dashed var(--color-text-muted);
+  border-radius: var(--radius-md);
+  box-shadow: none;
 }
 
 .apply {
@@ -1143,19 +1030,19 @@ input::placeholder {
     min-height: var(--tap-target);
   }
 
-  /* Composed-sheet two-column landscape grid (D-29, prototype
-     docs/features/batch-scoring/design/05-odometer.html): left column =
-     head / composed hero / chips / stepper / More / cue, right column =
-     180px revolve dial + Apply — the dial is never below the fold. The
-     sheet's direct children are the grid items; RevolveDial dissolves via
-     `display: contents` so its dial joins the same grid. The 206px dial
-     column fits the 180px dial; minmax(0,·) tracks prevent blowout. The
-     muted round-cue/stamp lines are hidden here — they don't fit the
-     390px-tall dock without pushing the dial out of its column. */
+  /* Composed-sheet two-column landscape grid (D-29 + 2026-01 refinements,
+     prototype docs/features/batch-scoring/design/05-odometer.html): left
+     column = head / composed hero / chips / cue, right column = 180px
+     revolve dial + the Cancel/Apply row — the dial is never below the
+     fold. The sheet's direct children are the grid items; RevolveDial
+     dissolves via `display: contents` so its dial joins the same grid.
+     The 206px dial column fits the 180px dial; minmax(0,·) tracks prevent
+     blowout. The 1fr row soaks up slack between the chip row and the
+     bottom-anchored cue/actions. */
   .sheet.sheet-adjust {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 206px;
-    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
     column-gap: var(--space-4);
     padding: var(--space-3) var(--space-4);
   }
@@ -1191,10 +1078,6 @@ input::placeholder {
     font-size: var(--text-sm);
   }
 
-  .sheet.sheet-adjust > .sheet-round-cue {
-    display: none;
-  }
-
   .sheet.sheet-adjust > .sheet-chips {
     grid-column: 1;
     grid-row: 3;
@@ -1202,27 +1085,9 @@ input::placeholder {
     margin-top: var(--space-2);
   }
 
-  .sheet.sheet-adjust > .stepper {
-    grid-column: 1;
-    grid-row: 4;
-    align-self: start;
-    margin-top: var(--space-2);
-  }
-
-  .sheet.sheet-adjust > .sheet-more {
-    grid-column: 1;
-    grid-row: 5;
-    align-self: end;
-    margin-top: var(--space-2);
-  }
-
-  .sheet.sheet-adjust > .sheet-stamp {
-    display: none;
-  }
-
   .sheet.sheet-adjust > .clamp-cue {
     grid-column: 1;
-    grid-row: 6;
+    grid-row: 5;
     align-self: end;
     margin-top: var(--space-1);
   }
@@ -1238,16 +1103,16 @@ input::placeholder {
     margin: 0;
   }
 
-  /* Landscape Apply: 48px tap target per the prototype's docked sheet
-     (base rule is 56px — the dock is height-bound). */
+  /* Landscape Cancel/Apply: 48px tap targets per the prototype's docked
+     sheet (base rule is 56px — the dock is height-bound). */
   .sheet.sheet-adjust > .actions {
     grid-column: 2;
-    grid-row: 5 / 7;
+    grid-row: 5;
     align-self: end;
     margin-top: 0;
   }
 
-  .sheet.sheet-adjust > .actions .apply {
+  .sheet.sheet-adjust > .actions button {
     min-height: var(--tap-target);
   }
 
@@ -1437,21 +1302,6 @@ input::placeholder {
 .lock-cue {
   margin: 0 0 var(--space-3);
   text-align: center;
-  font-size: var(--text-sm);
-  color: var(--color-text-muted);
-}
-
-/* Adjustment-card round cues (D-23): which round scoring records into, and
-   the stamp promise — quiet muted lines. */
-.sheet-round-cue {
-  margin: calc(var(--space-2) * -1) 0 var(--space-3);
-  text-align: center;
-  font-size: var(--text-sm);
-  color: var(--color-text-muted);
-}
-
-.sheet-stamp {
-  margin: var(--space-3) 0 0;
   font-size: var(--text-sm);
   color: var(--color-text-muted);
 }

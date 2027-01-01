@@ -114,11 +114,12 @@ test.describe("game lifecycle — finish (GameScreen)", () => {
     await finishGameViaLifecycleSheet(page);
 
     // Finished mode: tag shown, every scoring control removed, totals intact.
+    // (The per-player undo/edit controls this loop used to assert gone were
+    // removed product-wide in the round-2 refinements — only the chips
+    // remain as the removable control surface.)
     await expect(page.getByTestId("finished-tag")).toBeVisible();
     for (const name of ["Alice", "Bob"]) {
       await expect(page.getByTestId(`chip-${name}-5`)).toHaveCount(0);
-      await expect(page.getByTestId(`undo-${name}`)).toHaveCount(0);
-      await expect(page.getByTestId(`edit-${name}`)).toHaveCount(0);
     }
     // Finished cards are locked: tapping one opens no sheet (it surfaces
     // the lock cue instead — see e2e/rounds.spec.ts).

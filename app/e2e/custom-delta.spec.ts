@@ -1,6 +1,6 @@
 // Composed scoring sheet (D-27 gate, D-29 composed model): in a custom-delta
 // game the REVOLVE dial renders AUTOMATICALLY in the adjustment sheet and
-// feeds the SAME signed draft as the chips/stepper — one Apply commits the
+// feeds the SAME signed draft as the chips — one Apply commits the
 // whole draft as a plain signed `add` event. Covers the "Free scoring"
 // preset (dial-only game), the spin → apply path, the D-28 clamp-at-total
 // commit semantics (a draft below 0 clamps the COMMITTED amount at the
@@ -77,8 +77,10 @@ test.describe("custom-delta scoring (D-27 gate, D-29 composed sheet)", () => {
     await expect(page.locator("svg.dial")).toBeVisible();
     await expect(page.locator(".dial-readout")).toHaveText("0");
     await expect(page.locator(".dial-sub")).toHaveText("spin to score");
-    // The preset ships no quick picks — the chip row holds only the reset.
-    await expect(page.getByTestId("chip-Alice-1")).toHaveCount(0);
+    // The preset ships no quick picks — the chip row holds the always-present
+    // ±1 defaults (chipRowFor folds them into EVERY format) plus the reset.
+    await expect(page.getByTestId("chip-Alice--1")).toHaveText("−1");
+    await expect(page.getByTestId("chip-Alice-1")).toHaveText("+1");
     await expect(page.getByTestId("chip-Alice-5")).toHaveCount(0);
     await expect(page.getByTestId("chip-Alice-10")).toHaveCount(0);
     // Draft 0: reset + Apply disabled, hero shows the unchanged total.
@@ -171,7 +173,7 @@ test.describe("custom-delta scoring (D-27 gate, D-29 composed sheet)", () => {
   test("games that did not opt in show no dial", async ({ page }) => {
     await createStartedGame(page, "Classic Night", ["Alice"]);
     await openPlayerCard(page, "Alice");
-    // Classic game: composed chips + stepper + Apply — no dial (D-27 gate).
+    // Classic game: composed chips + Apply — no dial (D-27 gate).
     await expect(page.locator("svg.dial")).toHaveCount(0);
     await expect(page.getByTestId("draft-apply")).toBeDisabled(); // draft 0
     // Quick picks are present as usual; tapping one feeds the DRAFT.

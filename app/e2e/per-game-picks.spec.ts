@@ -9,7 +9,6 @@ import {
   applyDraft,
   closePlayerCard,
   createStartedGame,
-  openMoreOptions,
   openPlayerCard,
   setGameAllowNegative,
 } from "./helpers";
@@ -147,7 +146,7 @@ test.describe("per-game quick picks + penalties", () => {
     await expect(page.getByTestId("chip-Alice--5")).toHaveCount(0);
   });
 
-  test("penalty tap at total 8 lands on 3 with a delta:-5 kind:add event; History shows -5; Undo restores to 8", async ({
+  test("penalty tap at total 8 lands on 3 with a delta:-5 kind:add event; History shows -5; toast Undo restores to 8", async ({
     page,
   }) => {
     await createPenaltyGame(page, "Darts", ["Alice"]);
@@ -172,22 +171,26 @@ test.describe("per-game quick picks + penalties", () => {
     expect(events).toHaveLength(2); // composed +8, then the -5 penalty
     expect(events[1]).toMatchObject({ delta: -5, kind: "add" });
 
-    // History renders the signed delta (Apply closed the sheet).
-    await page.getByTestId("history-button").click();
-    await expect(page.getByTestId("history-view")).toBeVisible();
-    await expect(page.getByTestId("event-delta-2")).toHaveText("-5");
-    await expect(page.getByTestId("event-kind-2")).toHaveText("add");
-
-    // One tap back to scoring and undo: the +5 undo event restores 8.
-    await page.getByTestId("history-back-button").click();
-    await expect(page.getByTestId("scoring-view")).toBeVisible();
-    await openPlayerCard(page, "Alice");
-    await openMoreOptions(page); // corrections are behind the disclosure (D-28)
-    await page.getByTestId("undo-Alice").click();
+    // The surviving undo path is the commit toast's inline Undo (the
+    // in-sheet button was removed in the round-2 refinements): it cancels
+    // the player's latest event — the −5 penalty — restoring 8. The log
+    // grows (append-only): the compensating +5 lands as an `undo` event.
+    // (Clicked immediately: the toast lives 5s and GameScreen — with its
+    // toast state — unmounts on history navigation.)
+    await page.getByTestId("toast-undo").click();
     await expect(page.getByTestId("total-Alice")).toHaveText("8");
     const afterUndo = await readEventsForGame(page, gameId);
     expect(afterUndo).toHaveLength(3);
     expect(afterUndo[2]).toMatchObject({ delta: 5, kind: "undo" });
+
+    // History renders all three: the +8 bundle, the signed −5 penalty, and
+    // the compensating +5 undo.
+    await page.getByTestId("history-button").click();
+    await expect(page.getByTestId("history-view")).toBeVisible();
+    await expect(page.getByTestId("event-delta-2")).toHaveText("-5");
+    await expect(page.getByTestId("event-kind-2")).toHaveText("add");
+    await expect(page.getByTestId("event-kind-3")).toHaveText("undo");
+    await expect(page.getByTestId("event-delta-3")).toHaveText("+5");
   });
 
   test("-5 at total 3 clamps at the total: cue shown, −3 committed, total lands on 0 (D-28)", async ({

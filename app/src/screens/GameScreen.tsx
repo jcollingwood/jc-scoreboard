@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { navigate } from "../router";
 import { eventsRepo, gamesRepo } from "../state/repos";
 import { replay } from "../domain/replay";
-import { buildCorrectEvent, buildUndoEvent } from "../domain/events";
+import { buildUndoEvent } from "../domain/events";
 import {
   QUICK_PICK_INCREMENT_DEFAULTS,
   effectiveQuickPicks,
@@ -38,6 +38,14 @@ const sgn = (v: number) => `${v > 0 ? "+" : "−"}${Math.abs(v)}`;
  *  positives (unlike `sgn`, which badges deltas). D-26 games can hold
  *  negative totals, so the hero's figures must follow the U+2212 rule. */
 const fmt = (v: number) => (v < 0 ? `−${Math.abs(v)}` : String(v));
+
+/** ±1 defaults folded into EVERY chip row (2026-01 user refinements):
+ * always-present, deduped against the game's own quick picks, ascending —
+ * Classic [1,5,10] → [-1,1,5,10]; Penalty [-1,-5,-10] → [-10,-5,-1,1];
+ * Free scoring [] → [-1,1]. Renders through the same chip scheme
+ * (`chip-${name}-${value}`, sgn labels, positive/penalty classes). */
+const chipRowFor = (picks: readonly number[]): number[] =>
+  Array.from(new Set([...picks, -1, 1])).sort((a, b) => a - b);
 
 /** Leader mark (star + tag) for the adjustment-card header. Grid cards use
  * the avatar-corner StarBadge instead — cards carry no leader text (D-19). */
@@ -116,14 +124,14 @@ export default function GameScreen({ gameId }: Props) {
   // re-runs after every mutation) as effectiveQuickPicks(game, classic) —
   // the game's own set when valid, else the built-in Classic default
   // (D-25: the app-level setting is retired). Defaults are the fallback
-  // until loaded.
-  const [increments, setIncrements] = useState<number[]>([
-    ...QUICK_PICK_INCREMENT_DEFAULTS,
-  ]);
+  // until loaded. EVERY row folds in the always-present ±1 defaults
+  // (deduped, ascending — chipRowFor).
+  const [increments, setIncrements] = useState<number[]>(() =>
+    chipRowFor(QUICK_PICK_INCREMENT_DEFAULTS),
+  );
   const [lastEventByPlayer, setLastEventByPlayer] = useState<
     Readonly<Record<string, ScoreEvent>>
   >({});
-  const [editingPlayerId, setEditingPlayerId] = useState<string | null>(null);
   const [clampCue, setClampCue] = useState<string | null>(null);
   // Rounds (D-23): the highest round this game has reached — the latest of
   // the stored current_round and every event's stamped round (legacy events
@@ -142,9 +150,6 @@ export default function GameScreen({ gameId }: Props) {
   const [roundEndConfirm, setRoundEndConfirm] = useState(false);
   const [lockCue, setLockCue] = useState(false);
   const loadSeq = useRef(0);
-  // Uncontrolled edit input; value read at submit time (same race-safe
-  // pattern as the setup screen).
-  const editInput = useRef<HTMLInputElement>(null);
   // Rapid-tap guard (code review M1): the ref rejects re-entrant mutations
   // even within the same tick (before React re-renders), while the state
   // disables the mutation controls for the duration of an in-flight append.
@@ -156,14 +161,10 @@ export default function GameScreen({ gameId }: Props) {
   // it on a later frame so the CSS transition actually runs.
   const [sheetPlayerId, setSheetPlayerId] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
-  // More-options disclosure (D-28): Undo + Edit Score collapse behind a
-  // "More options" row, collapsed by default. Reset every time the
-  // adjustment sheet opens (see openSheet). The custom-delta dial needs no
-  // toggle state anymore — it renders automatically (D-28).
-  const [moreOptionsOpen, setMoreOptionsOpen] = useState(false);
-  // Composed draft (D-29): ONE signed value — the revolve dial, the
-  // quick-pick chips, and the ±1 stepper all feed it; nothing commits until
-  // Apply. UNBOUNDED (D-29 decision); reset on every sheet open.
+  // Composed draft (D-29): ONE signed value — the revolve dial and the
+  // quick-pick chips (with their folded ±1 defaults) feed it; nothing
+  // commits until Apply. UNBOUNDED (D-29 decision); reset on every sheet
+  // open.
   const [draftDelta, setDraftDelta] = useState(0);
   // Commit toast (D-29): raised after a successful submit, 5s auto-dismiss,
   // inline Undo (latest-event semantics); a new submit replaces the toast.
@@ -209,9 +210,9 @@ export default function GameScreen({ gameId }: Props) {
     setLatestRound(latest);
     const result: ReplayResult = replay(events);
     // Starting score (starting-score): the game's initial value, added to
-    // every derived total so RowState.total is the ABSOLUTE score — clamp
-    // gates (applyDelta/saveEdit), correction diffs, and undo all keep
-    // operating on absolute values unchanged. Legacy rows resolve to 0.
+    // every derived total so RowState.total is the ABSOLUTE score — the
+    // applyDelta clamp gate and undo keep operating on absolute values
+    // unchanged. Legacy rows resolve to 0.
     const startingScore = effectiveStartingScore(row);
     setRows(
       players.map((player) => ({
@@ -261,7 +262,9 @@ export default function GameScreen({ gameId }: Props) {
       .then((game) => {
         if (!cancelled)
           setIncrements(
-            effectiveQuickPicks(game, QUICK_PICK_INCREMENT_DEFAULTS),
+            chipRowFor(
+              effectiveQuickPicks(game, QUICK_PICK_INCREMENT_DEFAULTS),
+            ),
           );
       })
       .catch(() => undefined);
@@ -459,7 +462,7 @@ export default function GameScreen({ gameId }: Props) {
   }
 
   /** Apply a signed delta (the composed Apply routes the whole draft through
-   * here — D-29; chips/stepper/dial feed the draft instead since D-29).
+   * here — D-29; chips/dial feed the draft instead since D-29).
    * Clamp semantics (only when the game does NOT allow
    * negatives, D-26; clamp-at-total refinement D-28): when total + delta < 0
    * the delta CLAMPS at the player's total (delta = -current) and the clamped
@@ -486,40 +489,6 @@ export default function GameScreen({ gameId }: Props) {
       }
     });
     return applied;
-  }
-
-  /** Free-form edit: append a `correct` event (signed diff desired−derived)
-   * via buildCorrectEvent. Never mutates stored events. */
-  async function saveEdit(player: Player) {
-    await guard(async () => {
-      const raw = editInput.current?.value.trim() ?? "";
-      if (editInput.current) editInput.current.value = "";
-      setEditingPlayerId(null);
-      const desired = Number(raw);
-      if (raw === "" || !Number.isInteger(desired)) return;
-      // Free-form clamp path (D-26): same gate as applyDelta — negative
-      // edits are only rejected when the game disallows negatives.
-      if (!allowNegative && desired < 0) {
-        setClampCue(`${player.name}'s score can't be negative.`);
-        return;
-      }
-      const derivedTotal = rows.find((r) => r.player.id === player.id)?.total ?? 0;
-      if (desired === derivedTotal) return; // no-op edit
-      // Corrections stamp the round they are RECORDED in (D-23) — not the
-      // round of the event they correct.
-      await eventsRepo.append(
-        buildCorrectEvent(
-          player.id,
-          gameId,
-          derivedTotal,
-          desired,
-          Date.now(),
-          activeRoundOf(game),
-        ),
-      );
-      await refresh();
-      setClampCue(null);
-    });
   }
 
   /** Undo: append a compensating event for the player's latest event of any
@@ -558,9 +527,9 @@ export default function GameScreen({ gameId }: Props) {
     closeSheet();
   }
 
-  /** Toast Undo = latest-event semantics (same as More-options Undo): the
-   * compensating event cancels the player's latest event — which, right
-   * after a submit, IS the composed event. */
+  /** Toast Undo = latest-event semantics: the compensating event cancels
+   * the player's latest event — which, right after a submit, IS the
+   * composed event. */
   function undoToast() {
     const t = toast;
     if (!t) return;
@@ -575,9 +544,7 @@ export default function GameScreen({ gameId }: Props) {
   function openSheet(player: Player, opener?: HTMLElement) {
     openerRef.current = opener ?? null;
     window.clearTimeout(closeTimer.current);
-    setEditingPlayerId(null);
     setClampCue(null);
-    setMoreOptionsOpen(false);
     setDraftDelta(0); // composed draft is per-session (D-29)
     if (sheetPlayerId === player.id) {
       // Same player re-tapped while the card is closing: slide back in.
@@ -605,12 +572,6 @@ export default function GameScreen({ gameId }: Props) {
     if (sheetPlayerId == null) return;
     sheetRef.current?.focus({ preventScroll: true });
   }, [sheetPlayerId]);
-
-  // Focus the edit input as soon as the edit row opens (keyboard-first).
-  useEffect(() => {
-    if (editingPlayerId == null) return;
-    editInput.current?.focus();
-  }, [editingPlayerId]);
 
   // Clear the toast timer on unmount (the toast outlives the sheet).
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
@@ -857,13 +818,6 @@ export default function GameScreen({ gameId }: Props) {
                 {sheetPlayer.name}
               </span>
               {sheetLeader && <LeaderMark />}
-              <button
-                data-testid="sheet-done"
-                className="sheet-done"
-                onClick={closeSheet}
-              >
-                Done
-              </button>
             </div>
             {/* Composed hero (D-29): current → projected with the signed
                 delta badge. Both numbers are live draft projections; the
@@ -885,9 +839,6 @@ export default function GameScreen({ gameId }: Props) {
                 {draftEff === 0 ? "0" : sgn(draftEff)}
               </span>
             </div>
-            <p data-testid="sheet-round-cue" className="sheet-round-cue">
-              Recording in Round {activeRound}
-            </p>
             <div className="sheet-chips">
               {increments.map((increment) => (
                 <button
@@ -919,41 +870,6 @@ export default function GameScreen({ gameId }: Props) {
                 ↺
               </button>
             </div>
-            {/* Fine-tune stepper (D-29): ±1 per tap; the readout MIRRORS the
-                draft number — the stepper has no state of its own. */}
-            <div
-              className="stepper"
-              role="group"
-              aria-label={`Fine-tune ${sheetPlayer.name}'s score change, 1 point at a time`}
-            >
-              <span className="s-label">Fine-tune</span>
-              <span className="s-spacer" aria-hidden="true" />
-              <button
-                type="button"
-                className="s-btn minus"
-                data-testid={`step-minus-${sheetPlayer.name}`}
-                aria-label="Fine-tune minus 1"
-                disabled={mutationPending}
-                onClick={() => setDraftDelta((d) => d - 1)}
-              >
-                −
-              </button>
-              <span
-                className={`s-val${draftDelta > 0 ? " pos" : draftDelta < 0 ? " neg" : ""}`}
-              >
-                {draftDelta === 0 ? "0" : sgn(draftDelta)}
-              </span>
-              <button
-                type="button"
-                className="s-btn plus"
-                data-testid={`step-plus-${sheetPlayer.name}`}
-                aria-label="Fine-tune plus 1"
-                disabled={mutationPending}
-                onClick={() => setDraftDelta((d) => d + 1)}
-              >
-                +
-              </button>
-            </div>
             {/* Composed sheet (D-29): the revolve dial feeds the SAME draft —
                 custom-delta games only (D-27 gate, opt-in untouched); it
                 replaces the old D-27/D-28 dial picker. */}
@@ -964,10 +880,20 @@ export default function GameScreen({ gameId }: Props) {
                 playerName={sheetPlayer.name}
               />
             )}
-            {/* The composed commit (D-29): one signed event for the whole
-                draft. Disabled when the draft — or its clamped form — is
-                zero, or while a mutation is in flight (plan-gate M2). */}
+            {/* Cancel discards the draft (same closeSheet path the old
+                Done-in-head used); the composed commit (D-29) routes the
+                whole draft through one signed event. Apply is disabled when
+                the draft — or its clamped form — is zero, or while a
+                mutation is in flight (plan-gate M2). */}
             <div className="actions">
+              <button
+                type="button"
+                data-testid="sheet-cancel"
+                className="cancel"
+                onClick={closeSheet}
+              >
+                Cancel
+              </button>
               <button
                 type="button"
                 data-testid="draft-apply"
@@ -978,81 +904,6 @@ export default function GameScreen({ gameId }: Props) {
                 {draftEff === 0 ? "Apply" : `Apply ${sgn(draftEff)}`}
               </button>
             </div>
-            {/* More-options disclosure (D-28): corrections collapse behind a
-                flat dashed-ghost row; unmounted while collapsed, reset on
-                every sheet open (openSheet). */}
-            <div className="sheet-more">
-              <button
-                type="button"
-                data-testid="more-options"
-                className="sheet-more-btn"
-                aria-expanded={moreOptionsOpen}
-                aria-controls="sheet-corrections"
-                onClick={() => setMoreOptionsOpen((open) => !open)}
-              >
-                More options
-                <span className="more-caret" aria-hidden="true">
-                  ▾
-                </span>
-              </button>
-              {moreOptionsOpen && (
-                <div id="sheet-corrections" className="sheet-more-body">
-                  <div className="row corrections">
-                    <button
-                      data-testid={`undo-${sheetPlayer.name}`}
-                      disabled={
-                        mutationPending || !lastEventByPlayer[sheetPlayer.id]
-                      }
-                      aria-label={`Undo ${sheetPlayer.name}'s latest change`}
-                      onClick={() => void undo(sheetPlayer)}
-                    >
-                      Undo
-                    </button>
-                    <button
-                      data-testid={`edit-${sheetPlayer.name}`}
-                      disabled={mutationPending}
-                      aria-label={`Edit ${sheetPlayer.name}'s score`}
-                      onClick={() =>
-                        setEditingPlayerId(
-                          editingPlayerId === sheetPlayer.id
-                            ? null
-                            : sheetPlayer.id,
-                        )
-                      }
-                    >
-                      Edit score
-                    </button>
-                  </div>
-                  {editingPlayerId === sheetPlayer.id && (
-                    <div className="row sheet-edit">
-                      <input
-                        ref={editInput}
-                        data-testid={`edit-input-${sheetPlayer.name}`}
-                        type="number"
-                        // min=0 only mirrors the clamp when negatives are off
-                        // (D-26); with the option allowed the input goes negative.
-                        min={allowNegative ? undefined : 0}
-                        step={1}
-                        inputMode="numeric"
-                        placeholder={`Set ${sheetPlayer.name}'s score`}
-                        aria-label={`New score for ${sheetPlayer.name}`}
-                      />
-                      <button
-                        data-testid={`save-edit-${sheetPlayer.name}`}
-                        className="primary"
-                        disabled={mutationPending}
-                        onClick={() => void saveEdit(sheetPlayer)}
-                      >
-                        Save
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-            <p data-testid="sheet-stamp" className="sheet-stamp">
-              New points are stamped with Round {activeRound}.
-            </p>
             {cueText && (
               <p data-testid="clamp-cue" role="status" className="clamp-cue">
                 {cueText}

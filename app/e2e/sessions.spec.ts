@@ -6,9 +6,7 @@ import { expect, test } from "@playwright/test";
 
 import {
   applyDraft,
-  closePlayerCard,
   createStartedGame,
-  openMoreOptions,
   openPlayerCard,
 } from "./helpers";
 
@@ -88,30 +86,11 @@ test.describe("session persistence & resume", () => {
     await expect(page.getByTestId("event-delta-3")).toHaveText("+1");
   });
 
-  test("undo after reload compensates a pre-reload event", async ({ page }) => {
-    await createStartedGame(page, "Undo Reload", ["Cara"]);
-    await openPlayerCard(page, "Cara");
-    await page.getByTestId("chip-Cara-5").click();
-    await applyDraft(page);
-    await expect(page.getByTestId("total-Cara")).toHaveText("5");
-
-    await page.reload();
-    await expect(page.getByTestId("total-Cara")).toHaveText("5");
-
-    // Undo uses the log reloaded from storage: compensating event, total 0,
-    // and the log grows (append-only) instead of shrinking. Fresh sheet →
-    // open the More-options disclosure first (D-28).
-    await openPlayerCard(page, "Cara");
-    await openMoreOptions(page);
-    await page.getByTestId("undo-Cara").click();
-    await expect(page.getByTestId("total-Cara")).toHaveText("0");
-    await closePlayerCard(page);
-    await page.getByTestId("history-button").click();
-    await expect(page.getByTestId("event-item-1")).toBeVisible();
-    await expect(page.getByTestId("event-item-2")).toBeVisible();
-    await expect(page.getByTestId("event-kind-2")).toHaveText("undo");
-    await expect(page.getByTestId("event-delta-2")).toHaveText("-5");
-  });
+  // NOTE: the former "undo after reload" test was deleted in the
+  // round-2 refinements — the in-sheet Undo button (the only path that
+  // worked across a reload) was removed. The surviving toast Undo is
+  // session-scoped by design and is covered by composed-scoring.spec;
+  // reload integrity is covered by the test above.
 
   test("closing and reopening the app resumes the last in-progress game", async ({
     page,

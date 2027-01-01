@@ -1,26 +1,112 @@
 import { expect, type Page } from "@playwright/test";
 
-/** Open a player's adjustment card. Scoring controls (chips, undo, edit)
+/** Open a player's adjustment card. Scoring controls (chips, revolve dial)
  * live inside the per-player sheet, so specs must open the card first. */
 export async function openPlayerCard(page: Page, name: string): Promise<void> {
   await page.getByTestId(`player-row-${name}`).click();
   await expect(page.getByTestId("adjust-sheet")).toBeVisible();
 }
 
-/** Expand the More-options disclosure (D-28 flat sheet): Undo / Edit Score
- * live behind a collapsed-by-default "More options" row and are UNMOUNTED
- * while collapsed, so every spec that clicks a sheet correction must open
- * the disclosure first. Callers open a fresh sheet before calling (the row
- * is a toggle — calling it while expanded collapses it). */
-export async function openMoreOptions(page: Page): Promise<void> {
-  await page.getByTestId("more-options").click();
+/** Close the adjustment card via its Cancel button (the scrim would
+ * otherwise intercept taps on header/grid controls). Cancel takes the same
+ * closeSheet discard path: the draft is dropped, nothing is appended. */
+export async function closePlayerCard(page: Page): Promise<void> {
+  await page.getByTestId("sheet-cancel").click();
+  await expect(page.getByTestId("adjust-sheet")).toHaveCount(0);
 }
 
-/** Close the adjustment card via its Done button (the scrim would otherwise
- * intercept taps on header/grid controls). */
-export async function closePlayerCard(page: Page): Promise<void> {
-  await page.getByTestId("sheet-done").click();
-  await expect(page.getByTestId("adjust-sheet")).toHaveCount(0);
+/** Seed a non-`add` score event straight into a game's log (raw-IDB
+ * pattern). The free-form edit UI that produced `correct` events and the
+ * in-sheet Undo button were removed in the round-2 refinements; this keeps
+ * their LEGACY rendering paths (history kind/delta, the cross-round note,
+ * absolute-total replay) covered without the removed UI. The event is
+ * appended with the next seq and a current timestamp; the player is
+ * resolved by name. Returns the seeded seq. */
+export async function seedLegacyEvent(
+  page: Page,
+  gameId: string,
+  opts: {
+    playerName: string;
+    kind: "add" | "undo" | "correct";
+    delta: number;
+    round?: number;
+  },
+): Promise<number> {
+  return page.evaluate(
+    async ({
+      gid,
+      playerName,
+      kind,
+      delta,
+      round,
+    }: {
+      gid: string;
+      playerName: string;
+      kind: "add" | "undo" | "correct";
+      delta: number;
+      round: number;
+    }) => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const req = indexedDB.open("jc-scoreboard");
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      const players = await new Promise<Record<string, unknown>[]>(
+        (resolve, reject) => {
+          const req = db
+            .transaction("players", "readonly")
+            .objectStore("players")
+            .getAll();
+          req.onsuccess = () =>
+            resolve(req.result as Record<string, unknown>[]);
+          req.onerror = () => reject(req.error);
+        },
+      );
+      const player = players.find(
+        (p) => p.game_id === gid && p.name === playerName,
+      );
+      if (!player) throw new Error(`no player ${playerName} in game ${gid}`);
+      const events = await new Promise<Record<string, unknown>[]>(
+        (resolve, reject) => {
+          const req = db
+            .transaction("score_events", "readonly")
+            .objectStore("score_events")
+            .getAll();
+          req.onsuccess = () =>
+            resolve(req.result as Record<string, unknown>[]);
+          req.onerror = () => reject(req.error);
+        },
+      );
+      const seq =
+        events.reduce((max, e) => Math.max(max, (e.seq as number) ?? 0), 0) +
+        1;
+      const ev = {
+        id: crypto.randomUUID(),
+        game_id: gid,
+        player_id: player.id,
+        delta,
+        kind,
+        round,
+        seq,
+        ts: Date.now(),
+      };
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction("score_events", "readwrite");
+        tx.objectStore("score_events").put(ev);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+      return seq;
+    },
+    {
+      gid: gameId,
+      playerName: opts.playerName,
+      kind: opts.kind,
+      delta: opts.delta,
+      round: opts.round ?? 1,
+    },
+  );
 }
 
 /** Add one draft player through the add-player sheet (game-config flow):
@@ -95,8 +181,8 @@ export async function setGameAllowNegative(
 }
 
 /** Commit the composed draft (D-29): click Apply and wait for the sheet to
- * close + the commit toast to raise. Every scoring path (chips, stepper,
- * revolve dial) feeds the draft; this is the only thing that appends an
+ * close + the commit toast to raise. Every scoring path (chips, revolve
+ * dial) feeds the draft; this is the only thing that appends an
  * event. Specs that need the sheet to STAY open (clamp-cue assertions, the
  * zero-clamp edge) assert before calling this. */
 export async function applyDraft(page: Page): Promise<void> {

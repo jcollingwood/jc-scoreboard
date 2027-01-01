@@ -7,12 +7,11 @@ import { expect, test, type Page } from "@playwright/test";
 
 import {
   applyDraft,
-  closePlayerCard,
   createStartedGame,
   finishGameViaLifecycleSheet,
-  openMoreOptions,
   openPlayerCard,
   openRoundSheet,
+  seedLegacyEvent,
 } from "./helpers";
 
 /** Two-round fixture (mirrors the canonical prototypes' shape): R1 —
@@ -250,46 +249,43 @@ test.describe("rounds — game screen (D-23)", () => {
     await expect(page.getByTestId("total-Bob")).toHaveText("10");
   });
 
-  test("undo and correct stamp the round they are recorded in", async ({
-    page,
-  }) => {
+  test("undo stamps the round it is recorded in", async ({ page }) => {
     await createStartedGame(page, "Stamp Night", ["Alice"]);
     // R1: Alice +5 (seq 1).
     await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click();
     await applyDraft(page);
-    // Advance to R2; correct Alice to 20 (seq 2), then undo it (seq 3) —
-    // both recorded in Round 2.
+    // Advance to R2; score +15 (seq 2) and undo it via the commit toast's
+    // inline Undo (seq 3) — both recorded in Round 2. (The former correct
+    // event in this test came from the free-form edit UI, removed in the
+    // round-2 refinements; the toast Undo is the surviving undo path.)
     await openRoundSheet(page);
     await page.getByTestId("next-round-button").click();
     await expect(page.getByTestId("round-sheet")).toHaveCount(0);
     await openPlayerCard(page, "Alice");
-    // Corrections live behind the More-options disclosure (D-28) — open it
-    // first. The disclosure stays expanded across the save.
-    await openMoreOptions(page);
-    await page.getByTestId("edit-Alice").click();
-    await page.getByTestId("edit-input-Alice").fill("20");
-    await page.getByTestId("save-edit-Alice").click();
+    await page.getByTestId("chip-Alice-5").click();
+    await page.getByTestId("chip-Alice-5").click();
+    await page.getByTestId("chip-Alice-5").click();
+    await applyDraft(page);
     await expect(page.getByTestId("total-Alice")).toHaveText("20");
-    await page.getByTestId("undo-Alice").click();
-    await closePlayerCard(page);
+    await page.getByTestId("toast-undo").click(); // undo the +15, in R2
     await expect(page.getByTestId("total-Alice")).toHaveText("5");
 
     await page.getByTestId("history-button").click();
     await expect(page.getByTestId("history-view")).toBeVisible();
-    // The correction and the undo both sit in Round 2 (grouped: R2 on top).
+    // The add and the undo both sit in Round 2 (grouped: R2 on top).
     await expect(page.getByTestId("round-group-2")).toBeVisible();
     await expect(page.getByTestId("event-item-2")).toHaveAttribute(
       "data-round",
       "2",
     );
-    await expect(page.getByTestId("event-kind-2")).toContainText("correct");
+    await expect(page.getByTestId("event-kind-2")).toContainText("add");
     await expect(page.getByTestId("event-item-3")).toHaveAttribute(
       "data-round",
       "2",
     );
     await expect(page.getByTestId("event-kind-3")).toContainText("undo");
-    // Same-round undo (undoes the Round-2 correction) → no cross-round note.
+    // Same-round undo (undoes the Round-2 add) → no cross-round note.
     await expect(page.getByTestId("event-xround-3")).toHaveCount(0);
     // The Round-1 event stays in Round 1 (append-only: never re-tagged).
     await expect(page.getByTestId("event-item-1")).toHaveAttribute(
@@ -466,18 +462,33 @@ test.describe("rounds — history (D-23)", () => {
     await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click();
     await applyDraft(page);
-    // Advance to R2; undo Alice — recorded in R2, correcting her R1 event.
+    // Advance to R2.
     await openRoundSheet(page);
     await page.getByTestId("next-round-button").click();
     await expect(page.getByTestId("round-sheet")).toHaveCount(0);
-    await openPlayerCard(page, "Alice");
-    await openMoreOptions(page); // corrections are behind the disclosure (D-28)
-    await page.getByTestId("undo-Alice").click();
-    await closePlayerCard(page);
+
+    // The in-sheet Undo was removed in the round-2 refinements, and the
+    // toast Undo can only cancel the event it just committed (always
+    // same-round) — so a cross-round undo is seeded into the log directly
+    // (raw-IDB pattern): an undo RECORDED in Round 2 (seq 2) compensating
+    // Alice's Round-1 +5, plus a same-round undo of it (seq 3, no note).
+    const gameId = new URL(page.url()).hash.slice("#/game/".length);
+    await seedLegacyEvent(page, gameId, {
+      playerName: "Alice",
+      kind: "undo",
+      delta: -5,
+      round: 2,
+    });
+    await seedLegacyEvent(page, gameId, {
+      playerName: "Alice",
+      kind: "undo",
+      delta: 5,
+      round: 2,
+    });
 
     await page.getByTestId("history-button").click();
     await expect(page.getByTestId("history-view")).toBeVisible();
-    // The undo (seq 2) sits in the Round 2 group with the cross-round note.
+    // The cross-round undo (seq 2) sits in the Round 2 group with the note.
     await expect(page.getByTestId("round-group-2")).toBeVisible();
     await expect(page.getByTestId("event-item-2")).toHaveAttribute(
       "data-round",
@@ -493,13 +504,7 @@ test.describe("rounds — history (D-23)", () => {
       "1",
     );
 
-    // Same-round undos carry no note: undo again in R2 (undoes the R2 undo).
-    await page.getByTestId("history-back-button").click();
-    await openPlayerCard(page, "Alice");
-    await openMoreOptions(page); // fresh sheet → disclosure starts collapsed
-    await page.getByTestId("undo-Alice").click();
-    await closePlayerCard(page);
-    await page.getByTestId("history-button").click();
+    // Same-round undos carry no note (seq 3 undoes the Round-2 seq 2).
     await expect(page.getByTestId("event-item-3")).toHaveAttribute(
       "data-round",
       "2",

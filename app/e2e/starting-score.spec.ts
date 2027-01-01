@@ -15,8 +15,8 @@ import {
   applyDraft,
   closePlayerCard,
   createStartedGame,
-  openMoreOptions,
   openPlayerCard,
+  seedLegacyEvent,
 } from "./helpers";
 
 /** Read the raw score_events rows for one game straight from IndexedDB,
@@ -151,7 +151,7 @@ async function seedLegacyGame(page: Page, name: string): Promise<string> {
 }
 
 test.describe("starting score", () => {
-  test("a game created with starting score 20 shows 20 from the first render; chips, free-form edit, and History all run on absolute totals", async ({
+  test("a game created with starting score 20 shows 20 from the first render; chips and History run on absolute totals", async ({
     page,
   }) => {
     await createStartedGame(page, "Head Start", ["Alice"], {
@@ -169,25 +169,24 @@ test.describe("starting score", () => {
     await applyDraft(page);
     await expect(page.getByTestId("total-Alice")).toHaveText("25");
 
-    // Free-form edit to 30 lands as a `correct` diff against the ABSOLUTE
-    // total (30 − 25 = +5), not against the derived-only total. Corrections
-    // live behind the More-options disclosure (D-28) — reopen the sheet
-    // (Apply closed it) and open the disclosure first.
-    await openPlayerCard(page, "Alice");
-    await openMoreOptions(page);
-    await page.getByTestId("edit-Alice").click();
-    await page.getByTestId("edit-input-Alice").fill("30");
-    await page.getByTestId("save-edit-Alice").click();
-    await expect(page.getByTestId("total-Alice")).toHaveText("30");
-
+    // A correction to 30 lands as a `correct` diff against the ABSOLUTE
+    // total (30 − 25 = +5), not against the derived-only total. The
+    // free-form edit UI that produced `correct` events was removed in the
+    // round-2 refinements; the diff semantics stay covered by seeding the
+    // event straight into the log (raw-IDB pattern).
     const gameId = new URL(page.url()).hash.slice("#/game/".length);
+    await seedLegacyEvent(page, gameId, {
+      playerName: "Alice",
+      kind: "correct",
+      delta: 5,
+    });
+
     const events = await readEventsForGame(page, gameId);
     expect(events).toHaveLength(2);
     expect(events[0]).toMatchObject({ delta: 5, kind: "add" });
     expect(events[1]).toMatchObject({ delta: 5, kind: "correct" });
 
     // History shows the SAME absolute totals (start + totalAfter).
-    await closePlayerCard(page);
     await page.getByTestId("history-button").click();
     await expect(page.getByTestId("history-view")).toBeVisible();
     await expect(page.getByTestId("event-item-2")).toContainText("total 30");

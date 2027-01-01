@@ -2,10 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 
 import {
   applyDraft,
-  closePlayerCard,
   createStartedGame,
-  openMoreOptions,
   openPlayerCard,
+  seedLegacyEvent,
 } from "./helpers";
 
 /** Append a backdated score_event (old `ts`, high `seq`) straight into
@@ -119,15 +118,16 @@ test.describe("history", () => {
     await page.getByTestId("chip-Alice--1").click(); // −1 add (Alice)
     await applyDraft(page);
 
-    await openPlayerCard(page, "Bob");
-    // Edit Bob to 12 → correct event (+2). Corrections live behind the
-    // More-options disclosure (D-28) — open it first.
-    await openMoreOptions(page);
-    await page.getByTestId("edit-Bob").click();
-    await page.getByTestId("edit-input-Bob").fill("12");
-    await page.getByTestId("save-edit-Bob").click();
-    await expect(page.getByTestId("total-Bob")).toHaveText("12");
-    await closePlayerCard(page);
+    // Bob corrected to 12 → correct event (+2), seq 4. The free-form edit
+    // UI that produced `correct` events was removed in the round-2
+    // refinements; the legacy rendering path stays covered by seeding the
+    // event straight into the log (raw-IDB pattern).
+    const gameId = new URL(page.url()).hash.slice("#/game/".length);
+    await seedLegacyEvent(page, gameId, {
+      playerName: "Bob",
+      kind: "correct",
+      delta: 2,
+    });
 
     await page.getByTestId("history-button").click();
     await expect(page.getByTestId("history-view")).toBeVisible();
@@ -173,10 +173,11 @@ test.describe("history", () => {
     await openPlayerCard(page, "Cara");
     await page.getByTestId("chip-Cara-5").click();
     await applyDraft(page); // D-29: commit the +5 before undoing it
-    await openPlayerCard(page, "Cara"); // Apply closed the sheet — reopen
-    await openMoreOptions(page); // corrections are behind the disclosure (D-28)
-    await page.getByTestId("undo-Cara").click();
-    await closePlayerCard(page);
+    // The commit toast's inline Undo (the surviving undo path — the
+    // in-sheet button was removed in the round-2 refinements) appends the
+    // compensating event. Clicked immediately: the toast lives 5s.
+    await page.getByTestId("toast-undo").click();
+    await expect(page.getByTestId("toast")).toHaveCount(0);
 
     await page.getByTestId("history-button").click();
     await expect(page.getByTestId("history-view")).toBeVisible();

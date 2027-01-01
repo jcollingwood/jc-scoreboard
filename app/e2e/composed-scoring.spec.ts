@@ -1,10 +1,11 @@
-// Composed scoring (D-29): the single-form scoring sheet. Chips, the ±1
-// stepper, and (custom-delta games) the revolve dial ALL feed ONE signed
-// draft; a single Apply commits the whole draft as one signed `add` event
-// and raises the commit toast. Covers: the composed flow across all three
-// input surfaces (including 1.5-revolution spin accumulation), toast inline
-// Undo (latest-event semantics), the UNBOUNDED draft (no session cap), and
-// the absence of any direction toggle — spin direction IS the sign.
+// Composed scoring (D-29): the single-form scoring sheet. Quick-pick chips
+// (with their always-present ±1 defaults) and (custom-delta games) the
+// revolve dial ALL feed ONE signed draft; a single Apply commits the whole
+// draft as one signed `add` event and raises the commit toast. Covers: the
+// composed flow across both input surfaces (including 1.5-revolution spin
+// accumulation), toast inline Undo (latest-event semantics), the UNBOUNDED
+// draft (no session cap), and the absence of any direction toggle — spin
+// direction IS the sign.
 import { expect, test, type Page } from "@playwright/test";
 
 import {
@@ -40,11 +41,11 @@ async function startDialGame(
 }
 
 test.describe("composed scoring (D-29 single-form sheet)", () => {
-  test("chips, stepper, and dial compose ONE draft; Apply commits one event; toast confirms", async ({
+  test("chips, ±1 fine-tune, and dial compose ONE draft; Apply commits one event; toast confirms", async ({
     page,
   }) => {
-    // A game with BOTH quick picks and the dial: all three input surfaces
-    // feed the same draft.
+    // A game with BOTH quick picks and the dial: both input surfaces feed
+    // the same draft.
     await startDialGame(page, "Mix Night", [5, 10]);
     await openPlayerCard(page, "Alice");
 
@@ -53,11 +54,11 @@ test.describe("composed scoring (D-29 single-form sheet)", () => {
     await page.getByTestId("chip-Alice-10").click();
     await expect(page.getByTestId("total-Alice")).toHaveText("0");
 
-    // The stepper fine-tunes on top — and the dial readout MIRRORS the
-    // draft (the centre number is the source of truth).
-    await page.getByTestId("step-plus-Alice").click();
-    await page.getByTestId("step-plus-Alice").click();
-    await page.getByTestId("step-plus-Alice").click();
+    // The ±1 default chips fine-tune on top — and the dial readout MIRRORS
+    // the draft (the centre number is the source of truth).
+    await page.getByTestId("chip-Alice-1").click();
+    await page.getByTestId("chip-Alice-1").click();
+    await page.getByTestId("chip-Alice-1").click();
     await expect(page.locator(".dial-readout")).toHaveText("+18");
 
     // The dial spins on top of the SAME draft: 1.5 revolutions = +30
@@ -74,7 +75,7 @@ test.describe("composed scoring (D-29 single-form sheet)", () => {
       "+48 applied to Alice",
     );
 
-    // Exactly ONE event for the whole bundle (chips + stepper + dial).
+    // Exactly ONE event for the whole bundle (chips + dial).
     await page.getByTestId("history-button").click();
     await expect(page.getByTestId(/^event-item-/)).toHaveCount(1);
     await expect(page.getByTestId("event-delta-1")).toHaveText("+48");
@@ -126,11 +127,12 @@ test.describe("composed scoring (D-29 single-form sheet)", () => {
 
     // The composed sheet carries no add/subtract direction segment (the
     // 04 prototype's direction control was dropped in 05-odometer): spin
-    // direction IS the sign; the ±1 stepper offers the granular path.
+    // direction IS the sign; the always-present ±1 chips offer the granular
+    // path (the ±1 stepper was removed in the round-2 refinements).
     await expect(
       page.getByTestId("adjust-sheet").locator(".seg"),
     ).toHaveCount(0);
-    await expect(page.getByTestId("step-minus-Alice")).toBeVisible();
-    await expect(page.getByTestId("step-plus-Alice")).toBeVisible();
+    await expect(page.getByTestId("chip-Alice--1")).toBeVisible();
+    await expect(page.getByTestId("chip-Alice-1")).toBeVisible();
   });
 });

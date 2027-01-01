@@ -4,7 +4,6 @@ import {
   applyDraft,
   closePlayerCard,
   createStartedGame,
-  openMoreOptions,
   openPlayerCard,
 } from "./helpers";
 
@@ -76,7 +75,7 @@ test.describe("scoring", () => {
     await expect(page.getByTestId("total-Bob")).toHaveText("5");
   });
 
-  test("with the option on (the default), −1 taps and free-form edits may go negative", async ({
+  test("with the option on (the default), −1 taps may go negative", async ({
     page,
   }) => {
     // No allowNegative opt: the game is born with negatives ALLOWED
@@ -95,16 +94,15 @@ test.describe("scoring", () => {
     await expect(page.getByTestId("total-Alice")).toHaveText("-1");
     await expect(page.getByTestId("clamp-cue")).toHaveCount(0);
 
-    // Free-form edit path: a negative target is accepted too. Corrections
-    // live behind the More-options disclosure (D-28) — open it first. The
-    // sheet closed on Apply, so reopen it.
+    // The negative total survives a reopen: the hero's U+2212 figure shows
+    // the negative baseline, and a fresh −1 tap (the draft resets to 0 on
+    // every sheet open) commits through it to −2.
     await openPlayerCard(page, "Alice");
-    await openMoreOptions(page);
-    await page.getByTestId("edit-Alice").click();
-    await page.getByTestId("edit-input-Alice").fill("-7");
-    await page.getByTestId("save-edit-Alice").click();
-    await expect(page.getByTestId("total-Alice")).toHaveText("-7");
-    await expect(page.getByTestId("clamp-cue")).toHaveCount(0);
+    await expect(page.getByTestId("draft-preview")).toContainText("−1");
+    await page.getByTestId("chip-Alice--1").click();
+    await expect(page.getByTestId("draft-apply")).toHaveText("Apply −1");
+    await applyDraft(page);
+    await expect(page.getByTestId("total-Alice")).toHaveText("-2");
   });
 
   test("no horizontal scrolling at 390×844 in the scoring view", async ({
@@ -238,21 +236,22 @@ test.describe("scoring", () => {
     for (const h of heights) expect(h).toBeGreaterThanOrEqual(48);
   });
 
-  test("a two-chip set fills the row with the reset ghost (no dead tracks)", async ({
+  test("the ±1 default pair fills the row with the reset ghost (no dead tracks)", async ({
     page,
   }) => {
-    // Cornhole-style 2-chip game: the chip row now carries the quick picks
-    // PLUS the D-29 reset ghost — three items across the auto-fit tracks,
-    // packed edge to edge with the standard 8px gaps (no dead track).
-    await createStartedGame(page, "Cornhole Game", ["Alice"], {
-      quickPicks: [1, 3],
+    // Minimum chip set (no quick picks — the chipRowFor fold leaves exactly
+    // the ±1 defaults): the row carries the two default chips PLUS the D-29
+    // reset ghost — three items across the auto-fit tracks, packed edge to
+    // edge with the standard 8px gaps (no dead track).
+    await createStartedGame(page, "Minimal Chips", ["Alice"], {
+      quickPicks: [],
     });
     await openPlayerCard(page, "Alice");
 
     const chips = page.locator(".sheet-chips");
     const chipsBox = await chips.boundingBox();
-    const first = await page.getByTestId("chip-Alice-1").boundingBox();
-    const second = await page.getByTestId("chip-Alice-3").boundingBox();
+    const first = await page.getByTestId("chip-Alice--1").boundingBox();
+    const second = await page.getByTestId("chip-Alice-1").boundingBox();
     const ghost = await page.getByTestId("reset-Alice").boundingBox();
     expect(chipsBox).not.toBeNull();
     expect(first).not.toBeNull();
@@ -359,6 +358,34 @@ test.describe("scoring", () => {
     await openPlayerCard(page, "Bob");
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("adjust-sheet")).toHaveCount(0);
+  });
+
+  test("Cancel discards the draft: sheet closes, no event, no toast, draft resets", async ({
+    page,
+  }) => {
+    await createStartedGame(page, "Cancel Game", ["Alice", "Bob"]);
+
+    // Compose a nonzero draft, then Cancel — the same closeSheet discard
+    // path the old Done-in-head used (round-2 refinements moved Cancel
+    // next to Apply).
+    await openPlayerCard(page, "Alice");
+    await page.getByTestId("chip-Alice-5").click();
+    await expect(page.getByTestId("draft-apply")).toHaveText("Apply +5");
+    await page.getByTestId("sheet-cancel").click();
+    await expect(page.getByTestId("adjust-sheet")).toHaveCount(0);
+
+    // Nothing committed: total untouched, no commit toast, and the log is
+    // empty (history renders its empty state).
+    await expect(page.getByTestId("total-Alice")).toHaveText("0");
+    await expect(page.getByTestId("toast")).toHaveCount(0);
+    await page.getByTestId("history-button").click();
+    await expect(page.getByTestId("history-empty")).toBeVisible();
+    await page.getByTestId("history-back-button").click();
+
+    // A fresh open starts from a zero draft (the discarded +5 is gone).
+    await openPlayerCard(page, "Alice");
+    await expect(page.getByTestId("reset-Alice")).toBeDisabled();
+    await expect(page.getByTestId("draft-apply")).toBeDisabled();
   });
 
   test("with 4 players the card grid fills the viewport height", async ({

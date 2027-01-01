@@ -1,8 +1,9 @@
 // Revolve-dial draft math (D-29) — pure functions ported from the approved
 // prototype (docs/features/batch-scoring/design/05-odometer.html).
 //
-// The scoring sheet's draft is ONE signed value fed by the revolve dial, the
-// quick-pick chips, and the ±1 stepper; nothing commits until Apply. The dial
+// The scoring sheet's draft is ONE signed value fed by the revolve dial and
+// the quick-pick chips (the row always includes default −1/+1); nothing
+// commits until Apply. The dial
 // is dragged RELATIVELY: a pointer move contributes its angular delta (CW =
 // add, CCW = subtract) to a FLOAT accumulator owned by the component; the
 // committed value is the integer snap of the accumulator. The draft is

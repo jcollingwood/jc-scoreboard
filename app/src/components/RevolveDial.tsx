@@ -75,7 +75,7 @@ export function RevolveDial({
   const dragging = useRef(false);
   // Float accumulator (unbounded — D-29): lets sub-tick moves stack; the
   // committed value is the integer snap. Re-synced with `value` on grab, so
-  // chip/stepper input mid-session never leaves the accumulator stale.
+  // chip input mid-session never leaves the accumulator stale.
   const dragAcc = useRef(0);
   const lastA = useRef(0);
 
