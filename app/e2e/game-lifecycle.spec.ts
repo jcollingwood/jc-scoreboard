@@ -3,7 +3,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import {
-  closePlayerCard,
+  applyDraft,
   createStartedGame,
   finishGameViaLifecycleSheet,
   openPlayerCard,
@@ -70,8 +70,8 @@ test.describe("game lifecycle — finish (GameScreen)", () => {
     await createStartedGame(page, "Finish Cancel", ["Alice"]);
     await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click();
+    await applyDraft(page);
     await expect(page.getByTestId("total-Alice")).toHaveText("5");
-    await closePlayerCard(page);
 
     // The End game action lives in the lifecycle sheet (D-23) and keeps
     // the app's two-step finish confirmation inside the sheet.
@@ -94,6 +94,7 @@ test.describe("game lifecycle — finish (GameScreen)", () => {
     await openPlayerCard(page, "Alice");
     await expect(page.getByTestId("chip-Alice-5")).toBeVisible();
     await page.getByTestId("chip-Alice-1").click();
+    await applyDraft(page);
     await expect(page.getByTestId("total-Alice")).toHaveText("6");
   });
 
@@ -103,12 +104,12 @@ test.describe("game lifecycle — finish (GameScreen)", () => {
     await createStartedGame(page, "Finish Persist", ["Alice", "Bob"]);
     await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click();
-    await closePlayerCard(page);
+    await applyDraft(page);
     await openPlayerCard(page, "Bob");
     await page.getByTestId("chip-Bob-10").click();
+    await applyDraft(page);
     await expect(page.getByTestId("total-Alice")).toHaveText("5");
     await expect(page.getByTestId("total-Bob")).toHaveText("10");
-    await closePlayerCard(page);
 
     await finishGameViaLifecycleSheet(page);
 
@@ -172,8 +173,8 @@ test.describe("game lifecycle — finished meta + delete (HomeScreen)", () => {
   }) => {
     await createStartedGame(page, "Doomed", ["Alice", "Bob"]);
     await openPlayerCard(page, "Alice");
-    await page.getByTestId("chip-Alice-5").click(); // one event
-    await closePlayerCard(page);
+    await page.getByTestId("chip-Alice-5").click(); // one composed event
+    await applyDraft(page);
 
     const before = await readTableCounts(page);
     expect(before).toEqual({ games: 1, players: 2, score_events: 1 });

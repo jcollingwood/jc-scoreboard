@@ -686,12 +686,71 @@ input::placeholder {
   font-size: var(--text-md);
 }
 
-.sheet-score {
-  text-align: center;
+/* Composed hero (D-29): current → projected + the signed delta badge.
+   Ported from the approved prototype (batch-scoring design 05). */
+.sheet-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
   margin: var(--space-2) 0 var(--space-3);
-  font: var(--weight-display) var(--text-3xl)/1.1 var(--font-display);
+}
+
+.hero-main {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font: var(--weight-display) var(--text-3xl)/1 var(--font-display);
   font-variant-numeric: tabular-nums;
+}
+
+.hero-main .from {
+  font-size: var(--text-xl);
+  color: var(--color-text-muted);
+}
+
+.hero-main .arr {
+  font-size: var(--text-xl);
+  color: var(--color-text-muted);
+}
+
+.hero-main .to {
   color: var(--crayon, var(--color-text));
+}
+
+/* Draft 0: the projected number sits in ink-grey (no change pending). */
+.hero-main.zero .to {
+  color: var(--color-text-muted);
+}
+
+.badge {
+  min-width: 60px;
+  min-height: 32px;
+  padding: 2px 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: var(--weight-display) var(--text-lg)/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  border-radius: var(--radius-sm);
+}
+
+.badge.zero {
+  color: var(--color-text-muted);
+  border: 2px dashed var(--color-text-muted);
+  background: transparent;
+}
+
+.badge.pos {
+  background: var(--color-accent);
+  color: #fff;
+  border: 2.5px solid var(--color-border);
+}
+
+.badge.neg {
+  background: var(--color-danger);
+  color: #fff;
+  border: 2.5px solid var(--color-border);
 }
 
 .sheet-chips {
@@ -763,21 +822,24 @@ input::placeholder {
 
 /* ---------- Custom-delta picker (D-27; auto-shown per D-28) ---------- */
 
-/* D-28: the picker renders AUTOMATICALLY below the chip row whenever the
-   game allows custom deltas — no "+/−" chip, no toggle state. The 12px top
-   margin keeps the clear space below the shadowed chip row (D-14); the sheet
-   keeps its overflow-y:auto as a scroll fallback only (the flat sheet is
-   sized to fit without scrolling — see the no-scroll proof). In landscape
-   the picker dissolves into the sheet's two-column grid (display:contents). */
-.delta-picker {
-  margin-top: var(--space-3);
+/* ---------- Composed scoring sheet (D-29) ---------- */
+
+/* Revolve dial: renders AUTOMATICALLY below the chip row whenever the game
+   allows custom deltas (D-27 gate, opt-in untouched) — it supersedes the
+   D-27/D-28 dial picker. Ported from the approved prototype
+   (docs/features/batch-scoring/design/05-odometer.html). The 12px top margin
+   on .dialwrap keeps the clear space below the shadowed stepper row (D-14);
+   the sheet keeps its overflow-y:auto as a scroll fallback only. In landscape
+   the dial block dissolves into the sheet's two-column grid
+   (display:contents). */
+.revolve {
+  display: contents;
 }
 
-/* Rotary dial: 270° tick ring + draggable handle, signed readout centred.
-   Scales to the .dialwrap box (210px portrait / 180px landscape — D-28
-   shrinks portrait so the auto-shown picker fits the sheet without
-   scrolling); the pointer math in CustomDeltaPicker.tsx divides by the
-   rendered width, so it is size-independent. */
+/* Odometer dial: full 360° tick ring + draggable handle, signed readout
+   centred. Scales to the .dialwrap box (210px portrait / 180px landscape —
+   D-28 sizes); the pointer math in RevolveDial.tsx divides by the rendered
+   width, so it is size-independent. */
 .dialwrap {
   position: relative;
   width: 210px;
@@ -793,6 +855,8 @@ input::placeholder {
   cursor: pointer;
 }
 
+/* Big signed readout at the dial centre — the source of truth, mirroring the
+   draft value exactly. */
 .dial-readout {
   position: absolute;
   inset: 0;
@@ -801,30 +865,129 @@ input::placeholder {
   pointer-events: none;
   font: var(--weight-display) var(--text-2xl)/1 var(--font-display);
   font-variant-numeric: tabular-nums;
-  color: var(--color-accent);
+  color: var(--color-text);
 }
 
-.delta-picker.neg .dial-readout {
+.revolve.neg .dial-readout {
   color: var(--color-danger);
 }
 
-.dial-hint {
-  margin: var(--space-2) 0 0;
-  text-align: center;
-  font: var(--weight-regular) var(--text-sm)/1.2 var(--font-body);
+.revolve.zero .dial-readout {
   color: var(--color-text-muted);
 }
 
-/* Picker action — Apply (accent). D-28: no Cancel button; Done in the sheet
-   head closes the sheet (prototype control inventory). */
-.delta-actions {
+/* Idle caption ("spin to score") — shown at draft 0 only. */
+.dial-sub {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% + 26px);
+  text-align: center;
+  pointer-events: none;
+  font: var(--weight-bold) var(--text-xs)/1 var(--font-display);
+  color: var(--color-text-muted);
+}
+
+/* Reset ghost chip (D-29): the sheet-chips grid child that zeroes the draft.
+   Dashed sticker; disabled while the draft is 0. */
+.sheet-chips > button.ghost {
+  width: 56px;
+  min-width: 56px;
+  justify-self: center;
+  color: var(--color-text-muted);
+  background: transparent;
+  border-style: dashed;
+  box-shadow: none;
+}
+
+.sheet-chips > button.ghost:not(:disabled):hover {
+  color: var(--color-text);
+}
+
+.sheet-chips > button.ghost:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Fine-tune stepper (D-29): ±1 per tap; the readout MIRRORS the draft
+   number — the stepper has no state of its own. */
+.stepper {
   display: flex;
-  gap: var(--space-3);
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-target);
   margin-top: var(--space-3);
 }
 
-.delta-apply {
-  flex: 1.6;
+.s-label {
+  flex: none;
+  font: var(--weight-bold) var(--text-sm)/1.1 var(--font-display);
+  color: var(--color-text-muted);
+}
+
+.s-spacer {
+  flex: 1;
+}
+
+.s-btn {
+  flex: none;
+  width: var(--tap-target);
+  height: var(--tap-target);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font: var(--weight-display) var(--text-xl)/1 var(--font-display);
+  background: var(--color-surface);
+  border: 2.5px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-1);
+}
+
+.s-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.s-btn.minus {
+  color: var(--color-danger);
+}
+
+.s-btn.plus {
+  background: var(--color-accent);
+  color: #fff;
+}
+
+.s-btn:active:not(:disabled) {
+  transform: translate(1px, 2px);
+  box-shadow: 1px 2px 0 rgba(43, 49, 56, 0.85);
+}
+
+.s-val {
+  flex: none;
+  width: 64px;
+  text-align: center;
+  font: var(--weight-display) var(--text-lg)/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+.s-val.pos {
+  color: var(--color-accent);
+}
+
+.s-val.neg {
+  color: var(--color-danger);
+}
+
+/* Composed commit (D-29): the single Apply button. D-28 carried over: no
+   Cancel button; Done in the sheet head closes the sheet. */
+.actions {
+  display: flex;
+  margin-top: var(--space-3);
+}
+
+.apply {
+  flex: 1;
   min-height: 56px;
   font: var(--weight-display) var(--text-lg)/1 var(--font-display);
   font-variant-numeric: tabular-nums;
@@ -835,13 +998,83 @@ input::placeholder {
   box-shadow: var(--shadow-1);
 }
 
-.delta-apply:active:not(:disabled) {
+.apply.neg {
+  background: var(--color-danger);
+}
+
+.apply:active:not(:disabled) {
   transform: translate(1px, 2px);
   box-shadow: 1px 2px 0 rgba(43, 49, 56, 0.85);
 }
 
-.delta-apply:disabled {
+.apply:disabled {
   opacity: 0.5;
+  cursor: default;
+}
+
+/* Commit toast (D-29): top-centre under the header, sticker styling. FIXED
+   (not absolute) because the sheet itself is fixed — the toast outlives the
+   closing sheet for its 5s window. role="status" for screen readers. */
+.toast {
+  position: fixed;
+  z-index: 8;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-0.5deg);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: calc(100% - 24px);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface);
+  border: 2.5px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-1);
+  /* The toast itself is never a tap target — only its Undo button is — so
+     it can't intercept clicks on the sheet/dock underneath while visible. */
+  pointer-events: none;
+}
+
+.toast .toast-undo {
+  pointer-events: auto;
+}
+
+.t-check {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  background: var(--color-accent);
+  color: #fff;
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font: var(--weight-display) var(--text-sm)/1 var(--font-display);
+}
+
+.toast.neg .t-check {
+  background: var(--color-danger);
+}
+
+.t-msg {
+  min-width: 0;
+  font: var(--weight-bold) var(--text-sm)/1.2 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.toast-undo {
+  flex: none;
+  min-height: var(--tap-target);
+  padding: 0 var(--space-3);
+  font: var(--weight-bold) var(--text-sm)/1 var(--font-display);
+  color: var(--color-text-muted);
+  background: transparent;
+  border: 2px dashed var(--color-text-muted);
+  border-radius: var(--radius-md);
+  cursor: pointer;
 }
 
 /* Landscape: shrink the dial so the picker fits the docked sheet with less
@@ -906,30 +1139,23 @@ input::placeholder {
     transform: translateX(0);
   }
 
-  .sheet-score {
-    font-size: var(--text-2xl);
-    margin: var(--space-1) 0 var(--space-2);
-  }
-
   .sheet-chips > button {
     min-height: var(--tap-target);
   }
 
-  /* Flat-sheet two-column landscape grid (D-28, prototype
-     docs/features/scoring-flow/design/01-flat-sheet.html): left column =
-     head / score / chips / More / cue, right column = direction seg +
-     180px dial + Apply — the dial is never below the fold. The sheet's
-     direct children are the grid items (the old .sheet-cols wrapper is
-     retired); CustomDeltaPicker dissolves via `display: contents` so its
-     seg / dial / actions join the same grid. The 206px dial column fits
-     the 180px dial; minmax(0,·) tracks prevent blowout. The muted
-     round-cue/stamp lines are hidden here — the prototype's landscape left
-     column is exactly head/score/chips/More/cue, and they don't fit the
+  /* Composed-sheet two-column landscape grid (D-29, prototype
+     docs/features/batch-scoring/design/05-odometer.html): left column =
+     head / composed hero / chips / stepper / More / cue, right column =
+     180px revolve dial + Apply — the dial is never below the fold. The
+     sheet's direct children are the grid items; RevolveDial dissolves via
+     `display: contents` so its dial joins the same grid. The 206px dial
+     column fits the 180px dial; minmax(0,·) tracks prevent blowout. The
+     muted round-cue/stamp lines are hidden here — they don't fit the
      390px-tall dock without pushing the dial out of its column. */
   .sheet.sheet-adjust {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 206px;
-    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto auto;
+    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
     column-gap: var(--space-4);
     padding: var(--space-3) var(--space-4);
   }
@@ -940,10 +1166,29 @@ input::placeholder {
     align-self: center;
   }
 
-  .sheet.sheet-adjust > .sheet-score {
+  /* Landscape hero: horizontal, left-aligned (prototype dock mock). */
+  .sheet.sheet-adjust > .sheet-hero {
     grid-column: 1;
     grid-row: 2;
     align-self: center;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: var(--space-2);
+    margin: var(--space-2) 0;
+  }
+
+  .sheet.sheet-adjust > .sheet-hero .hero-main {
+    font-size: var(--text-2xl);
+  }
+
+  .sheet.sheet-adjust > .sheet-hero .hero-main .from,
+  .sheet.sheet-adjust > .sheet-hero .hero-main .arr {
+    font-size: var(--text-md);
+  }
+
+  .sheet.sheet-adjust > .sheet-hero .badge {
+    min-height: 28px;
+    font-size: var(--text-sm);
   }
 
   .sheet.sheet-adjust > .sheet-round-cue {
@@ -952,14 +1197,23 @@ input::placeholder {
 
   .sheet.sheet-adjust > .sheet-chips {
     grid-column: 1;
+    grid-row: 3;
+    align-self: start;
+    margin-top: var(--space-2);
+  }
+
+  .sheet.sheet-adjust > .stepper {
+    grid-column: 1;
     grid-row: 4;
     align-self: start;
+    margin-top: var(--space-2);
   }
 
   .sheet.sheet-adjust > .sheet-more {
     grid-column: 1;
     grid-row: 5;
-    align-self: start;
+    align-self: end;
+    margin-top: var(--space-2);
   }
 
   .sheet.sheet-adjust > .sheet-stamp {
@@ -968,43 +1222,38 @@ input::placeholder {
 
   .sheet.sheet-adjust > .clamp-cue {
     grid-column: 1;
-    grid-row: 7;
+    grid-row: 6;
     align-self: end;
-    margin-top: var(--space-2);
+    margin-top: var(--space-1);
   }
 
-  .delta-picker {
+  .revolve {
     display: contents;
   }
 
-  .delta-picker > .seg {
+  .revolve > .dialwrap {
     grid-column: 2;
-    grid-row: 1;
-    align-self: center;
-  }
-
-  .delta-picker > .dialwrap {
-    grid-column: 2;
-    grid-row: 2 / 6;
+    grid-row: 1 / 5;
     align-self: center;
     margin: 0;
   }
 
-  .delta-picker > .dial-hint {
-    display: none;
-  }
-
-  .delta-picker > .delta-actions {
+  /* Landscape Apply: 48px tap target per the prototype's docked sheet
+     (base rule is 56px — the dock is height-bound). */
+  .sheet.sheet-adjust > .actions {
     grid-column: 2;
-    grid-row: 7;
+    grid-row: 5 / 7;
     align-self: end;
     margin-top: 0;
   }
 
-  /* Landscape Apply: 48px tap target per the prototype's docked sheet
-     (base rule is 56px — the dock is height-bound). */
-  .delta-apply {
+  .sheet.sheet-adjust > .actions .apply {
     min-height: var(--tap-target);
+  }
+
+  /* Commit toast (D-29): hugs the top edge in landscape (shorter header). */
+  .toast {
+    top: 8px;
   }
 
   /* Home top menu: New Game / templates entry / resume cards side by side

@@ -46,21 +46,29 @@ stepper and no per-turn caption "will complete what we want for this design."
   clamp preview (D-26 floor on commit).
 - **New `src/components/RevolveDial.tsx`** — SVG rendering + relative pointer
   drag; emits spin deltas into the sheet's draft (no `onApply` — the sheet
-  owns submit); slider aria semantics keyed to the composed value.
+  owns submit); slider aria semantics keyed to the composed value. Keyboard:
+  accepted inherited limitation — the current picker is pointer-only (arrow-key
+  spin out of scope); no `aria-valuemin/max` (correct for an unbounded slider).
 - **`GameScreen.tsx`** — draft state (`draftDelta`) living with the sheet
   lifecycle (reset on open/close); chips feed the draft instead of committing
   immediately; stepper + ↺ reset ghost chip; composed hero/badge/submit
   replacing per-action commits; submit routes through the EXISTING
   `applyDelta` (keeps the D-26 `allow_negative` gate + D-28 clamp-at-total +
-  cue verbatim).
+  cue verbatim). **Submit edge semantics:** Apply is disabled when draft == 0
+  OR when the composed delta clamps to 0, and disabled while
+  `mutationPending` (existing convention); the sheet closes + the toast raises
+  ONLY when `applyDelta` returns true — no silent draft loss on in-flight
+  mutations.
 - **New minimal `Toast`** — top-center under the header, sticker styling
   (D-14 clear-space rule), `role="status"`, 5s auto-dismiss, inline Undo
   wired to the existing `undo(player)` (compensating event, D-23 round
-  stamping).
+  stamping). Toast Undo = latest-event semantics (same as More-options Undo);
+  a new submit REPLACES the visible toast (prototype behavior).
 - **Remove `CustomDeltaPicker.tsx`** (direction segment + 270° dial + own
   Apply — superseded). KEEP the shared `.seg`/`.seg-btn` CSS (TemplatesScreen
-  leader rule + allow-negative use it) and the `--dial-track` token (D-27);
-  drop `delta-picker`/`dial-hint`/`delta-actions` CSS.
+  AND NewGameScreen segments use it — leader rule, allow-negative,
+  custom-delta) and the `--dial-track` token (D-27); drop
+  `delta-picker`/`dial-hint`/`delta-actions` CSS.
 - **Gating preserved:** the dial renders only when `effectiveCustomDelta(game)`
   (D-27 opt-in untouched). The composed model, stepper, reset, and toast apply
   to ALL games (Decision 1).
@@ -113,6 +121,9 @@ stepper and no per-turn caption "will complete what we want for this design."
 Verification: `npm run check` (typecheck + lint + vitest) + full playwright
 suite + build, from `app/`.
 
+- Matches the approved prototype `design/05-odometer.html` (ADOPTED 2026-12-31,
+  D-29) and conforms to DESIGN.md v1.10.
+
 - Chips, dial spin, and stepper all feed ONE draft number; hero shows
   `current → projected` + signed badge; Apply disabled at 0; ↺ resets and is
   disabled at 0.
@@ -135,11 +146,19 @@ suite + build, from `app/`.
   interactive targets ≥48h/≥44w; ≥12px clear space below shadowed elements
   (D-14).
 - Unit tests for `domain/revolve.ts` (posOf/thetaOf/accumulator/snap/clamp/
-  composed preview); existing vitest suite stays green (≥ current count).
-- E2E adapted, never weakened/deleted (scoring-flow convention):
-  `custom-delta.spec.ts` + `scoring.spec.ts` + `corrections.spec.ts` +
-  `rapid-taps.spec.ts` migrated to the draft→submit flow; NEW e2e for the
-  composed flow, toast + inline Undo, and revolve-spin accumulation.
+  composed preview); existing vitest suite stays green (≥187 — baseline
+  2026-12-24 per scoring-flow TASKS.md; re-record at kickoff).
+- E2E adapted, never weakened/deleted (scoring-flow task-6 precedent — update
+  EVERY spec touching the changed surface). Chip-tap fixtures break under
+  draft semantics (taps no longer commit; Done/scrim silently discard), so all
+  13 affected specs migrate: `custom-delta`, `scoring`, `corrections`,
+  `rapid-taps`, `sessions`, `offline`, `wake-lock`, `game-config`,
+  `game-lifecycle`, `rounds`, `history`, `starting-score`, `per-game-picks`
+  (`quick-picks`/`templates` survive untouched — label-only assertions).
+  `helpers.ts` gains a submit helper (open → draft → Apply → toast); NEW e2e
+  for the composed flow, toast + inline Undo, and revolve-spin accumulation;
+  the zero-clamp case (`custom-delta.spec.ts:166-189`) becomes
+  "Apply disabled + cue + no event".
 
 ## Implementation sketch
 
@@ -150,21 +169,30 @@ suite + build, from `app/`.
    the design-iterate skill + D-12.
 1. `domain/revolve.ts` + unit tests (pure math ported from the prototype).
 2. Draft state in GameScreen (reset on openSheet/closeSheet); quick-pick chips
-   feed the draft (no immediate commit).
+   feed the draft (no immediate commit); new testid `reset-<name>` (existing
+   chip pattern: `chip-<name>-<n>`).
 3. `RevolveDial` component (relative pointer drag, odometer arc); wire into
    the draft; delete `CustomDeltaPicker` + dead CSS (keep `.seg`,
    `--dial-track`).
 4. Composed hero/badge/Apply + clamp preview (reuse `applyDelta` gate
-   semantics); submit path.
-5. Toast component + wiring (submit → toast → inline Undo → `undo(player)`).
+   semantics); submit path; testids `draft-preview` + `draft-apply`.
+5. Toast component + wiring (submit → toast → inline Undo → `undo(player)`);
+   testids `toast` + `toast-undo`.
 6. Landscape dock rows (segment removed; stepper row; Apply in right column).
+   Dial sizing follows the D-28 APP measurements (210px portrait / 180px
+   landscape) — the prototype's 172px landscape figure is a mock measurement;
+   the no-scroll harness is the arbiter. Composed sheet reworks
+   `.dialwrap`/`.dial-readout`/`.delta-apply` (RevolveDial keeps the first
+   two; the composed Apply takes the prototype's `.apply` class).
 7. E2E migration + new specs; run the full check suite.
 8. TASKS.md written at kickoff (top-down checklist with verify commands).
 
 ## Design reference
 
-- Design of record: `docs/design/explore/batch-scoring/05-odometer.html` —
-  exploration topic `notes.md` (variant questions, feedback log) +
+- Approved prototype: `design/05-odometer.html` (ADOPTED 2026-12-31, D-29;
+  DESIGN.md v1.10) — this copy is the implementation spec.
+- Exploration lineage: `docs/design/explore/batch-scoring/05-odometer.html` —
+  topic `notes.md` (variant questions, feedback log) +
   `check-layout.mjs` (110/110 prototype assertions).
 - Baseline reworked: `docs/features/scoring-flow/design/01-flat-sheet.html`
   (D-28) + dial lineage from `docs/features/custom-delta/` (D-27).

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import {
+  applyDraft,
   closePlayerCard,
   createStartedGame,
   openMoreOptions,
@@ -56,13 +57,13 @@ async function createFilterFixture(page: Page): Promise<void> {
   await createStartedGame(page, "Filter Night", ["Alice", "Bob"]);
   await openPlayerCard(page, "Alice");
   await page.getByTestId("chip-Alice-5").click();
-  await closePlayerCard(page);
+  await applyDraft(page);
   await openPlayerCard(page, "Bob");
   await page.getByTestId("chip-Bob-10").click();
-  await closePlayerCard(page);
+  await applyDraft(page);
   await openPlayerCard(page, "Alice");
   await page.getByTestId("chip-Alice-5").click();
-  await closePlayerCard(page);
+  await applyDraft(page);
   await page.getByTestId("history-button").click();
   await expect(page.getByTestId("history-view")).toBeVisible();
 }
@@ -82,8 +83,8 @@ test.describe("history", () => {
     await createStartedGame(page, "Back Nav", ["Alice"]);
     await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click();
+    await applyDraft(page);
     await expect(page.getByTestId("total-Alice")).toHaveText("5");
-    await closePlayerCard(page);
 
     await page.getByTestId("history-button").click();
     await expect(page.getByTestId("history-view")).toBeVisible();
@@ -108,15 +109,15 @@ test.describe("history", () => {
     // player instead of by append order could not pass the assertions below.
     await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click(); // +5 add (Alice)
-    await closePlayerCard(page);
+    await applyDraft(page);
 
     await openPlayerCard(page, "Bob");
     await page.getByTestId("chip-Bob-10").click(); // +10 add (Bob)
-    await closePlayerCard(page);
+    await applyDraft(page);
 
     await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice--1").click(); // −1 add (Alice)
-    await closePlayerCard(page);
+    await applyDraft(page);
 
     await openPlayerCard(page, "Bob");
     // Edit Bob to 12 → correct event (+2). Corrections live behind the
@@ -171,6 +172,8 @@ test.describe("history", () => {
     await createStartedGame(page, "Undo Timeline", ["Cara"]);
     await openPlayerCard(page, "Cara");
     await page.getByTestId("chip-Cara-5").click();
+    await applyDraft(page); // D-29: commit the +5 before undoing it
+    await openPlayerCard(page, "Cara"); // Apply closed the sheet — reopen
     await openMoreOptions(page); // corrections are behind the disclosure (D-28)
     await page.getByTestId("undo-Cara").click();
     await closePlayerCard(page);
@@ -202,7 +205,7 @@ test.describe("history", () => {
     await createStartedGame(page, "Dated", ["Alice"]);
     await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click(); // seq 1, today
-    await closePlayerCard(page);
+    await applyDraft(page);
 
     const oldTs = await seedBackdatedEvent(page); // seq 99, ~3 days ago
     await page.getByTestId("history-button").click();
@@ -528,7 +531,7 @@ test.describe("history", () => {
     await createStartedGame(page, "Zed Game", ["Alice", "Zed"]);
     await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click();
-    await closePlayerCard(page);
+    await applyDraft(page);
     await page.getByTestId("history-button").click();
     await expect(page.getByTestId("history-view")).toBeVisible();
 

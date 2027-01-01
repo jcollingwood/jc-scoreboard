@@ -1,10 +1,11 @@
-// Custom-delta scoring (D-27, flattened by D-28): in a custom-delta game the
-// rotary dial renders AUTOMATICALLY in the adjustment sheet — no "+/−" chip
-// tap — and records as a plain signed `add` event. Covers the "Free scoring"
-// preset (dial-only game), the dial → apply path, the D-28 clamp-at-total
-// commit semantics (subtract below 0 clamps at the player's total, commits
-// the clamped amount + the standard cue; a clamped-to-zero delta appends no
-// event), and the absence of the dial on opted-out games.
+// Composed scoring sheet (D-27 gate, D-29 composed model): in a custom-delta
+// game the REVOLVE dial renders AUTOMATICALLY in the adjustment sheet and
+// feeds the SAME signed draft as the chips/stepper — one Apply commits the
+// whole draft as a plain signed `add` event. Covers the "Free scoring"
+// preset (dial-only game), the spin → apply path, the D-28 clamp-at-total
+// commit semantics (a draft below 0 clamps the COMMITTED amount at the
+// player's total + the standard cue; a draft that clamps to zero DISABLES
+// Apply and appends nothing), and the absence of the dial on opted-out games.
 import { expect, test, type Page } from "@playwright/test";
 
 import {
@@ -12,6 +13,7 @@ import {
   createStartedGame,
   openPlayerCard,
   setGameAllowNegative,
+  spinDial,
 } from "./helpers";
 
 /** Start a game from the "Free scoring" preset (BUILT_IN_TEMPLATES index 4:
@@ -37,36 +39,9 @@ async function startFreeScoringGame(
   await page.waitForURL(/#\/game\//);
 }
 
-/** Tap the dial ring at a target value (1..100) so CustomDeltaPicker's
- * pointer→angle math sets that amount. Value v sits at angle -135 + 2.7v
- * degrees (0 = 12 o'clock); v=50 is straight up. The click offset is derived
- * from the rendered box so the test is resolution/scale-independent (the
- * 240-unit viewBox geometry is unchanged by the flat-sheet rework).
- *
- * The tap goes through the locator click (NOT page.mouse.click): right after
- * the sheet opens, the slide-in transition is still running and the dial can
- * sit off-viewport (the dock-top sheet slides in from ABOVE) — a raw mouse
- * click would land at stale coordinates on nothing. The locator click waits
- * for the element to be stable (unchanged box across two consecutive frames)
- * before dispatching. `position` is relative to the element's top-left, and
- * the slide only translates the sheet (no scaling), so the offset computed
- * from the box is valid whenever the click lands. */
-async function tapDialValue(page: Page, value: number): Promise<void> {
-  const dial = page.locator("svg.dial");
-  await dial.scrollIntoViewIfNeeded();
-  const box = await dial.boundingBox();
-  if (!box) throw new Error("dial not found");
-  const theta = ((-135 + (value / 100) * 270) * Math.PI) / 180;
-  const vx = 120 + 92 * Math.sin(theta);
-  const vy = 120 - 92 * Math.cos(theta);
-  await dial.click({
-    position: { x: (vx / 240) * box.width, y: (vy / 240) * box.height },
-  });
-}
-
 /** Read the raw score_events for the open game straight from IndexedDB,
  * sorted by seq — proves what was actually appended (delta + kind), or that
- * nothing was (the D-28 zero-clamp edge). */
+ * nothing was (the D-29 zero-clamp edge). */
 async function readRawEvents(page: Page) {
   return page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -91,51 +66,54 @@ async function readRawEvents(page: Page) {
   });
 }
 
-test.describe("custom-delta scoring (D-27/D-28 flat sheet)", () => {
-  test("the Free scoring preset makes a dial-only game: dial auto-shown, no quick picks, no ± chip", async ({
+test.describe("custom-delta scoring (D-27 gate, D-29 composed sheet)", () => {
+  test("the Free scoring preset makes a dial-only game: dial auto-shown, no quick picks", async ({
     page,
   }) => {
     await startFreeScoringGame(page, "Dial Night", ["Alice", "Bob"]);
     await openPlayerCard(page, "Alice");
 
-    // D-28: the dial renders immediately on sheet open — no chip tap.
+    // D-29: the dial renders immediately on sheet open — no chip tap.
     await expect(page.locator("svg.dial")).toBeVisible();
-    await expect(page.locator(".dial-readout")).toHaveText("+1"); // default amount
-    // The "+/−" chip is retired entirely (no chip-custom-* testids anywhere).
-    await expect(page.locator('[data-testid^="chip-custom-"]')).toHaveCount(0);
-    // The preset ships no quick picks — the chip row is empty.
+    await expect(page.locator(".dial-readout")).toHaveText("0");
+    await expect(page.locator(".dial-sub")).toHaveText("spin to score");
+    // The preset ships no quick picks — the chip row holds only the reset.
     await expect(page.getByTestId("chip-Alice-1")).toHaveCount(0);
     await expect(page.getByTestId("chip-Alice-5")).toHaveCount(0);
     await expect(page.getByTestId("chip-Alice-10")).toHaveCount(0);
+    // Draft 0: reset + Apply disabled, hero shows the unchanged total.
+    await expect(page.getByTestId("reset-Alice")).toBeDisabled();
+    await expect(page.getByTestId("draft-apply")).toBeDisabled();
+    await expect(page.getByTestId("draft-preview")).toContainText("0");
   });
 
-  test("tapping a dial value and applying scores it; the dial stays (auto-shown)", async ({
+  test("spinning the dial and applying scores the composed draft; toast confirms", async ({
     page,
   }) => {
     await startFreeScoringGame(page, "Dial Night", ["Alice", "Bob"]);
     await openPlayerCard(page, "Alice");
 
-    // Auto-shown with the signed readout — no chip tap needed (D-28).
     await expect(page.locator("svg.dial")).toBeVisible();
-    await expect(page.locator(".dial-readout")).toHaveText("+1");
+    await expect(page.locator(".dial-readout")).toHaveText("0");
 
-    // Tap the ring at 50 → readout flips to +50 (pointer→angle math).
-    await tapDialValue(page, 50);
+    // Spin CW 50 points → readout +50, hero projects 0 → 50, badge +50.
+    await spinDial(page, 50);
     await expect(page.locator(".dial-readout")).toHaveText("+50");
+    await expect(page.getByTestId("draft-preview")).toContainText("50");
+    await expect(page.getByTestId("draft-apply")).toHaveText("Apply +50");
 
-    // Apply routes through applyDelta → score updates. The picker is a
-    // permanent part of the sheet now, so it stays visible (D-28 — nothing
-    // to close on success).
-    await page.getByTestId("delta-apply").click();
-    await expect(page.locator(".sheet-score")).toHaveText("50");
-    await expect(page.locator("svg.dial")).toBeVisible();
+    // Apply commits the whole draft as ONE event; sheet closes + toast.
+    await page.getByTestId("draft-apply").click();
+    await expect(page.getByTestId("adjust-sheet")).toHaveCount(0);
+    await expect(page.getByTestId("total-Alice")).toHaveText("50");
+    await expect(page.getByTestId("toast")).toContainText("+50 applied to Alice");
     // The append is a plain signed `add` event (D-27 unchanged).
     const events = await readRawEvents(page);
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ delta: 50, kind: "add" });
   });
 
-  test("subtract below the total clamps at the total, commits the clamped amount + cue (D-28)", async ({
+  test("subtract below the total clamps at the total, commits the clamped amount + cue (D-28/D-29)", async ({
     page,
   }) => {
     await startFreeScoringGame(page, "Clamp Night", ["Alice"]);
@@ -145,28 +123,30 @@ test.describe("custom-delta scoring (D-27/D-28 flat sheet)", () => {
 
     await openPlayerCard(page, "Alice");
     // Score +5 through the dial so there is a total to clamp against.
-    await tapDialValue(page, 5);
-    await page.getByTestId("delta-apply").click();
-    await expect(page.locator(".sheet-score")).toHaveText("5");
+    await spinDial(page, 5);
+    await page.getByTestId("draft-apply").click();
+    await expect(page.getByTestId("total-Alice")).toHaveText("5");
 
-    // Subtract 10 at a total of 5: D-28 clamps at the total — the standard
-    // clamp cue shows AND the clamped amount (−5) is committed, landing the
-    // total at 0 (the old D-27 behavior rejected the whole delta).
-    await page.getByTestId("delta-dir-sub").click();
-    await tapDialValue(page, 10);
+    // Subtract 10 at a total of 5: the composed delta clamps at −5 — the
+    // hero projects 5 → 0, the clamp cue shows, and Apply carries the
+    // CLAMPED amount (−5), landing the total at 0.
+    await openPlayerCard(page, "Alice");
+    await spinDial(page, -10);
     await expect(page.locator(".dial-readout")).toHaveText("−10");
-    await page.getByTestId("delta-apply").click();
+    await expect(page.getByTestId("draft-preview")).toContainText("0");
     const cue = page.getByTestId("clamp-cue");
     await expect(cue).toBeVisible();
     await expect(cue).toContainText("Alice only has 5");
-    await expect(page.locator(".sheet-score")).toHaveText("0");
+    await expect(page.getByTestId("draft-apply")).toHaveText("Apply −5");
+    await page.getByTestId("draft-apply").click();
+    await expect(page.getByTestId("total-Alice")).toHaveText("0");
     // The clamped amount was appended as one signed `add` event (−5).
     const events = await readRawEvents(page);
     expect(events).toHaveLength(2);
     expect(events[1]).toMatchObject({ delta: -5, kind: "add" });
   });
 
-  test("subtract at total 0 clamps to zero: cue shown, NO event appended (D-28 zero edge)", async ({
+  test("subtract at total 0 clamps to zero: cue shown, Apply DISABLED, NO event (D-29 zero edge)", async ({
     page,
   }) => {
     await startFreeScoringGame(page, "Zero Night", ["Alice"]);
@@ -175,15 +155,15 @@ test.describe("custom-delta scoring (D-27/D-28 flat sheet)", () => {
     await page.reload();
 
     await openPlayerCard(page, "Alice");
-    // Total is 0; subtracting the default 1 would go below 0 → the delta
-    // clamps to 0 and appends NOTHING, but the standard clamp cue still
-    // shows (prototype applyDelta semantics, mirrored exactly).
-    await page.getByTestId("delta-dir-sub").click();
-    await page.getByTestId("delta-apply").click();
+    // Total is 0; a negative draft would go below 0 → the composed delta
+    // clamps to 0: the clamp cue shows, Apply DISABLES (nothing to commit),
+    // and no event is ever appended.
+    await spinDial(page, -10);
     const cue = page.getByTestId("clamp-cue");
     await expect(cue).toBeVisible();
     await expect(cue).toContainText("Alice only has 0");
-    await expect(page.locator(".sheet-score")).toHaveText("0");
+    await expect(page.getByTestId("draft-apply")).toBeDisabled();
+    await expect(page.getByTestId("draft-preview")).toContainText("0");
     const events = await readRawEvents(page);
     expect(events).toHaveLength(0);
   });
@@ -191,10 +171,13 @@ test.describe("custom-delta scoring (D-27/D-28 flat sheet)", () => {
   test("games that did not opt in show no dial", async ({ page }) => {
     await createStartedGame(page, "Classic Night", ["Alice"]);
     await openPlayerCard(page, "Alice");
-    // Classic game: chips only — no dial, no ± chip (D-28 retires the chip).
+    // Classic game: composed chips + stepper + Apply — no dial (D-27 gate).
     await expect(page.locator("svg.dial")).toHaveCount(0);
-    await expect(page.locator('[data-testid^="chip-custom-"]')).toHaveCount(0);
-    // Quick picks are present as usual.
+    await expect(page.getByTestId("draft-apply")).toBeDisabled(); // draft 0
+    // Quick picks are present as usual; tapping one feeds the DRAFT.
     await expect(page.getByTestId("chip-Alice-1")).toBeVisible();
+    await page.getByTestId("chip-Alice-5").click();
+    await expect(page.getByTestId("draft-apply")).toHaveText("Apply +5");
+    await expect(page.getByTestId("reset-Alice")).toBeEnabled();
   });
 });

@@ -206,7 +206,8 @@ updates the grid, raises the toast → toast Undo reverts), the D-26 clamp scena
 (target 20 + chip +5 + fine +1 → "42 → 26"), 04's unified-dial flow (chips feed +20,
 stepper ±1, direction flip, drag, invert, reset, ±100 cap), 05's revolve-dial flow
 (540° spin → +30 odometer accumulation, CCW crossing zero into danger styling, handle
-geometry at ±5, full-lap ring render, ±100 spin caps both directions, ±1 stepper feed,
+geometry at ±5, full-lap ring render, unbounded spins both directions (D5 decision —
+the ±100 cap was removed 2026-12-26), ±1 stepper feed,
 reset), and the #draft/#toast hooks.
 Screenshots in `shots/` (portrait draft state, landscape, per variant) — review aid only,
 not adopted.

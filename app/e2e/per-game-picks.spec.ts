@@ -6,6 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import {
   addPlayerViaSheet,
+  applyDraft,
   closePlayerCard,
   createStartedGame,
   openMoreOptions,
@@ -115,7 +116,7 @@ test.describe("per-game quick picks + penalties", () => {
     await openPlayerCard(page, "Alice");
     await expect(page.getByTestId("chip-Alice-1")).toHaveText("+1");
     await expect(page.getByTestId("chip-Alice-5")).toHaveText("+5");
-    await expect(page.getByTestId("chip-Alice--5")).toHaveText("-5");
+    await expect(page.getByTestId("chip-Alice--5")).toHaveText("−5");
     await expect(page.getByTestId("chip-Alice-10")).toHaveCount(0);
     await closePlayerCard(page);
 
@@ -153,26 +154,29 @@ test.describe("per-game quick picks + penalties", () => {
     const gameId = new URL(page.url()).hash.slice("#/game/".length);
 
     await openPlayerCard(page, "Alice");
-    // +5 +1 +1 +1 → total 8.
+    // +5 +1 +1 +1 → ONE composed draft (+8) → Apply → total 8 (D-29).
     await page.getByTestId("chip-Alice-5").click();
     await page.getByTestId("chip-Alice-1").click();
     await page.getByTestId("chip-Alice-1").click();
     await page.getByTestId("chip-Alice-1").click();
+    await applyDraft(page);
     await expect(page.getByTestId("total-Alice")).toHaveText("8");
 
     // Penalty tap: 8 → 3, appended as an add event with delta -5.
+    // (Apply closed the sheet — reopen for the penalty chip.)
+    await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice--5").click();
+    await applyDraft(page);
     await expect(page.getByTestId("total-Alice")).toHaveText("3");
     const events = await readEventsForGame(page, gameId);
-    expect(events).toHaveLength(5);
-    expect(events[4]).toMatchObject({ delta: -5, kind: "add" });
+    expect(events).toHaveLength(2); // composed +8, then the -5 penalty
+    expect(events[1]).toMatchObject({ delta: -5, kind: "add" });
 
-    // History renders the signed delta.
-    await closePlayerCard(page);
+    // History renders the signed delta (Apply closed the sheet).
     await page.getByTestId("history-button").click();
     await expect(page.getByTestId("history-view")).toBeVisible();
-    await expect(page.getByTestId("event-delta-5")).toHaveText("-5");
-    await expect(page.getByTestId("event-kind-5")).toHaveText("add");
+    await expect(page.getByTestId("event-delta-2")).toHaveText("-5");
+    await expect(page.getByTestId("event-kind-2")).toHaveText("add");
 
     // One tap back to scoring and undo: the +5 undo event restores 8.
     await page.getByTestId("history-back-button").click();
@@ -182,8 +186,8 @@ test.describe("per-game quick picks + penalties", () => {
     await page.getByTestId("undo-Alice").click();
     await expect(page.getByTestId("total-Alice")).toHaveText("8");
     const afterUndo = await readEventsForGame(page, gameId);
-    expect(afterUndo).toHaveLength(6);
-    expect(afterUndo[5]).toMatchObject({ delta: 5, kind: "undo" });
+    expect(afterUndo).toHaveLength(3);
+    expect(afterUndo[2]).toMatchObject({ delta: 5, kind: "undo" });
   });
 
   test("-5 at total 3 clamps at the total: cue shown, −3 committed, total lands on 0 (D-28)", async ({
@@ -195,27 +199,33 @@ test.describe("per-game quick picks + penalties", () => {
     const gameId = new URL(page.url()).hash.slice("#/game/".length);
 
     await openPlayerCard(page, "Alice");
-    // +1 ×3 → total 3.
+    // +1 ×3 → ONE composed draft (+3) → Apply → total 3 (D-29).
     for (let i = 0; i < 3; i++) {
       await page.getByTestId("chip-Alice-1").click();
     }
+    await applyDraft(page);
     await expect(page.getByTestId("total-Alice")).toHaveText("3");
 
     // −5 would go below 0 (D-28 clamp semantics, shared by chips and dial):
-    // the delta CLAMPS at the player's total, the standard clamp cue shows,
-    // and the clamped amount (−3) is COMMITTED — the total lands on 0.
-    // (The pre-D-28 behavior rejected the whole delta; the quick-pick chips
-    // share applyDelta's gate, so they clamp too — intended.)
+    // the draft carries a CLAMPED −3 commit — Apply reads "Apply −3", the
+    // standard clamp cue shows pre-submit, and committing lands the total
+    // on 0. (The pre-D-28 behavior rejected the whole delta; the quick-pick
+    // chips share applyDelta's gate, so they clamp too — intended.)
+    // (Apply closed the sheet — reopen for the penalty chip.)
+    await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice--5").click();
     const cue = page.getByTestId("clamp-cue");
     await expect(cue).toBeVisible();
     await expect(cue).toContainText("Alice only has 3");
+    await expect(page.getByTestId("draft-apply")).toHaveText("Apply −3");
+    await applyDraft(page);
     await expect(page.getByTestId("total-Alice")).toHaveText("0");
 
-    // Exactly one event appended: the clamped −3 (append-only log intact).
+    // Exactly two events: the composed +3 and the clamped −3 (append-only
+    // log intact).
     const events = await readEventsForGame(page, gameId);
-    expect(events).toHaveLength(4);
-    expect(events[3]).toMatchObject({ delta: -3, kind: "add" });
+    expect(events).toHaveLength(2);
+    expect(events[1]).toMatchObject({ delta: -3, kind: "add" });
   });
 
   test("-5 at total 5 lands exactly on 0", async ({ page }) => {
@@ -224,9 +234,13 @@ test.describe("per-game quick picks + penalties", () => {
 
     await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click();
+    await applyDraft(page);
     await expect(page.getByTestId("total-Alice")).toHaveText("5");
 
+    // Apply closed the sheet — reopen for the penalty chip.
+    await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice--5").click();
+    await applyDraft(page);
     await expect(page.getByTestId("total-Alice")).toHaveText("0");
     const events = await readEventsForGame(page, gameId);
     expect(events).toHaveLength(2);

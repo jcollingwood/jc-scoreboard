@@ -6,6 +6,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import {
+  applyDraft,
   closePlayerCard,
   createStartedGame,
   finishGameViaLifecycleSheet,
@@ -21,20 +22,20 @@ async function createTwoRoundFixture(page: Page): Promise<void> {
   await createStartedGame(page, "Round Night", ["Alice", "Bob", "Cara"]);
   await openPlayerCard(page, "Alice");
   await page.getByTestId("chip-Alice-5").click(); // seq 1, R1
-  await closePlayerCard(page);
+  await applyDraft(page);
   await openPlayerCard(page, "Bob");
   await page.getByTestId("chip-Bob-10").click(); // seq 2, R1
-  await closePlayerCard(page);
+  await applyDraft(page);
   await openRoundSheet(page);
   await page.getByTestId("next-round-button").click();
   await expect(page.getByTestId("round-chip-label")).toHaveText("R2");
   await expect(page.getByTestId("round-sheet")).toHaveCount(0);
   await openPlayerCard(page, "Cara");
   await page.getByTestId("chip-Cara-5").click(); // seq 3, R2
-  await closePlayerCard(page);
+  await applyDraft(page);
   await openPlayerCard(page, "Alice");
   await page.getByTestId("chip-Alice-5").click(); // seq 4, R2
-  await closePlayerCard(page);
+  await applyDraft(page);
 }
 
 test.describe("rounds — game screen (D-23)", () => {
@@ -76,7 +77,7 @@ test.describe("rounds — game screen (D-23)", () => {
     await createStartedGame(page, "Advance Night", ["Alice"]);
     await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click();
-    await closePlayerCard(page);
+    await applyDraft(page);
 
     await openRoundSheet(page);
     await page.getByTestId("next-round-button").click();
@@ -106,7 +107,7 @@ test.describe("rounds — game screen (D-23)", () => {
     // R1: Alice +5 (seq 1).
     await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click();
-    await closePlayerCard(page);
+    await applyDraft(page);
     // Advance to R2 and score Bob +10 (seq 2) so both rounds exist in the
     // log — the history then renders grouped.
     await openRoundSheet(page);
@@ -115,7 +116,7 @@ test.describe("rounds — game screen (D-23)", () => {
     await expect(page.getByTestId("round-sheet")).toHaveCount(0);
     await openPlayerCard(page, "Bob");
     await page.getByTestId("chip-Bob-10").click();
-    await closePlayerCard(page);
+    await applyDraft(page);
 
     // Backward jump to Round 1 — allowed, NO confirmation.
     await openRoundSheet(page);
@@ -144,7 +145,7 @@ test.describe("rounds — game screen (D-23)", () => {
     // A new score lands in Round 1 — stamped + visible in history.
     await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click();
-    await closePlayerCard(page);
+    await applyDraft(page);
     await expect(page.getByTestId("total-Alice")).toHaveText("10");
     await page.getByTestId("history-button").click();
     await expect(page.getByTestId("round-group-1")).toBeVisible();
@@ -182,7 +183,7 @@ test.describe("rounds — game screen (D-23)", () => {
     await createStartedGame(page, "End Night", ["Alice"]);
     await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click();
-    await closePlayerCard(page);
+    await applyDraft(page);
 
     await openRoundSheet(page);
     await page.getByTestId("end-game-button").click();
@@ -225,10 +226,10 @@ test.describe("rounds — game screen (D-23)", () => {
     await createStartedGame(page, "Locked Night", ["Alice", "Bob"]);
     await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click();
-    await closePlayerCard(page);
+    await applyDraft(page);
     await openPlayerCard(page, "Bob");
     await page.getByTestId("chip-Bob-10").click();
-    await closePlayerCard(page);
+    await applyDraft(page);
 
     await finishGameViaLifecycleSheet(page);
 
@@ -256,7 +257,7 @@ test.describe("rounds — game screen (D-23)", () => {
     // R1: Alice +5 (seq 1).
     await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click();
-    await closePlayerCard(page);
+    await applyDraft(page);
     // Advance to R2; correct Alice to 20 (seq 2), then undo it (seq 3) —
     // both recorded in Round 2.
     await openRoundSheet(page);
@@ -343,10 +344,10 @@ test.describe("rounds — history (D-23)", () => {
     await createStartedGame(page, "Flat Night", ["Alice"]);
     await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click();
-    await closePlayerCard(page);
+    await applyDraft(page);
     await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click();
-    await closePlayerCard(page);
+    await applyDraft(page);
 
     await page.getByTestId("history-button").click();
     await expect(page.getByTestId("history-view")).toBeVisible();
@@ -464,7 +465,7 @@ test.describe("rounds — history (D-23)", () => {
     // R1: Alice +5 (seq 1).
     await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click();
-    await closePlayerCard(page);
+    await applyDraft(page);
     // Advance to R2; undo Alice — recorded in R2, correcting her R1 event.
     await openRoundSheet(page);
     await page.getByTestId("next-round-button").click();
@@ -513,13 +514,13 @@ test.describe("rounds — history (D-23)", () => {
     await createStartedGame(page, "Empty Night", ["Alice", "Zed"]);
     await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click(); // seq 1, R1
-    await closePlayerCard(page);
+    await applyDraft(page);
     await openRoundSheet(page);
     await page.getByTestId("next-round-button").click();
     await expect(page.getByTestId("round-sheet")).toHaveCount(0);
     await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click(); // seq 2, R2
-    await closePlayerCard(page);
+    await applyDraft(page);
     await page.getByTestId("history-button").click();
     await expect(page.getByTestId("history-view")).toBeVisible();
 

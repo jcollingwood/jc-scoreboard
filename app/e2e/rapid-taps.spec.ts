@@ -6,13 +6,22 @@
 // compensation, correct-events computed against a stale total). The fix
 // guards mutations with an in-flight ref + disabled controls.
 //
+// D-29 moved the race surface: chip/stepper/dial taps only compose the local
+// draft (no append, no race), so the double-tap target is now the composed
+// Apply button (submitDraft → applyDelta → guard) and the sheet corrections.
+//
 // The taps are dispatched with `dispatchEvent("click")` (no actionability
 // waits) so both land back-to-back within the same tick — exactly the
 // double-tap pattern the guard must absorb. Raw IndexedDB reads mirror
 // corrections.spec.ts to assert what was actually stored.
 import { expect, test, type Page } from "@playwright/test";
 
-import { createStartedGame, openMoreOptions, openPlayerCard } from "./helpers";
+import {
+  applyDraft,
+  createStartedGame,
+  openMoreOptions,
+  openPlayerCard,
+} from "./helpers";
 
 /** Read raw score_events rows straight from IndexedDB (same as
  * corrections.spec.ts), sorted per-game seq order. */
@@ -54,7 +63,7 @@ async function doubleTap(page: Page, testId: string) {
 }
 
 test.describe("rapid-tap races (M1 regression)", () => {
-  test("double-tapping the −1 chip on a total of 1 never goes below 0 and appends only one event", async ({
+  test("double-tapping Apply on a −1 draft appends only one event", async ({
     page,
   }) => {
     // Quick picks extended with −1 so the decrement chip is the tap target.
@@ -63,12 +72,18 @@ test.describe("rapid-tap races (M1 regression)", () => {
     });
     await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-1").click();
+    await applyDraft(page);
     await expect(page.getByTestId("total-Alice")).toHaveText("1");
+
+    // Compose a −1 draft, then double-tap the composed Apply — the guard
+    // must absorb the second submit (D-29: Apply is the race surface).
+    await openPlayerCard(page, "Alice");
+    await page.getByTestId("chip-Alice--1").click();
 
     const before = await readRawEvents(page);
     expect(before).toHaveLength(1);
 
-    await doubleTap(page, "chip-Alice--1");
+    await doubleTap(page, "draft-apply");
     await expect(page.getByTestId("total-Alice")).toHaveText("0");
 
     const after = await readRawEvents(page);
@@ -91,9 +106,14 @@ test.describe("rapid-tap races (M1 regression)", () => {
     await createStartedGame(page, "Rapid Undo", ["Bob"], {
       quickPicks: [-1, 1, 5, 10],
     });
+    // D-29: each submission is its own composed event — Bob gets TWO
+    // submissions (+5, then −1) so the "latest event" is still the −1.
     await openPlayerCard(page, "Bob");
     await page.getByTestId("chip-Bob-5").click(); // +5
+    await applyDraft(page);
+    await openPlayerCard(page, "Bob");
     await page.getByTestId("chip-Bob--1").click(); // −1 (latest = −1)
+    await applyDraft(page);
     await expect(page.getByTestId("total-Bob")).toHaveText("4");
 
     const before = await readRawEvents(page);
@@ -101,8 +121,10 @@ test.describe("rapid-tap races (M1 regression)", () => {
 
     // Undo compensates the latest event (−1) with +1 → total 5. A
     // double-tap on a stale snapshot would append TWO +1 events (total 6).
-    // Corrections are behind the More-options disclosure (D-28) — open it
-    // first, then double-tap the (now mounted) Undo button.
+    // Corrections are behind the More-options disclosure (D-28) — reopen
+    // the sheet (Apply closed it), open the disclosure, then double-tap the
+    // (now mounted) Undo button.
+    await openPlayerCard(page, "Bob");
     await openMoreOptions(page);
     await doubleTap(page, "undo-Bob");
     await expect(page.getByTestId("total-Bob")).toHaveText("5");
@@ -114,17 +136,22 @@ test.describe("rapid-tap races (M1 regression)", () => {
     expect(after[2].delta).toBe(1);
   });
 
-  test("double-tapping a quick-pick chip appends only one event", async ({
+  test("double-tapping a quick-pick chip composes the draft; one Apply appends one event", async ({
     page,
   }) => {
     await createStartedGame(page, "Rapid Chip", ["Cara"]);
     await openPlayerCard(page, "Cara");
 
+    // D-29: chip taps only feed the local draft — even a same-tick double
+    // tap appends NOTHING (the draft just accumulates to +10).
     await doubleTap(page, "chip-Cara-5");
-    await expect(page.getByTestId("total-Cara")).toHaveText("5");
+    const draftRows = await readRawEvents(page);
+    expect(draftRows).toHaveLength(0);
+    await expect(page.getByTestId("draft-apply")).toHaveText("Apply +10");
 
+    await page.getByTestId("draft-apply").click();
     const rows = await readRawEvents(page);
     expect(rows).toHaveLength(1);
-    expect(rows[0].delta).toBe(5);
+    expect(rows[0].delta).toBe(10);
   });
 });

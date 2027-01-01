@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import {
-  closePlayerCard,
+  applyDraft,
   createStartedGame,
   openMoreOptions,
   openPlayerCard,
@@ -38,17 +38,22 @@ test.describe("corrections", () => {
   }) => {
     await createStartedGame(page, "Corrections", ["Alice"]);
     await openPlayerCard(page, "Alice");
+    // D-29: the taps compose ONE draft; a single Apply commits the whole
+    // bundle as ONE signed `add` event (+8).
     await page.getByTestId("chip-Alice-5").click();
     await page.getByTestId("chip-Alice-1").click();
     await page.getByTestId("chip-Alice-1").click();
     await page.getByTestId("chip-Alice-1").click();
+    await applyDraft(page);
     await expect(page.getByTestId("total-Alice")).toHaveText("8");
 
     const before = await readRawEvents(page);
-    expect(before).toHaveLength(4);
+    expect(before).toHaveLength(1);
 
     // Edit Alice's score to 10 → correct event with delta +2. Corrections
-    // live behind the More-options disclosure (D-28) — open it first.
+    // live behind the More-options disclosure (D-28) — open it first. The
+    // sheet closed on Apply, so reopen it.
+    await openPlayerCard(page, "Alice");
     await openMoreOptions(page);
     await page.getByTestId("edit-Alice").click();
     await page.getByTestId("edit-input-Alice").fill("10");
@@ -56,10 +61,10 @@ test.describe("corrections", () => {
     await expect(page.getByTestId("total-Alice")).toHaveText("10");
 
     const after = await readRawEvents(page);
-    expect(after).toHaveLength(5);
+    expect(after).toHaveLength(2);
     // Original events untouched (same ids, deltas, kinds).
-    expect(after.slice(0, 4)).toEqual(before);
-    const correct = after[4];
+    expect(after.slice(0, 1)).toEqual(before);
+    const correct = after[1];
     expect(correct.kind).toBe("correct");
     expect(correct.delta).toBe(2); // signed diff: 10 − 8
     expect(correct.player_id).toBe(before[0].player_id);
@@ -73,13 +78,17 @@ test.describe("corrections", () => {
       quickPicks: [-1, 1, 5, 10],
     });
 
+    // D-29: each submission is its own composed event — Bob gets TWO
+    // submissions (+5, then −1) so the "latest event" is still the −1.
     await openPlayerCard(page, "Bob");
     await page.getByTestId("chip-Bob-5").click(); // Bob +5
+    await applyDraft(page);
+    await openPlayerCard(page, "Bob");
     await page.getByTestId("chip-Bob--1").click(); // Bob −1 (latest = −1)
-    await closePlayerCard(page);
+    await applyDraft(page);
     await openPlayerCard(page, "Cara");
     await page.getByTestId("chip-Cara-10").click(); // Cara +10
-    await closePlayerCard(page);
+    await applyDraft(page);
 
     const before = await readRawEvents(page);
     expect(before).toHaveLength(3);
@@ -107,8 +116,11 @@ test.describe("corrections", () => {
     await createStartedGame(page, "Undo After Correct", ["Dave"]);
     await openPlayerCard(page, "Dave");
     await page.getByTestId("chip-Dave-5").click();
+    await applyDraft(page);
     await expect(page.getByTestId("total-Dave")).toHaveText("5");
 
+    // The sheet closed on Apply — reopen it for the correction.
+    await openPlayerCard(page, "Dave");
     await openMoreOptions(page);
     await page.getByTestId("edit-Dave").click();
     await page.getByTestId("edit-input-Dave").fill("20");

@@ -6,6 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import {
   addPlayerViaSheet,
+  applyDraft,
   closePlayerCard,
   openPlayerCard,
 } from "./helpers";
@@ -155,7 +156,8 @@ async function createCustomGame(
   await expect(page.getByTestId("scoring-view")).toBeVisible();
 }
 
-/** Score one positive chip for a player through the adjustment card. */
+/** Score one positive chip for a player through the adjustment card.
+ * D-29: the chip feeds the draft; Apply commits it and closes the sheet. */
 async function scoreChip(
   page: Page,
   name: string,
@@ -163,7 +165,7 @@ async function scoreChip(
 ): Promise<void> {
   await openPlayerCard(page, name);
   await page.getByTestId(`chip-${name}-${chip}`).click();
-  await closePlayerCard(page);
+  await applyDraft(page);
 }
 
 test.describe("game-config: templates", () => {
