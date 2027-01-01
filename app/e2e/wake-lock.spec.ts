@@ -13,7 +13,7 @@
 // dev server the double-mount yields two requests, both handled silently.)
 import { expect, test, type Page } from "@playwright/test";
 
-import { addPlayerViaSheet, openPlayerCard } from "./helpers";
+import { addPlayerViaSheet, applyDraft, openPlayerCard } from "./helpers";
 import { PREVIEW_BASE } from "./preview-server";
 
 interface WakeLockCalls {
@@ -166,10 +166,11 @@ test.describe("keep-screen-on (screen wake lock)", () => {
     // Silent degradation: no crash, app boots on the no-op path.
     await expect(page.getByTestId("new-game-button")).toBeVisible();
 
-    // Scoring works end to end (a chip tap still appends).
+    // Scoring works end to end (a chip tap + Apply still appends).
     await startGameOnCurrentPage(page, "No WakeLock Game", "Alice");
     await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click();
+    await applyDraft(page);
     await expect(page.getByTestId("total-Alice")).toHaveText("5");
   });
 
@@ -182,10 +183,11 @@ test.describe("keep-screen-on (screen wake lock)", () => {
     // The rejection is caught and ignored silently — app boots.
     await expect(page.getByTestId("new-game-button")).toBeVisible();
 
-    // Scoring still works (a chip tap still appends).
+    // Scoring still works (a chip tap + Apply still appends).
     await startGameOnCurrentPage(page, "Rejecting Game", "Bob");
     await openPlayerCard(page, "Bob");
     await page.getByTestId("chip-Bob-10").click();
+    await applyDraft(page);
     await expect(page.getByTestId("total-Bob")).toHaveText("10");
   });
 });

@@ -441,11 +441,11 @@ export default function NewGameScreen() {
               {/* Custom-delta option (D-27): opt-in "+/−" chip for arbitrary
                   add/subtract. Segmented control, same convention as the
                   leader rule / negatives. Snapshotted at creation. */}
-              <span className="sublabel">Custom ± scoring</span>
+              <span className="sublabel">Dial scoring</span>
               <div
                 className="seg"
                 role="group"
-                aria-label="Custom delta scoring"
+                aria-label="Dial scoring"
                 data-testid="custom-delta-control"
               >
                 <button
@@ -537,7 +537,7 @@ export default function NewGameScreen() {
                     opts into the "+/−" chip (e.g. the Free scoring preset). */}
                 {effectiveCustomDelta(selectedRow) && (
                   <span className="leader" data-testid="template-view-custom">
-                    Custom ± scoring
+                    Dial scoring
                   </span>
                 )}
               </div>

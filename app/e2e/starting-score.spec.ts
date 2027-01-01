@@ -12,10 +12,11 @@ import { expect, test, type Page } from "@playwright/test";
 
 import {
   addPlayerViaSheet,
+  applyDraft,
   closePlayerCard,
   createStartedGame,
-  openMoreOptions,
   openPlayerCard,
+  seedLegacyEvent,
 } from "./helpers";
 
 /** Read the raw score_events rows for one game straight from IndexedDB,
@@ -150,7 +151,7 @@ async function seedLegacyGame(page: Page, name: string): Promise<string> {
 }
 
 test.describe("starting score", () => {
-  test("a game created with starting score 20 shows 20 from the first render; chips, free-form edit, and History all run on absolute totals", async ({
+  test("a game created with starting score 20 shows 20 from the first render; chips and History run on absolute totals", async ({
     page,
   }) => {
     await createStartedGame(page, "Head Start", ["Alice"], {
@@ -162,27 +163,30 @@ test.describe("starting score", () => {
     await expect(page.getByTestId("total-Alice")).toHaveText("20");
 
     // Normal +/- scoring is unchanged against the absolute total: 20 + 5.
+    // D-29: the chip feeds the draft; Apply commits it.
     await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click();
+    await applyDraft(page);
     await expect(page.getByTestId("total-Alice")).toHaveText("25");
 
-    // Free-form edit to 30 lands as a `correct` diff against the ABSOLUTE
-    // total (30 − 25 = +5), not against the derived-only total. Corrections
-    // live behind the More-options disclosure (D-28) — open it first.
-    await openMoreOptions(page);
-    await page.getByTestId("edit-Alice").click();
-    await page.getByTestId("edit-input-Alice").fill("30");
-    await page.getByTestId("save-edit-Alice").click();
-    await expect(page.getByTestId("total-Alice")).toHaveText("30");
-
+    // A correction to 30 lands as a `correct` diff against the ABSOLUTE
+    // total (30 − 25 = +5), not against the derived-only total. The
+    // free-form edit UI that produced `correct` events was removed in the
+    // round-2 refinements; the diff semantics stay covered by seeding the
+    // event straight into the log (raw-IDB pattern).
     const gameId = new URL(page.url()).hash.slice("#/game/".length);
+    await seedLegacyEvent(page, gameId, {
+      playerName: "Alice",
+      kind: "correct",
+      delta: 5,
+    });
+
     const events = await readEventsForGame(page, gameId);
     expect(events).toHaveLength(2);
     expect(events[0]).toMatchObject({ delta: 5, kind: "add" });
     expect(events[1]).toMatchObject({ delta: 5, kind: "correct" });
 
     // History shows the SAME absolute totals (start + totalAfter).
-    await closePlayerCard(page);
     await page.getByTestId("history-button").click();
     await expect(page.getByTestId("history-view")).toBeVisible();
     await expect(page.getByTestId("event-item-2")).toContainText("total 30");
@@ -254,11 +258,11 @@ test.describe("starting score", () => {
     );
     await closePlayerCard(page);
 
-    // After the first chip, the star (and the sheet tag) appear on the
-    // scoring player.
+    // After the first chip + Apply, the star (and the sheet tag) appear on
+    // the scoring player.
     await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click();
-    await closePlayerCard(page);
+    await applyDraft(page);
     await expect(page.getByTestId("star-badge")).toHaveCount(1);
     await expect(
       page.getByTestId("player-row-Alice").getByTestId("star-badge"),
@@ -323,21 +327,25 @@ test.describe("starting score", () => {
     await expect(page.getByTestId("starting-score-error")).toHaveCount(0);
 
     // D-28 supersedes the old "accepted freeze" (starting-score PLAN Known
-    // limitations): a delta that would land below 0 now CLAMPS at the
-    // player's total and commits — +1 from −5 commits the clamped +5, the
-    // standard cue shows, and the total lands on 0. Scoring then continues
-    // normally from 0 (no frozen window left).
+    // limitations): a draft that would land below 0 now CLAMPS at the
+    // player's total — +1 from −5 carries a clamped +5 commit (Apply label
+    // "Apply +5"), the standard cue shows, and the total lands on 0.
+    // Scoring then continues normally from 0 (no frozen window left).
     await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-1").click();
     await expect(page.getByTestId("clamp-cue")).toBeVisible();
     await expect(page.getByTestId("clamp-cue")).toContainText(
       "Alice only has -5",
     );
+    await expect(page.getByTestId("draft-apply")).toHaveText("Apply +5");
+    await applyDraft(page);
     await expect(page.getByTestId("total-Alice")).toHaveText("0");
+
+    await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click();
     await expect(page.getByTestId("clamp-cue")).toHaveCount(0);
+    await applyDraft(page);
     await expect(page.getByTestId("total-Alice")).toHaveText("5");
-    await closePlayerCard(page);
 
     // Allow-negatives game (born ALLOW, D-26): scores freely from −5.
     await createStartedGame(page, "Deficit", ["Cara"], {
@@ -346,8 +354,8 @@ test.describe("starting score", () => {
     await expect(page.getByTestId("total-Cara")).toHaveText("-5");
     await openPlayerCard(page, "Cara");
     await page.getByTestId("chip-Cara-1").click();
+    await applyDraft(page);
     await expect(page.getByTestId("total-Cara")).toHaveText("-4");
-    await closePlayerCard(page);
   });
 
   test("a legacy game without the field resolves to 0 — behavior identical to today", async ({
@@ -363,8 +371,8 @@ test.describe("starting score", () => {
     await expect(page.getByTestId("total-Alice")).toHaveText("0");
     await openPlayerCard(page, "Alice");
     await page.getByTestId("chip-Alice-5").click();
+    await applyDraft(page);
     await expect(page.getByTestId("total-Alice")).toHaveText("5");
-    await closePlayerCard(page);
   });
 
   test("snapshot invariant: editing or deleting the source template never changes a created game's starting score", async ({

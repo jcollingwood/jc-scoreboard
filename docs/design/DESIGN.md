@@ -277,6 +277,38 @@ read as "no padding" once the shadow overlaps them.
   (D-26 gate): a below-zero subtract COMMITS the clamped amount at the
   player's total + the standard clamp cue (was: reject the whole delta; a
   clamped-to-zero delta appends no event).
+- **Composed scoring sheet (D-29, refined by D-30):** the adjustment sheet
+  becomes a SINGLE FORM — quick-pick chips, the revolve dial, and a ↺ reset
+  all feed ONE signed draft number; nothing commits until **Apply ±N** (one
+  composed signed `add` event per submit). The REVOLVE DIAL supersedes the
+  D-27/D-28 dial picker (direction segment + 270° + own Apply): a full 360°
+  ring with the `--dial-track` arc, dragged RELATIVELY — CW = add, CCW =
+  subtract (no direction segment), `PER_TURN = 20` points per revolution
+  accumulating past 12 o'clock (odometer-style: the progress arc shows the
+  within-lap position; a completed lap renders a full ring), float accumulator
+  + 1-point integer snap, UNBOUNDED draft (no session cap — the only gate is
+  the D-26 below-zero floor on COMMIT). Idle sub-caption "spin to score"
+  shows at 0 only (no "per turn" caption). The hero shows `current →
+  projected` with a signed delta badge; Apply is disabled when the draft OR
+  the composed delta clamps to 0, and while a mutation is in flight; the sheet
+  closes + the toast raises only on a committed append. ↺ reset = dashed ghost
+  chip (disabled at 0). COMMIT TOAST (new convention — no toast existed):
+  top-center under the header, sticker styling + D-14 clear space, `role="status"`,
+  "✓ +17 applied to Alice · Undo", 5s auto-dismiss, inline Undo =
+  latest-event semantics, replaced by a new submit. The composed model applies
+  to ALL games; the dial stays custom-delta-gated (user-facing label:
+  "Dial scoring", D-30); the chip row is the game's quick picks (D-16/D-25)
+  UNION the default −1/+1, deduplicated and ascending (D-30 — the ±1 stepper
+  is gone; chips are the scoring options for every format). The clamp cue
+  carries over from D-28; the More-options disclosure (Undo/Edit), round
+  cue/stamp, and Done-in-head are REMOVED (D-30) — the actions row is now
+  **Cancel** (discard, left) + **Apply ±N** (commit, right). Every `.sheet`
+  button carries `touch-action: manipulation` + `user-select: none`
+  (double-tap guard, D-30 — rapid taps dispatch exactly one click per tap;
+  the dial svg keeps `touch-action: none`). Landscape keeps the D-28
+  two-column dock (right column = dial + composed Apply; segment removed);
+  its grid is 5 rows (stepper/more/cue rows gone). Dial sizes unchanged:
+  210px portrait / 180px landscape.
 
 ## Iconography
 
@@ -287,6 +319,22 @@ hand-drawn leader star (inline SVG, `--star` fill, `1.6` stroke
 
 ## Change log
 
+- 2027-01-01 — v1.11 (D-30): scoring-sheet refinements (user-driven, post
+  adoption): ±1 stepper REPLACED by always-present default −1/+1 chips
+  (deduped ascending union with the game's quick picks, all formats); Done-in-
+  head replaced by Cancel beside Apply; More-options disclosure (Undo/Edit) +
+  both round cues REMOVED (toast Undo is the surviving undo surface);
+  "Custom ± scoring" renamed "Dial scoring"; double-tap guard on all
+  `.sheet` buttons (`touch-action: manipulation` + `user-select: none`).
+- 2026-12-31 — v1.10 (D-29): `batch-scoring` exploration adopted (prototype 05
+  revolve dial) — composed single-form scoring sheet: chips + revolve dial +
+  ±1 stepper + ↺ reset feed ONE signed draft; single Apply commits one composed
+  `add` event; the D-27/D-28 dial picker is SUPERSEDED by the revolve dial
+  (360°, relative drag, spin direction = sign, PER_TURN = 20/revolution
+  odometer accumulation, unbounded draft); composed hero + delta badge;
+  commit toast with inline Undo (new convention); composed model for all
+  games, dial custom-delta-gated. Approved prototype:
+  `docs/features/batch-scoring/design/05-odometer.html`.
 - 2026-12-24 — v1.9 (D-28): `scoring-flow` exploration adopted (prototype 01
   flat sheet) — scoring-sheet conventions: the custom-delta dial auto-shows
   in the adjustment sheet (the "+/−" chip toggle is RETIRED); Undo / Edit
